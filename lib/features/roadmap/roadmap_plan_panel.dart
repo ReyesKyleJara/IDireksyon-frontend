@@ -18,12 +18,14 @@ class RoadmapPlanPanel extends StatefulWidget {
     this.targetDocumentIds = const [],
     this.onPlan,
     this.guidedPresentation = false,
+    this.startFresh = false,
     this.activeJourneyTitle,
     this.completedStepIdentities = const {},
   });
   final List<int> targetIds;
   final List<int> targetDocumentIds;
   final bool guidedPresentation;
+  final bool startFresh;
   final String? activeJourneyTitle;
   final Set<String> completedStepIdentities;
   final ValueChanged<RoadmapPlan?>? onPlan;
@@ -44,7 +46,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
     super.initState();
     _revision = _auth.inventoryRevision;
     _auth.addListener(_inventoryChanged);
-    Future.microtask(_reload);
+    Future.microtask(() => _reload(startFresh: widget.startFresh));
   }
 
   void _inventoryChanged() {
@@ -68,7 +70,10 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
     super.dispose();
   }
 
-  Future<void> _reload({Map<String, dynamic>? resolution}) async {
+  Future<void> _reload({
+    Map<String, dynamic>? resolution,
+    bool startFresh = false,
+  }) async {
     if (!mounted) return;
     final generation = ++_generation;
     setState(() {
@@ -78,12 +83,36 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
     });
     widget.onPlan?.call(null);
     try {
-      final plan = await _auth.roadmapPlan(
+      var plan = await _auth.roadmapPlan(
         widget.targetIds,
         documentTargets: widget.targetDocumentIds,
         resolution: resolution,
+        startFresh: startFresh,
       );
       if (!mounted || generation != _generation) return;
+      // Older deployed APIs ignore start_fresh. Clear their saved draft choices
+      // with the existing reset action before showing a new build.
+      if (startFresh) {
+        final initialCount = plan.savedChoices.length;
+        for (var i = 0; i < initialCount && plan.savedChoices.isNotEmpty; i++) {
+          final key = plan.savedChoices.first['key'];
+          if (key is! String) {
+            throw const FormatException('Invalid roadmap choice');
+          }
+          plan = await _auth.roadmapPlan(
+            widget.targetIds,
+            documentTargets: widget.targetDocumentIds,
+            resolution: {'key': key, 'reset': true},
+          );
+          if (!mounted || generation != _generation) return;
+        }
+        if (plan.savedChoices.isNotEmpty) {
+          throw const FormatException(
+            'Unable to clear previous roadmap choices',
+          );
+        }
+      }
+
       setState(() {
         _plan = plan;
         _loading = false;

@@ -137,6 +137,7 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
                         targetIds: targetCatalogIds,
                         targetDocumentIds: widget.targetDocumentIds,
                         guidedPresentation: true,
+                        startFresh: true,
                         onPlan: (plan) {
                           if (mounted) setState(() => _plan = plan);
                         },
