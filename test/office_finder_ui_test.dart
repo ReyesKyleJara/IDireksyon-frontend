@@ -1,3 +1,4 @@
+import 'package:idireksyon_frontend/core/widgets/page_skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
@@ -156,6 +157,62 @@ void _expectNoVerificationText() {
 }
 
 void main() {
+  testWidgets('filters and view toggle stay pinned while the header returns', (tester) async {
+    await _open(tester, _Services([for (var i = 0; i < 15; i++) office(i, 'Office $i')]));
+    final scroll = find.byType(CustomScrollView).first;
+    await tester.drag(scroll, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.getTopLeft(find.text('All')).dy, lessThan(50));
+    expect(find.text('List'), findsOneWidget);
+    expect(find.text('Map'), findsOneWidget);
+    await tester.drag(scroll, const Offset(0, 100));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.getBottomLeft(find.byType(TextField)).dy, greaterThan(0));
+    await _done(tester);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('selected list and map use blue in dark mode $dark', (tester) async {
+      await _open(tester, _Services([office(1, 'First')]), dark: dark);
+      final picker = tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>));
+      expect(picker.style!.backgroundColor!.resolve({WidgetState.selected}), dark ? AppTheme.primaryBlue : AppTheme.navy);
+      expect(picker.style!.foregroundColor!.resolve({WidgetState.selected}), Colors.white);
+      await tester.tap(find.text('Map'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>)).selected, {true});
+      await _done(tester);
+    });
+  }
+
+  testWidgets('list and map share search results and map pins open details', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      _Services([
+        office(1, 'Town Hall'),
+        office(2, 'Health Office', latitude: 14.83, longitude: 120.96),
+        office(3, 'Unmapped Office', latitude: null, longitude: null),
+      ]),
+    );
+    expect(find.text('Town Hall'), findsOneWidget);
+    await _tapText(tester, 'Map');
+    expect(_map.markers.length, 2);
+    expect(
+      find.textContaining('1 office has no saved map location'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField).first, 'Town Hall');
+    await tester.pumpAndSettle();
+    expect(_map.markers.length, 1);
+    expect(_map.markers.single.infoWindow.title, 'Town Hall');
+    _map.markers.single.infoWindow.onTap!();
+    await tester.pumpAndSettle();
+    expect(find.text('Town Hall'), findsWidgets);
+    await _done(tester);
+  });
   group('usable location rule', () {
     test('accepts saved coordinates, including decimal strings', () {
       final location = OfficeModel.usableLocation('14.8527000', '120.8160000');
@@ -517,7 +574,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(PageSkeleton), findsOneWidget);
       await tester.pumpAndSettle();
       expect(find.text('First'), findsOneWidget);
       expect(find.text('1 office'), findsOneWidget);

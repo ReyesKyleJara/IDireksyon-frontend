@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
@@ -58,28 +59,31 @@ class AccountFormPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Theme(
     data: AppTheme.lightTheme,
-    child: Scaffold(
-      backgroundColor: AppTheme.pageBackground,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BackPageHeader(title, subtitle: subtitle),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                    child: RoadmapCard(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: child,
+    child: AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.lightStatusBar,
+      child: Scaffold(
+        backgroundColor: AppTheme.pageBackground,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BackPageHeader(title, subtitle: subtitle),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                      child: RoadmapCard(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: child,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

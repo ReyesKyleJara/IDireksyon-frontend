@@ -202,7 +202,7 @@ class _ApplicationPreparationCardState
         color: colors.brightness == Brightness.dark
             ? colors.surfaceContainer
             : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: colors.outlineVariant.withValues(alpha: .4)),
       ),
       child: LayoutBuilder(

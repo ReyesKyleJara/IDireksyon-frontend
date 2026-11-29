@@ -289,11 +289,14 @@ void main() {
       await tester.tap(confirm());
       await settle(tester);
 
-      expectOnLogin(tester);
       expect(
         find.text('Could not clear the saved session. Please try again.'),
         findsOneWidget,
       );
+      expect(find.byType(SnackBar), findsNothing);
+      await tester.tap(find.text('OK'));
+      await settle(tester);
+      expectOnLogin(tester);
       expect(logoutTokens, isEmpty);
     });
 

@@ -124,7 +124,8 @@ void main() {
       Navigator.of(tester.element(find.byType(LoginScreen))).canPop(),
       isFalse,
     );
-    expect(find.text('Your account has been deleted.'), findsOneWidget);
+    expect(find.text('Your account has been deleted.'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('profile_photo_7'), isNull);

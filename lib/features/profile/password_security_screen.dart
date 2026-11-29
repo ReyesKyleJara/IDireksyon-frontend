@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../../core/widgets/app_error_dialog.dart';
 
 import 'package:flutter/material.dart';
 
@@ -10,12 +13,10 @@ class PasswordSecurityScreen extends StatefulWidget {
   const PasswordSecurityScreen({super.key});
 
   @override
-  State<PasswordSecurityScreen> createState() =>
-      _PasswordSecurityScreenState();
+  State<PasswordSecurityScreen> createState() => _PasswordSecurityScreenState();
 }
 
-class _PasswordSecurityScreenState
-    extends State<PasswordSecurityScreen> {
+class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
   static const _navy = Color(0xFF1E3A8A);
 
   final _formKey = GlobalKey<FormState>();
@@ -31,9 +32,34 @@ class _PasswordSecurityScreenState
   bool _hideNew = true;
   bool _hideConfirm = true;
   bool _saving = false;
+  bool _updated = false;
+  Timer? _updatedTimer;
+  Map<String, String> _fieldErrors = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _currentPassword.addListener(_edited);
+    _newPassword.addListener(_edited);
+    _confirmPassword.addListener(_edited);
+  }
+
+  void _edited() {
+    _updatedTimer?.cancel();
+    if (mounted && (_updated || _fieldErrors.isNotEmpty)) {
+      setState(() {
+        _updated = false;
+        _fieldErrors = {};
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _updatedTimer?.cancel();
+    _currentPassword.removeListener(_edited);
+    _newPassword.removeListener(_edited);
+    _confirmPassword.removeListener(_edited);
     _currentPassword.dispose();
     _newPassword.dispose();
     _confirmPassword.dispose();
@@ -43,11 +69,7 @@ class _PasswordSecurityScreenState
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+    showAppError(context, message);
   }
 
   Future<void> _changePassword() async {
@@ -72,17 +94,35 @@ class _PasswordSecurityScreenState
       _confirmPassword.clear();
 
       _formKey.currentState?.reset();
-
-      _showMessage('Password updated successfully.');
+      setState(() {
+        _updated = true;
+        _fieldErrors = {};
+      });
+      _updatedTimer?.cancel();
+      _updatedTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _updated = false);
+      });
     } on AuthException catch (error) {
       if (mounted) {
-        _showMessage(error.message);
+        const supported = {
+          'current_password',
+          'password',
+          'password_confirmation',
+        };
+        final fields = Map<String, String>.fromEntries(
+          error.fieldErrors.entries.where(
+            (entry) => supported.contains(entry.key),
+          ),
+        );
+        if (fields.isNotEmpty) {
+          setState(() => _fieldErrors = fields);
+        } else {
+          _showMessage(error.message);
+        }
       }
     } catch (_) {
       if (mounted) {
-        _showMessage(
-          'Unable to change your password. Please try again.',
-        );
+        _showMessage('Unable to change your password. Please try again.');
       }
     } finally {
       if (mounted) {
@@ -110,18 +150,7 @@ class _PasswordSecurityScreenState
 
     if (!mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
-
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      '/login',
-      (_) => false,
-    );
-
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Your account has been deleted.'),
-      ),
-    );
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
   @override
@@ -165,11 +194,7 @@ class _PasswordSecurityScreenState
 
                     Text(
                       'Enter your current password. ${PasswordPolicy.requirements}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: muted,
-                        height: 1.4,
-                      ),
+                      style: TextStyle(fontSize: 14, color: muted, height: 1.4),
                     ),
 
                     const SizedBox(height: 36),
@@ -177,6 +202,7 @@ class _PasswordSecurityScreenState
                     // CURRENT PASSWORD
                     _passwordField(
                       label: 'Current password',
+                      fieldKey: 'current_password',
                       controller: _currentPassword,
                       textInputAction: TextInputAction.next,
                       onSubmitted: (_) => _newPasswordFocus.requestFocus(),
@@ -205,7 +231,9 @@ class _PasswordSecurityScreenState
                                 MaterialPageRoute(
                                   builder: (_) => ForgotPasswordScreen(
                                     initialEmail:
-                                        AuthService.instance.user?['email'] as String? ?? '',
+                                        AuthService.instance.user?['email']
+                                            as String? ??
+                                        '',
                                   ),
                                 ),
                               ),
@@ -217,6 +245,7 @@ class _PasswordSecurityScreenState
                     // NEW PASSWORD
                     _passwordField(
                       label: 'New password',
+                      fieldKey: 'password',
                       controller: _newPassword,
                       focusNode: _newPasswordFocus,
                       textInputAction: TextInputAction.next,
@@ -248,6 +277,7 @@ class _PasswordSecurityScreenState
                     // CONFIRM PASSWORD
                     _passwordField(
                       label: 'Confirm new password',
+                      fieldKey: 'password_confirmation',
                       controller: _confirmPassword,
                       focusNode: _confirmPasswordFocus,
                       textInputAction: TextInputAction.done,
@@ -293,9 +323,9 @@ class _PasswordSecurityScreenState
                                 strokeWidth: 2,
                               ),
                             )
-                          : const Text(
-                              'Update password',
-                              style: TextStyle(
+                          : Text(
+                              _updated ? 'Password updated' : 'Update password',
+                              style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -307,11 +337,7 @@ class _PasswordSecurityScreenState
                     Text(
                       'Your current password is required to make this change.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: muted,
-                        height: 1.4,
-                      ),
+                      style: TextStyle(fontSize: 12, color: muted, height: 1.4),
                     ),
 
                     const SizedBox(height: 40),
@@ -331,11 +357,7 @@ class _PasswordSecurityScreenState
 
                     Text(
                       'Permanently delete your IDireksyon account, profile, and saved IDs and documents. This cannot be undone.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: muted,
-                        height: 1.4,
-                      ),
+                      style: TextStyle(fontSize: 14, color: muted, height: 1.4),
                     ),
 
                     const SizedBox(height: 20),
@@ -371,6 +393,7 @@ class _PasswordSecurityScreenState
 
   Widget _passwordField({
     required String label,
+    required String fieldKey,
     required TextEditingController controller,
     FocusNode? focusNode,
     required TextInputAction textInputAction,
@@ -386,10 +409,7 @@ class _PasswordSecurityScreenState
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
 
         const SizedBox(height: 10),
@@ -405,8 +425,8 @@ class _PasswordSecurityScreenState
           enableSuggestions: false,
           autocorrect: false,
           validator: validator,
-          autovalidateMode:
-              AutovalidateMode.onUserInteraction,
+          forceErrorText: _fieldErrors[fieldKey],
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           decoration: InputDecoration(
             errorMaxLines: 3,
             filled: true,
@@ -419,34 +439,25 @@ class _PasswordSecurityScreenState
             // SHOW / HIDE PASSWORD
             suffixIcon: ExcludeFocusTraversal(
               child: IconButton(
-                onPressed:
-                    _saving ? null : onVisibilityPressed,
+                onPressed: _saving ? null : onVisibilityPressed,
                 icon: Icon(
                   hidden
                       ? Icons.visibility_off_outlined
                       : Icons.visibility_outlined,
                   color: colors.onSurfaceVariant,
                 ),
-                tooltip:
-                    hidden ? 'Show password' : 'Hide password',
+                tooltip: hidden ? 'Show password' : 'Hide password',
               ),
             ),
 
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: colors.outlineVariant,
-              ),
+              borderSide: BorderSide(color: colors.outlineVariant),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: _navy,
-                width: 1.5,
-              ),
+              borderSide: const BorderSide(color: _navy, width: 1.5),
             ),
           ),
         ),
@@ -490,9 +501,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     setState(() => _deleting = true);
 
     try {
-      await AuthService.instance.deleteAccount(
-        password: _password.text,
-      );
+      await AuthService.instance.deleteAccount(password: _password.text);
 
       if (mounted) Navigator.pop(context, true);
     } on AuthException catch (error) {
@@ -524,18 +533,13 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         constraints: const BoxConstraints(maxWidth: 420),
         surfaceTintColor: Colors.transparent,
         backgroundColor: colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
         contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         title: const Text(
           'Delete your account?',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
         content: SingleChildScrollView(
           child: Form(
@@ -588,10 +592,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                   const SizedBox(height: 12),
                   Text(
                     _error!,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colors.error,
-                    ),
+                    style: TextStyle(fontSize: 13, color: colors.error),
                   ),
                 ],
               ],
@@ -611,10 +612,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             style: FilledButton.styleFrom(
               backgroundColor: colors.error,
               foregroundColor: colors.onError,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

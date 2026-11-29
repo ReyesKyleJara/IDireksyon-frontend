@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 
 import 'package:flutter/material.dart';
 
@@ -183,7 +184,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // this page before this method finishes. Navigation has to happen anyway,
     // so it cannot depend on this page's context.
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
 
     String? message;
 
@@ -202,11 +202,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     if (message != null) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(message),
-        ),
-      );
+      showAppError(navigator.context, message);
     }
   }
 
@@ -247,7 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     child: Row(
                       children: [
-                        const ProfileAvatar(size: 76),
+                        ProfileAvatar(size: 76, homeStyle: true, name: user?['name'] as String?),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(

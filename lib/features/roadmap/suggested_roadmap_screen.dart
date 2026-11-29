@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'package:flutter/material.dart';
 
 import 'active_journey_screen.dart';
@@ -76,18 +77,11 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
       );
     } on AuthException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        showAppError(context, error.message);
       }
     } on FormatException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'The server returned unexpected journey data. Please try again.',
-            ),
-          ),
-        );
+        showAppError(context, 'The server returned unexpected journey data. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _saving = false);

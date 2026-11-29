@@ -58,6 +58,7 @@ void main() {
         await tester.tap(find.text('Personal information'));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextFormField).first, name);
+        await tester.pump();
         await tester.ensureVisible(find.text('Save changes'));
         await tester.tap(find.text('Save changes'));
         await tester.pumpAndSettle();
@@ -168,14 +169,22 @@ void main() {
     );
     expect(find.text('resident@example.com'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'New Name');
+    await tester.pump();
     await tester.ensureVisible(find.text('Save changes'));
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(AuthService.instance.user?['name'], 'New Name');
-    expect(find.text('Profile updated successfully.'), findsOneWidget);
+    expect(find.text('Profile updated successfully.'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Saved')).onPressed, isNull);
+    await tester.enterText(find.byType(TextFormField).first, 'Newer Name');
+    await tester.pump();
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(find.text('Email already in use.'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

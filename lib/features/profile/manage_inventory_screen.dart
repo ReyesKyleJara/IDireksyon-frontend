@@ -1,3 +1,5 @@
+import '../../core/widgets/page_skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
@@ -157,9 +159,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Inventory updated successfully.')),
-      );
+
 
       Navigator.pop(context, true);
     } on AuthException catch (error) {
@@ -239,7 +239,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                   header,
                   Expanded(
                     child: _isLoading
-                        ? const Center(child: CircularProgressIndicator())
+                        ? const PageSkeleton(label: 'Loading inventory', layout: SkeletonLayout.inventory)
                         : loadFailed
                         ? _loadError(colors)
                         : _content(colors),
@@ -615,7 +615,10 @@ class _InventoryOption {
     final acronym = json['acronym'];
     return _InventoryOption(
       id: id,
-      name: GovernmentIdDetails.formatName(name, acronym is String ? acronym : null),
+      name: GovernmentIdDetails.formatName(
+        name,
+        acronym is String ? acronym : null,
+      ),
       owned: json['owned'] == true,
       type: type,
     );

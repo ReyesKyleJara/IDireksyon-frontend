@@ -1,8 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../widgets/app_motion.dart';
 
 class AppTheme {
+  static const lightStatusBar = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+  );
+  static const darkStatusBar = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+  );
+
+  static SystemUiOverlayStyle statusBarFor(Brightness brightness) =>
+      brightness == Brightness.dark ? darkStatusBar : lightStatusBar;
+
   // Existing IDireksyon colors from Home, onboarding and journey progress.
   static const navy = Color(0xFF103765);
   static const primaryBlue = Color(0xFF174B85);
@@ -63,6 +78,7 @@ class AppTheme {
       canvasColor: dark ? scheme.surface : Colors.white,
       colorScheme: scheme,
       appBarTheme: AppBarTheme(
+        systemOverlayStyle: statusBarFor(brightness),
         backgroundColor: dark ? scheme.surface : Colors.white,
         foregroundColor: scheme.primary,
         surfaceTintColor: Colors.transparent,

@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -160,11 +161,7 @@ class _OfficesTabState extends State<OfficesTab> {
       if (!mounted) return;
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not open Google Maps. Please try again.'),
-        ),
-      );
+      showAppError(context, 'Could not open Google Maps. Please try again.');
     }
   }
 
@@ -187,11 +184,7 @@ class _OfficesTabState extends State<OfficesTab> {
       if (!mounted) return;
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not open Google Maps. Please try again.'),
-        ),
-      );
+      showAppError(context, 'Could not open Google Maps. Please try again.');
     }
   }
 

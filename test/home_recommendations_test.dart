@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idireksyon_frontend/core/theme/app_theme.dart';
@@ -51,6 +53,24 @@ Future<void> showCards(
 }
 
 void main() {
+  testWidgets('loading placeholders follow recommendation card dimensions', (
+    tester,
+  ) async {
+    final pending = Completer<List<GovernmentIdDetails>>();
+    await showCards(tester, loadCatalog: () => pending.future);
+    final card = find.byKey(const ValueKey('home-recommendation-skeleton-0'));
+    expect(card, findsOneWidget);
+    expect(tester.getSize(card).height, 104);
+    expect(
+      find.byKey(const ValueKey('home-recommendation-skeleton-1')),
+      findsOneWidget,
+    );
+    pending.complete(catalog);
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    expect(find.text('PhilSys National ID'), findsOneWidget);
+  });
+
   testWidgets('cards come from the catalog, up to two', (tester) async {
     await showCards(tester, loadCatalog: () async => catalog);
     expect(find.text('PhilSys National ID'), findsOneWidget);
@@ -72,10 +92,7 @@ void main() {
   });
 
   testWidgets('tapping a card opens that exact catalog record', (tester) async {
-    await showCards(
-      tester,
-      loadCatalog: () async => [catalog[2]],
-    );
+    await showCards(tester, loadCatalog: () async => [catalog[2]]);
     await tester.tap(find.text('NBI Clearance'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -147,9 +164,8 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: TextScaler.linear(scale)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
               child: child!,
             ),
             home: Scaffold(

@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'forgot_password_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -35,9 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppError(context, message);
   }
 
   Future<void> _submit() async {

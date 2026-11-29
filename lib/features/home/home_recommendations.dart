@@ -188,24 +188,65 @@ class _HomeRecommendationsState extends State<HomeRecommendations>
     ],
   );
 
-  /// Still placeholders, the same height as the cards they stand in for.
   Widget _placeholders() {
     final colors = Theme.of(context).colorScheme;
+    final block = colors.brightness == Brightness.dark
+        ? const Color(0xFF34465A)
+        : const Color(0xFFDCE6F0);
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: block,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
     return Semantics(
       label: 'Loading recommendations',
-      child: Column(
-        children: [
-          for (var i = 0; i < HomeRecommendations.maxCards; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            Container(
-              height: 104,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHigh.withValues(alpha: .5),
-                borderRadius: BorderRadius.circular(20),
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: Column(
+          children: [
+            for (var i = 0; i < HomeRecommendations.maxCards; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              RoadmapCard(
+                key: ValueKey('home-recommendation-skeleton-$i'),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          color: block,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            bar(85, 9),
+                            const SizedBox(height: 6),
+                            bar(150, 16),
+                            const SizedBox(height: 5),
+                            bar(double.infinity, 12),
+                            const SizedBox(height: 5),
+                            bar(110, 12),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      SizedBox(width: 22, child: Center(child: bar(8, 16))),
+                    ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

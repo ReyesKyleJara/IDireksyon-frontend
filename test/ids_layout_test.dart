@@ -1,3 +1,4 @@
+import 'package:idireksyon_frontend/core/widgets/page_skeleton.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,39 @@ import 'package:idireksyon_frontend/features/ids/id_details_screen.dart';
 import 'package:idireksyon_frontend/models/government_id.dart';
 
 void main() {
+  testWidgets('filters stay pinned and header returns on reverse scroll', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: IdsScreen(
+            loadIds: () async => [
+              for (var i = 0; i < 20; i++)
+                GovernmentIdDetails.fromJson({'id': i, 'name': 'Record $i'}),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('IDs'));
+    await tester.pumpAndSettle();
+    final scroll = find.byType(CustomScrollView);
+    await tester.drag(scroll, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('All')).dy, lessThan(50));
+    expect(find.byType(TextField), findsNothing);
+    await tester.drag(scroll, const Offset(0, 80));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.byType(TextField)).dy, greaterThan(0));
+    expect(tester.getTopLeft(find.text('All')).dy, greaterThan(0));
+  });
+
   testWidgets('Directory finds catalog records by their optional acronym', (
     tester,
   ) async {
@@ -29,8 +63,14 @@ void main() {
       find.text('Alien Certificate of Registration Identity Card (ACR I-Card)'),
       findsOneWidget,
     );
-    expect(record.officialName, 'Alien Certificate of Registration Identity Card');
-    expect(GovernmentIdDetails.formatName(record.name, record.acronym), record.name);
+    expect(
+      record.officialName,
+      'Alien Certificate of Registration Identity Card',
+    );
+    expect(
+      GovernmentIdDetails.formatName(record.name, record.acronym),
+      record.name,
+    );
   });
 
   for (final dark in [false, true]) {
@@ -74,7 +114,7 @@ void main() {
         final active = tester.widget<ChoiceChip>(
           find.widgetWithText(ChoiceChip, 'All'),
         );
-        expect(active.selectedColor, AppTheme.accentGold);
+        expect(active.selectedColor, (dark ? AppTheme.darkTheme : AppTheme.lightTheme).colorScheme.primary);
         expect(
           (dark ? AppTheme.darkTheme : AppTheme.lightTheme)
               .colorScheme
@@ -94,7 +134,7 @@ void main() {
         expect(find.text('Passport'), findsWidgets);
         expect(find.text('National ID'), findsWidgets);
         expect(find.text('Browse IDs'), findsNothing);
-        expect(find.byType(ListView), findsOneWidget);
+        expect(find.byType(CustomScrollView), findsOneWidget);
         if (dark) {
           final title = tester.widget<Text>(find.text('Passport').first);
           expect(title.style!.color!.computeLuminance(), greaterThan(0.5));
@@ -129,14 +169,14 @@ void main() {
       );
       expect(find.text('ID Directory'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Loading directory…'), findsOneWidget);
+      expect(find.byType(PageSkeleton), findsOneWidget);
       pending.complete([]);
       await tester.pumpAndSettle();
       expect(
         find.text('No commonly needed guides are available yet.'),
         findsOneWidget,
       );
-      expect(find.text('Loading directory…'), findsNothing);
+      expect(find.byType(PageSkeleton), findsNothing);
     },
   );
 

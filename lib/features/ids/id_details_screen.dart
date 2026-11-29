@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
 import 'package:share_plus/share_plus.dart';
@@ -43,10 +44,167 @@ class IdDetailsScreen extends StatefulWidget {
   State<IdDetailsScreen> createState() => _IdDetailsScreenState();
 }
 
+/// Reserves the main detail layout while a catalog record is loading.
+class _DetailLoadingSkeleton extends StatelessWidget {
+  const _DetailLoadingSkeleton({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final placeholder = dark
+        ? const Color(0xFF34465A)
+        : const Color(0xFFDCE6F0);
+    final card = dark
+        ? Theme.of(context).colorScheme.surfaceContainer
+        : Colors.white;
+    Widget bar(double width, {double height = 12, Color? color}) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: color ?? placeholder,
+        borderRadius: BorderRadius.circular(height / 2),
+      ),
+    );
+    Widget cardPlaceholder() => Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          bar(150, height: 16),
+          const SizedBox(height: 16),
+          bar(double.infinity),
+          const SizedBox(height: 10),
+          bar(200),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        systemOverlayStyle: AppTheme.darkStatusBar,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: 48,
+      ),
+      body: Semantics(
+        label: 'Loading details for $title',
+        liveRegion: true,
+        child: ExcludeSemantics(
+          child: SingleChildScrollView(
+            key: const ValueKey('detail-loading-skeleton'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    MediaQuery.paddingOf(context).top + 64,
+                    24,
+                    28,
+                  ),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppTheme.royalBlue,
+                        AppTheme.primaryBlue,
+                        AppTheme.navy,
+                      ],
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                bar(
+                                  double.infinity,
+                                  height: 22,
+                                  color: Colors.white24,
+                                ),
+                                const SizedBox(height: 12),
+                                bar(120, height: 22, color: Colors.white24),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          bar(100, height: 70, color: Colors.white24),
+                        ],
+                      ),
+                      const SizedBox(height: 26),
+                      bar(90, color: Colors.white24),
+                      const SizedBox(height: 10),
+                      bar(180, height: 16, color: Colors.white24),
+                      const SizedBox(height: 24),
+                      bar(double.infinity, color: Colors.white24),
+                      const SizedBox(height: 10),
+                      bar(240, color: Colors.white24),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  decoration: BoxDecoration(
+                    color: card,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: bar(double.infinity, height: 30)),
+                      const SizedBox(width: 12),
+                      Expanded(child: bar(double.infinity, height: 14)),
+                      const SizedBox(width: 12),
+                      Expanded(child: bar(double.infinity, height: 14)),
+                      const SizedBox(width: 12),
+                      Expanded(child: bar(double.infinity, height: 14)),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      bar(210, height: 12),
+                      const SizedBox(height: 20),
+                      cardPlaceholder(),
+                      cardPlaceholder(),
+                      cardPlaceholder(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _IdDetailsScreenState extends State<IdDetailsScreen>
     with CatalogDetailContent {
   late Future<GovernmentIdDetails>? _detail;
   int? _pathId;
+  bool _headerCollapsed = false;
   Future<GovernmentIdDetails>? _load() {
     final id = widget.governmentId;
     if (id == null) return null;
@@ -79,9 +237,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
       await share(text, record.name);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open sharing on this device.')),
-      );
+      showAppError(context, 'Could not open sharing on this device.');
     }
   }
 
@@ -111,10 +267,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
         );
       }
       if (snapshot.connectionState != ConnectionState.done) {
-        return Scaffold(
-          appBar: AppBar(title: Text(widget.idName)),
-          body: const Center(child: CircularProgressIndicator()),
-        );
+        return _DetailLoadingSkeleton(title: widget.idName);
       }
       if (snapshot.hasError || !snapshot.hasData) {
         return Scaffold(
@@ -400,6 +553,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
           // The hero's gradient and texture continue behind the back arrow.
           extendBodyBehindAppBar: true,
           appBar: AppBar(
+            systemOverlayStyle: AppTheme.darkStatusBar,
             backgroundColor: Colors.transparent,
             foregroundColor: Colors.white,
             elevation: 0,
@@ -449,84 +603,153 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                             height: MediaQuery.paddingOf(context).top,
                           ),
                         ),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: MediaQuery.sizeOf(context).height * .46,
-                          ),
-                          child: SingleChildScrollView(
-                            key: const ValueKey('detail-overview-scroll'),
-                            child: _overview(general, path),
-                          ),
-                        ),
-                        // Rounded top edge of the content sheet over the hero.
-                        Container(
-                          key: const ValueKey('detail-sheet-edge'),
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: showTabs
-                                ? _sheetColor(context)
-                                : Theme.of(context).scaffoldBackgroundColor,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(24),
+                        AnimatedSize(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 280),
+                          curve: Curves.easeInOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight:
+                                  MediaQuery.sizeOf(context).height * .46,
+                            ),
+                            child: SingleChildScrollView(
+                              key: const ValueKey('detail-overview-scroll'),
+                              child: _headerCollapsed
+                                  ? Padding(
+                                      key: const ValueKey(
+                                        'collapsed-detail-header',
+                                      ),
+                                      padding: const EdgeInsets.fromLTRB(
+                                        24,
+                                        12,
+                                        24,
+                                        20,
+                                      ),
+                                      child: Text(
+                                        general.name,
+                                        key: const ValueKey('compact-id-title'),
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 24,
+                                          height: 1.25,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    )
+                                  : KeyedSubtree(
+                                      key: const ValueKey(
+                                        'expanded-detail-header',
+                                      ),
+                                      child: _overview(general, path),
+                                    ),
                             ),
                           ),
                         ),
+                        // One surface prevents a seam above the tabs.
+                        if (showTabs)
+                          Container(
+                            key: const ValueKey('detail-sheet-edge'),
+                            decoration: BoxDecoration(
+                              color: _sheetColor(context),
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(24),
+                              ),
+                            ),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(0, 12, 0, 6),
+                                child: TabBar(
+                                  isScrollable: true,
+                                  tabAlignment: TabAlignment.start,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  dividerColor: Colors.transparent,
+                                  dividerHeight: 0,
+                                  // Pill tabs: the selected section is a filled capsule.
+                                  indicator: BoxDecoration(
+                                    color:
+                                        Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Theme.of(context).colorScheme.primary
+                                        : AppTheme.navy,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  indicatorSize: TabBarIndicatorSize.tab,
+                                  splashBorderRadius: BorderRadius.circular(
+                                    999,
+                                  ),
+                                  labelColor: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimary,
+                                  unselectedLabelColor: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                  labelStyle: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  unselectedLabelStyle: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  labelPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  tabs: sections
+                                      .map(
+                                        (section) =>
+                                            Tab(height: 34, text: section.$1),
+                                      )
+                                      .toList(),
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            key: const ValueKey('detail-sheet-edge'),
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(24),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
                 ),
               ),
-              if (showTabs)
-                Material(
-                  color: _sheetColor(context),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TabBar(
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      dividerColor: Colors.transparent,
-                      // Pill tabs: the selected section is a filled capsule.
-                      indicator: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Theme.of(context).colorScheme.primary
-                            : AppTheme.navy,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      splashBorderRadius: BorderRadius.circular(999),
-                      labelColor: Theme.of(context).colorScheme.onPrimary,
-                      unselectedLabelColor: Theme.of(context)
-                          .colorScheme
-                          .onSurface,
-                      labelStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      unselectedLabelStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-                      tabs: sections
-                          .map((section) => Tab(height: 34, text: section.$1))
-                          .toList(),
-                    ),
-                  ),
-                ),
               Expanded(
-                child: TabBarView(
-                  children: sections.map((section) {
-                    final dates = record.reviewDates;
-                    if (dates == null) return section.$2;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ReviewDatesNote(dates: dates, compact: true),
-                        Expanded(child: section.$2),
-                      ],
-                    );
-                  }).toList(),
+                child: Listener(
+                  onPointerMove: (event) {
+                    if (event.delta.dy.abs() <= event.delta.dx.abs()) return;
+                    if (event.delta.dy < -3 && !_headerCollapsed) {
+                      setState(() => _headerCollapsed = true);
+                    } else if (event.delta.dy > 3 && _headerCollapsed) {
+                      setState(() => _headerCollapsed = false);
+                    }
+                  },
+                  child: TabBarView(
+                    children: sections.map((section) {
+                      final dates = record.reviewDates;
+                      if (dates == null) return section.$2;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ReviewDatesNote(dates: dates, compact: true),
+                          Expanded(child: section.$2),
+                        ],
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
             ],
@@ -879,50 +1102,72 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
     );
 
     return _card('', [
-      heading(
-        verification == null ? Icons.language : Icons.verified_user_outlined,
-        verification == null ? 'Official References' : 'Verified Information',
-        color: verification == null ? null : const Color(0xFF278458),
-      ),
-      if (date != null) ...[
-        const SizedBox(height: 4),
-        Text(
-          'Last verified: ${MaterialLocalizations.of(context).formatMonthYear(date).replaceFirst(' ', ' ${date.day}, ')}',
-          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+      ExpansionTile(
+        key: const ValueKey('verified-information-expansion'),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        iconColor: colors.primary,
+        collapsedIconColor: colors.onSurfaceVariant,
+        title: heading(
+          verification == null ? Icons.language : Icons.verified_user_outlined,
+          verification == null ? 'Official References' : 'Verified Information',
+          color: verification == null ? null : const Color(0xFF278458),
         ),
-      ],
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: 9),
-        child: _SoftDivider(),
-      ),
-      if (sources.isNotEmpty) ...[
-        heading(Icons.language, 'Official Government Source'),
-        Padding(
-          padding: const EdgeInsets.only(left: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final source in sources)
-                CatalogOfficialLink(
-                  url: source['url'] as String,
-                  label: source['title'] as String,
+        subtitle: date == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Last verified: ${MaterialLocalizations.of(context).formatMonthYear(date).replaceFirst(' ', ' ${date.day}, ')}',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
-            ],
+              ),
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 14),
+            child: _SoftDivider(),
           ),
-        ),
-      ],
-      if (verification != null) ...[
-        if (sources.isNotEmpty) const SizedBox(height: 4),
-        heading(Icons.location_on_outlined, verification['method'] as String),
-        Padding(
-          padding: const EdgeInsets.only(left: 25, top: 4),
-          child: Text(verification['office'] as String),
-        ),
-      ],
-      const SizedBox(height: 8),
-      Text(
-        'Information reviewed by the IDireksyon research team. Requirements and procedures may change.',
-        style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+          if (sources.isNotEmpty) ...[
+            heading(Icons.language, 'Official Government Source'),
+            Padding(
+              padding: const EdgeInsets.only(left: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final source in sources)
+                    CatalogOfficialLink(
+                      url: source['url'] as String,
+                      label: source['title'] as String,
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (verification != null) ...[
+            if (sources.isNotEmpty) const SizedBox(height: 8),
+            heading(
+              Icons.location_on_outlined,
+              verification['method'] as String,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 25, top: 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(verification['office'] as String),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text(
+            'Information reviewed by the IDireksyon research team. Requirements and procedures may change.',
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+          ),
+        ],
       ),
     ]);
   }
@@ -1437,11 +1682,12 @@ mixin CatalogDetailContent {
             ? colors.surfaceContainer
             : Colors.white,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
+        elevation: colors.brightness == Brightness.dark ? 0 : .5,
+        shadowColor: colors.primary.withValues(alpha: .12),
         margin: const EdgeInsets.only(bottom: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .4)),
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .32)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -1600,15 +1846,11 @@ class CatalogOfficialLink extends StatelessWidget {
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open this official link.')),
-        );
+        showAppError(context, 'Could not open this official link.');
       }
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open this official link.')),
-        );
+        showAppError(context, 'Could not open this official link.');
       }
     }
   }
@@ -1659,11 +1901,12 @@ class _KeyFact extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 36,
-          height: 36,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
             color: colors.primary.withValues(alpha: .09),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: colors.primary.withValues(alpha: .10)),
           ),
           child: Icon(icon, size: 20, color: colors.primary),
         ),

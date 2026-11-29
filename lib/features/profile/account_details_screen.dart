@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import '../../core/widgets/app_error_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -50,12 +54,37 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
 
   bool _saving = false;
   bool _changingPhoto = false;
+  bool _saved = false;
+  Timer? _savedTimer;
+  late (String, String, String?, int?) _savedValues;
+  Map<String, String> _fieldErrors = {};
+
+  (String, String, String?, int?) get _currentValues => (
+    _name.text.trim(),
+    _contact.text.trim(),
+    _birthDate == null ? null : _apiDate(_birthDate!),
+    _selectedBarangayId,
+  );
+  bool get _dirty => _currentValues != _savedValues;
+
+  void _edited() {
+    _savedTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _saved = false;
+        _fieldErrors = {};
+      });
+    }
+  }
 
   bool get _busy => _saving || _changingPhoto;
 
   @override
   void initState() {
     super.initState();
+    _savedValues = _currentValues;
+    _name.addListener(_edited);
+    _contact.addListener(_edited);
     _photoService.addListener(_onPhotoChanged);
     _photoService.load();
     _loadBarangays();
@@ -83,7 +112,10 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
 
   @override
   void dispose() {
+    _savedTimer?.cancel();
     _photoService.removeListener(_onPhotoChanged);
+    _name.removeListener(_edited);
+    _contact.removeListener(_edited);
     _name.dispose();
     _contact.dispose();
     _birthday.dispose();
@@ -120,6 +152,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     setState(() {
       _birthDate = picked;
       _birthday.text = _displayDate(picked);
+      _saved = false;
+      _fieldErrors = {};
+      _savedTimer?.cancel();
     });
   }
 
@@ -128,9 +163,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   }
 
   void _message(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    showAppError(context, text);
   }
 
   Future<void> _changePhoto() async {
@@ -157,7 +190,6 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     try {
       if (action == ProfilePhotoAction.remove) {
         await _photoService.removePhoto();
-        if (mounted) _message('Profile photo removed.');
       } else {
         final bytes = action == ProfilePhotoAction.camera && kIsWeb
             ? await Navigator.of(context).push<Uint8List>(
@@ -178,7 +210,6 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         );
         if (!mounted || cropped == null) return;
         await _photoService.savePhoto(cropped);
-        if (mounted) _message('Profile photo updated.');
       }
     } on PlatformException catch (error) {
       if (mounted) {
@@ -199,7 +230,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   }
 
   Future<void> _saveAccount() async {
-    if (_busy || !_formKey.currentState!.validate()) return;
+    if (_busy || !_dirty || !_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
@@ -227,10 +258,35 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       _name.text = user?['name'] as String? ?? _name.text;
       _contact.text =
           user?[_usePhone ? 'phone' : 'email'] as String? ?? _contact.text;
-
-      _message('Profile updated successfully.');
+      setState(() {
+        _savedValues = _currentValues;
+        _fieldErrors = {};
+        _saved = true;
+      });
+      _savedTimer?.cancel();
+      _savedTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _saved = false);
+      });
     } on AuthException catch (error) {
-      if (mounted) _message(error.message);
+      if (mounted) {
+        const supported = {
+          'name',
+          'email',
+          'phone',
+          'date_of_birth',
+          'barangay_id',
+        };
+        final fields = Map<String, String>.fromEntries(
+          error.fieldErrors.entries.where(
+            (entry) => supported.contains(entry.key),
+          ),
+        );
+        if (fields.isNotEmpty) {
+          setState(() => _fieldErrors = fields);
+        } else {
+          _message(error.message);
+        }
+      }
     } catch (_) {
       if (mounted) {
         _message('Unable to save changes.');
@@ -285,7 +341,12 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     Center(
                       child: Column(
                         children: [
-                          ProfileAvatar(size: 100, onTap: _changePhoto),
+                          ProfileAvatar(
+                            size: 100,
+                            homeStyle: true,
+                            name: AuthService.instance.user?['name'] as String?,
+                            onTap: _changePhoto,
+                          ),
                           const SizedBox(height: 10),
                           TextButton(
                             onPressed: _busy ? null : _changePhoto,
@@ -309,6 +370,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     // NAME
                     _field(
                       label: 'Full name',
+                      fieldKey: 'name',
                       controller: _name,
                       autofill: const [AutofillHints.name],
                       validator: (value) {
@@ -329,6 +391,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     // EMAIL OR PHONE
                     _field(
                       label: _usePhone ? 'Mobile number' : 'Email address',
+                      fieldKey: _usePhone ? 'phone' : 'email',
                       controller: _contact,
                       keyboardType: _usePhone
                           ? TextInputType.phone
@@ -367,6 +430,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     // BIRTHDAY
                     _field(
                       label: 'Birthday',
+                      fieldKey: 'date_of_birth',
                       controller: _birthday,
                       readOnly: true,
                       onTap: _pickBirthDate,
@@ -442,6 +506,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                         ],
                         decoration: InputDecoration(
                           hintText: 'Select your barangay',
+                          errorText: _fieldErrors['barangay_id'],
                           filled: true,
                           fillColor: colors.surface,
                           contentPadding: const EdgeInsets.symmetric(
@@ -477,14 +542,16 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                         ],
                         onChanged: _busy
                             ? null
-                            : (value) =>
-                                  setState(() => _selectedBarangayId = value),
+                            : (value) {
+                                setState(() => _selectedBarangayId = value);
+                                _edited();
+                              },
                       ),
                     const SizedBox(height: 28),
 
                     // SAVE BUTTON
                     FilledButton(
-                      onPressed: _busy ? null : _saveAccount,
+                      onPressed: _busy || !_dirty ? null : _saveAccount,
                       style: FilledButton.styleFrom(
                         backgroundColor: _navy,
                         foregroundColor: Colors.white,
@@ -502,9 +569,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : const Text(
-                              'Save changes',
-                              style: TextStyle(
+                          : Text(
+                              _saved ? 'Saved' : 'Save changes',
+                              style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -522,6 +589,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
 
   Widget _field({
     required String label,
+    String? fieldKey,
     required TextEditingController controller,
     required String? Function(String?) validator,
     TextInputType? keyboardType,
@@ -545,6 +613,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           controller: controller,
           enabled: !_busy,
           validator: validator,
+          forceErrorText: fieldKey == null ? null : _fieldErrors[fieldKey],
           keyboardType: keyboardType,
           autofillHints: autofill,
           autocorrect: false,

@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'dart:typed_data';
 
 import 'package:crop_your_image/crop_your_image.dart';
@@ -32,7 +33,7 @@ class _ProfilePhotoCropScreenState extends State<ProfilePhotoCropScreen> {
                   const Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
-                      'Drag and zoom to position your photo inside the circle.',
+                      'Drag the square to move it. Drag a corner to resize it.',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -41,9 +42,13 @@ class _ProfilePhotoCropScreenState extends State<ProfilePhotoCropScreen> {
                       image: widget.bytes,
                       controller: _controller,
                       aspectRatio: 1,
-                      withCircleUi: true,
-                      interactive: true,
-                      fixCropRect: true,
+                      withCircleUi: false,
+                      interactive: false,
+                      fixCropRect: false,
+                      initialRectBuilder: InitialRectBuilder.withSizeAndRatio(
+                        size: .75,
+                        aspectRatio: 1,
+                      ),
                       baseColor: colors.surfaceContainerHighest,
                       maskColor: Colors.black.withValues(alpha: .65),
                       onStatusChanged: (status) {
@@ -61,13 +66,7 @@ class _ProfilePhotoCropScreenState extends State<ProfilePhotoCropScreen> {
                             });
                           case CropFailure():
                             setState(() => _cropping = false);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Could not crop this photo. Try another image.',
-                                ),
-                              ),
-                            );
+                            showAppError(context, 'Could not crop this photo. Try another image.');
                         }
                       },
                     ),

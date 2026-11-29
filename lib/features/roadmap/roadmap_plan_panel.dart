@@ -1,3 +1,5 @@
+import '../../core/widgets/page_skeleton.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -124,14 +126,11 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (_loading)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Text(
-            (widget.guidedPresentation || widget.activeJourneyTitle != null)
-                ? 'Preparing your next steps…'
-                : 'Checking saved Inventory and prerequisites…',
-            textAlign: TextAlign.center,
-          ),
+        const PageSkeleton(
+          label: 'Loading roadmap',
+          layout: SkeletonLayout.roadmap,
+          scrollable: false,
+          padding: EdgeInsets.symmetric(vertical: 12),
         ),
       if (_error != null) ...[
         Text(_error!),

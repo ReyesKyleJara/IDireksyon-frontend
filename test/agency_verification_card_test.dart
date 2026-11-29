@@ -106,6 +106,11 @@ void main() {
 
     expect(find.text('Verified Information'), findsOneWidget);
     expect(find.text('Last verified: February 10, 2026'), findsOneWidget);
+    expect(find.text('Phone Verification'), findsNothing);
+    expect(find.text('Santa Maria Branch'), findsNothing);
+    await tester.ensureVisible(find.text('Verified Information'));
+    await tester.tap(find.text('Verified Information'));
+    await tester.pumpAndSettle();
     expect(find.text('Phone Verification'), findsOneWidget);
     expect(find.text('Santa Maria Branch'), findsOneWidget);
     final link = tester.widget<CatalogOfficialLink>(
@@ -117,6 +122,10 @@ void main() {
     expect(link.url, 'https://example.gov.ph/page');
     expect(find.byType(CatalogSourceCard), findsNothing);
     expect(find.byType(AgencyVerificationCard), findsNothing);
+    await tester.ensureVisible(find.text('Verified Information'));
+    await tester.tap(find.text('Verified Information'));
+    await tester.pumpAndSettle();
+    expect(find.text('Phone Verification'), findsNothing);
   });
 
   testWidgets('uses Official References for website sources alone', (
@@ -137,6 +146,11 @@ void main() {
     expect(find.text('Official References'), findsOneWidget);
     expect(find.text('Verified Information'), findsNothing);
     expect(find.textContaining('Last verified'), findsNothing);
+    expect(find.text('Official Government Source'), findsNothing);
+    await tester.ensureVisible(find.text('Official References'));
+    await tester.tap(find.text('Official References'));
+    await tester.pumpAndSettle();
+    expect(find.text('Official Government Source'), findsOneWidget);
   });
 
   group('parsing', () {

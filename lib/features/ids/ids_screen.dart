@@ -1,3 +1,5 @@
+import '../../core/widgets/page_skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -214,7 +216,7 @@ class _IdsScreenState extends State<IdsScreen> {
   }
 
   Widget _heading(String? title, [String? subtitle]) => Padding(
-    padding: const EdgeInsets.only(top: 22, bottom: 12),
+    padding: const EdgeInsets.only(top: 14, bottom: 12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -286,14 +288,15 @@ class _IdsScreenState extends State<IdsScreen> {
     final readiness = suggestion ? _readiness(record) : null;
     final status = readiness?.status;
     final ready = readiness?.ready == true;
+    final dark = colors.brightness == Brightness.dark;
     final badgeBackground = ready
         ? AppTheme.completedGreen.withValues(alpha: .1)
-        : AppTheme.accentGold;
+        : (dark ? const Color(0xFF3B3220) : const Color(0xFFFFFAF0));
     final badgeForeground = ready
         ? (colors.brightness == Brightness.dark
               ? const Color(0xFF81C784)
               : AppTheme.completedGreen)
-        : AppTheme.navy;
+        : (dark ? const Color(0xFFFFD992) : const Color(0xFF805B12));
     final description = record.description;
     final secondary = TextStyle(
       fontSize: 13,
@@ -324,6 +327,8 @@ class _IdsScreenState extends State<IdsScreen> {
                     ),
                     const SizedBox(height: 4),
                     if (status != null) ...[
+                      Text(readiness!.message, style: secondary),
+                      const SizedBox(height: 7),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
@@ -332,6 +337,13 @@ class _IdsScreenState extends State<IdsScreen> {
                         decoration: BoxDecoration(
                           color: badgeBackground,
                           borderRadius: BorderRadius.circular(8),
+                          border: ready
+                              ? null
+                              : Border.all(
+                                  color: dark
+                                      ? const Color(0xFF806B3D)
+                                      : const Color(0xFFE5D3AA),
+                                ),
                         ),
                         child: Text(
                           status,
@@ -342,8 +354,6 @@ class _IdsScreenState extends State<IdsScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      Text(readiness!.message, style: secondary),
                     ] else ...[
                       if (description != null) ...[
                         Text(
@@ -579,14 +589,14 @@ class _IdsScreenState extends State<IdsScreen> {
           ),
           selected: _filter == filter,
           showCheckmark: false,
-          selectedColor: AppTheme.accentGold,
+          selectedColor: colors.primary,
           backgroundColor: _fill,
           labelStyle: TextStyle(
-            color: _filter == filter ? AppTheme.navy : colors.onSurfaceVariant,
+            color: _filter == filter
+                ? colors.onPrimary
+                : colors.onSurfaceVariant,
           ),
-          side: BorderSide(
-            color: _filter == filter ? AppTheme.accentGold : _border,
-          ),
+          side: BorderSide(color: _filter == filter ? colors.primary : _border),
           shape: const StadiumBorder(),
           onSelected: (_) {
             _refreshInventory();
@@ -726,93 +736,118 @@ class _IdsScreenState extends State<IdsScreen> {
             children: [
               if (widget.showBack) BackPageHeader(title, subtitle: intro),
               Expanded(
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    widget.showBack ? 14 : 22,
-                    20,
-                    20,
-                  ),
-                  children: [
-                    if (!widget.showBack) ...[
-                      PageHeader(title),
-                      const SizedBox(height: 4),
-                      Text(
-                        intro,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.35,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                    _searchField(colors),
-                    // A category page already holds a single type of record.
-                    if (categoryTitle == null) ...[
-                      const SizedBox(height: 12),
-                      _filters(colors),
-                    ],
-                    if (snapshot.connectionState != ConnectionState.done) ...[
-                      const SizedBox(height: 24),
-                      const LinearProgressIndicator(minHeight: 2),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Loading directory…',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ] else if (snapshot.hasError) ...[
-                      _message(
-                        icon: Icons.cloud_off_rounded,
-                        title: 'Could not load the ID directory.',
-                        body: 'Check your internet connection and try again.',
-                        action: 'Retry',
-                        onAction: _retry,
-                      ),
-                    ] else if (browsing) ...[
-                      if (visible.isEmpty)
-                        _noResults(query.isNotEmpty)
-                      else ...[
-                        _heading(
-                          query.isNotEmpty
-                              ? 'Search results'
-                              : categoryTitle != null
-                              ? null
-                              : _resultsTitle(),
-                          resultCount,
-                        ),
-                        for (final record in visible) _row(record),
-                      ],
-                    ] else ...[
-                      if (suggestions.isNotEmpty) ...[
-                        _heading(
-                          'Suggested for You',
-                          'Based on the documents saved in your Inventory.',
-                        ),
-                        for (final record in suggestions.take(3))
-                          _row(record, suggestion: true),
-                      ],
-                      _heading('Commonly Needed', 'Good places to start.'),
-                      if (common.isEmpty)
-                        Text(
-                          'No commonly needed guides are available yet.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colors.onSurfaceVariant,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverFloatingHeader(
+                      child: ColoredBox(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            widget.showBack ? 10 : 14,
+                            20,
+                            8,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (!widget.showBack) ...[
+                                PageHeader(title),
+                                const SizedBox(height: 4),
+                                Text(
+                                  intro,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    height: 1.35,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                              _searchField(colors),
+                            ],
                           ),
                         ),
-                      _commonGrid(common),
-                      _heading(
-                        'Browse by Category',
-                        'See everything in the directory.',
                       ),
-                      _category(records, false),
-                      _category(records, true),
-                    ],
+                    ),
+                    if (categoryTitle == null)
+                      PinnedHeaderSliver(
+                        child: ColoredBox(
+                          color: Theme.of(context).scaffoldBackgroundColor,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                            child: _filters(colors),
+                          ),
+                        ),
+                      ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      sliver: SliverList.list(
+                        children: [
+                          if (snapshot.connectionState !=
+                              ConnectionState.done) ...[
+                            PageSkeleton(
+                              label: 'Loading directory',
+                              layout: browsing
+                                  ? SkeletonLayout.results
+                                  : SkeletonLayout.directory,
+                              scrollable: false,
+                              padding: EdgeInsets.only(top: 14),
+                            ),
+                          ] else if (snapshot.hasError) ...[
+                            _message(
+                              icon: Icons.cloud_off_rounded,
+                              title: 'Could not load the ID directory.',
+                              body: 'Check your internet connection and try again.',
+                              action: 'Retry',
+                              onAction: _retry,
+                            ),
+                          ] else if (browsing) ...[
+                            if (visible.isEmpty)
+                              _noResults(query.isNotEmpty)
+                            else ...[
+                              _heading(
+                                query.isNotEmpty
+                                    ? 'Search results'
+                                    : categoryTitle != null
+                                    ? null
+                                    : _resultsTitle(),
+                                resultCount,
+                              ),
+                              for (final record in visible) _row(record),
+                            ],
+                          ] else ...[
+                            if (suggestions.isNotEmpty) ...[
+                              _heading(
+                                'Suggested for You',
+                                'Based on the documents saved in your Inventory.',
+                              ),
+                              for (final record in suggestions.take(3))
+                                _row(record, suggestion: true),
+                            ],
+                            _heading(
+                              'Commonly Needed',
+                              'Good places to start.',
+                            ),
+                            if (common.isEmpty)
+                              Text(
+                                'No commonly needed guides are available yet.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            _commonGrid(common),
+                            _heading(
+                              'Browse by Category',
+                              'See everything in the directory.',
+                            ),
+                            _category(records, false),
+                            _category(records, true),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

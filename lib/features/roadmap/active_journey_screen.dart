@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/page_header.dart';
@@ -161,18 +162,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        showAppError(context, error.message);
       }
     } on FormatException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unable to read saved progress. Please reload your journeys.',
-            ),
-          ),
-        );
+        showAppError(context, 'Unable to read saved progress. Please reload your journeys.');
       }
     } finally {
       if (mounted) {
@@ -223,18 +217,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        showAppError(context, error.message);
       }
     } on FormatException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unable to read the updated journey. Please reload your journeys.',
-            ),
-          ),
-        );
+        showAppError(context, 'Unable to read the updated journey. Please reload your journeys.');
       }
     } finally {
       _confirming = false;
@@ -261,16 +248,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        showAppError(context, error.message);
       }
     } on FormatException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to read your Roadmap. Please reload it.'),
-          ),
-        );
+        showAppError(context, 'Unable to read your Roadmap. Please reload it.');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -359,8 +341,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        showAppError(context, error.message);
       }
     } finally {
       if (mounted) setState(() => _saving = false);

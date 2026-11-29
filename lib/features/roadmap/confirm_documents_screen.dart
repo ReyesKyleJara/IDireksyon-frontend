@@ -1,3 +1,5 @@
+import '../../core/widgets/page_skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
@@ -185,8 +187,7 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                     const RoadmapStepHeader(
                       step: 'STEP 2 OF 3',
                       title: 'Confirm your current documents',
-                      subtitle:
-                          'Review your saved IDs and documents before we build your roadmap.',
+                      subtitle: 'Review your saved IDs and documents before we build your roadmap.',
                     ),
                     const SizedBox(height: 16),
                     Text.rich(
@@ -210,12 +211,11 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                     ),
                     const SizedBox(height: 18),
                     if (_loading)
-                      const Padding(
+                      const PageSkeleton(
+                        label: 'Loading saved Inventory',
+                        layout: SkeletonLayout.confirmation,
+                        scrollable: false,
                         padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Text(
-                          'Loading saved Inventory…',
-                          textAlign: TextAlign.center,
-                        ),
                       ),
                     if (_error != null) ...[
                       Text(_error!, textAlign: TextAlign.center),

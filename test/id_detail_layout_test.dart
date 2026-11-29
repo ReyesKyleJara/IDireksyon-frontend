@@ -81,6 +81,41 @@ GovernmentIdDetails fixture() {
 }
 
 void main() {
+  testWidgets(
+    'vertical swipe hides and restores details while keeping the title',
+    (tester) async {
+      final record = fixture();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: IdDetailsScreen(
+            idName: record.name,
+            governmentId: record.id,
+            loadDetail: (_) async => record,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Issued by'), findsOneWidget);
+      expect(find.byKey(const ValueKey('hero-about')), findsOneWidget);
+      final tabs = find.byType(TabBar);
+      final expandedTop = tester.getTopLeft(tabs).dy;
+      await tester.drag(find.byType(TabBarView), const Offset(0, -80));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final movingTop = tester.getTopLeft(tabs).dy;
+      await tester.pumpAndSettle();
+      final collapsedTop = tester.getTopLeft(tabs).dy;
+      expect(movingTop, lessThan(expandedTop));
+      expect(movingTop, greaterThan(collapsedTop));
+      expect(find.byKey(const ValueKey('compact-id-title')), findsOneWidget);
+      expect(find.text('Issued by'), findsNothing);
+      expect(find.byKey(const ValueKey('hero-about')), findsNothing);
+      await tester.drag(find.byType(TabBarView), const Offset(0, 80));
+      await tester.pumpAndSettle();
+      expect(find.text('Issued by'), findsOneWidget);
+      expect(find.byKey(const ValueKey('hero-about')), findsOneWidget);
+    },
+  );
   for (final dark in [false, true]) {
     for (final scale in [1.0, 2.0]) {
       testWidgets(

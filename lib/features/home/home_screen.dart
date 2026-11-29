@@ -13,6 +13,7 @@ import '../roadmap/build_roadmap_screen.dart';
 import '../roadmap/id_journey.dart';
 import '../roadmap/active_journey_screen.dart';
 import 'diro_poses.dart';
+import 'home_art.dart';
 import 'home_recommendations.dart';
 import 'journey_banner.dart';
 
@@ -31,58 +32,32 @@ class HomeScreen extends StatelessWidget {
   /// directory opens as its own page.
   final VoidCallback? onOpenDirectory;
 
-  void _openDirectory(
-    BuildContext context,
-  ) {
+  void _openDirectory(BuildContext context) {
     if (onOpenDirectory != null) {
       onOpenDirectory!();
       return;
     }
-    _open(
-      context,
-      Scaffold(
-        body: const IdsScreen(showBack: true),
-      ),
-    );
+    _open(context, Scaffold(body: const IdsScreen(showBack: true)));
   }
 
-  static const primaryBlue =
-      Color(0xFF174B85);
+  static const primaryBlue = Color(0xFF174B85);
 
-  void _open(
-    BuildContext context,
-    Widget page,
-  ) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => page,
-      ),
-    );
+  void _open(BuildContext context, Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).colorScheme;
+    final colors = Theme.of(context).colorScheme;
 
     // The same rule as the Roadmap's In Progress tab.
-    final ongoing = journeys
-        .where((journey) => !journey.isCompleted)
-        .toList();
+    final ongoing = journeys.where((journey) => !journey.isCompleted).toList();
 
-    return SafeArea(
-      child: ColoredBox(
-        color: Theme.of(context)
-            .scaffoldBackgroundColor,
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
         child: ListView(
-          padding:
-              const EdgeInsets.fromLTRB(
-            20,
-            28,
-            20,
-            24,
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
           children: [
             AnimatedBuilder(
               animation: AuthService.instance,
@@ -103,18 +78,10 @@ class HomeScreen extends StatelessWidget {
                         (journey) => _open(
                           context,
                           Scaffold(
-                            appBar: AppBar(
-                              title:
-                                  const Text(
-                                'My ID Journey',
-                              ),
-                            ),
-                            body:
-                                ActiveJourneyScreen(
-                              journeys:
-                                  journeys,
-                              initialJourney:
-                                  journey,
+                            appBar: AppBar(title: const Text('My ID Journey')),
+                            body: ActiveJourneyScreen(
+                              journeys: journeys,
+                              initialJourney: journey,
                             ),
                           ),
                         ),
@@ -124,11 +91,7 @@ class HomeScreen extends StatelessWidget {
 
             const Text(
               'Quick actions',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight:
-                    FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 14),
@@ -141,40 +104,29 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment
-                            .start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'Recommended for you',
                         style: TextStyle(
                           fontSize: 19,
-                          fontWeight:
-                              FontWeight
-                                  .w800,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(
-                        height: 4,
-                      ),
+                      const SizedBox(height: 4),
                       Text(
                         'A good place to start your journey',
                         style: TextStyle(
                           fontSize: 12,
-                          color: colors
-                              .onSurfaceVariant,
+                          color: colors.onSurfaceVariant,
                         ),
                       ),
                     ],
                   ),
                 ),
                 TextButton(
-                  onPressed: () =>
-                      _openDirectory(
-                    context,
-                  ),
-                  child:
-                      const Text('View all'),
+                  onPressed: () => _openDirectory(context),
+                  child: const Text('View all'),
                 ),
               ],
             ),
@@ -188,17 +140,12 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(
-    BuildContext context,
-  ) {
-    final name =
-        AuthService.instance.user?['name']
-            as String?;
+  Widget _buildHeader(BuildContext context) {
+    final name = AuthService.instance.user?['name'] as String?;
 
     final displayName = name?.trim();
 
-    final colors =
-        Theme.of(context).colorScheme;
+    final colors = Theme.of(context).colorScheme;
 
     final hour = DateTime.now().hour;
 
@@ -209,30 +156,23 @@ class HomeScreen extends StatelessWidget {
         : 'Good Evening,';
 
     return Row(
-      crossAxisAlignment:
-          CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const ProfileAvatar(
-          size: 50,
-        ),
+        ProfileAvatar(size: 50, homeStyle: true, name: name),
 
         const SizedBox(width: 13),
 
         Expanded(
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
-            mainAxisSize:
-                MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 greeting,
                 style: TextStyle(
                   fontSize: 12.5,
-                  fontWeight:
-                      FontWeight.w400,
-                  color: colors
-                      .onSurfaceVariant,
+                  fontWeight: FontWeight.w400,
+                  color: colors.onSurfaceVariant,
                   height: 1.15,
                 ),
               ),
@@ -240,19 +180,15 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 3),
 
               Text(
-                displayName == null ||
-                        displayName.isEmpty
+                displayName == null || displayName.isEmpty
                     ? 'User'
                     : displayName,
                 maxLines: 1,
-                overflow:
-                    TextOverflow.ellipsis,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 25,
-                  fontWeight:
-                      FontWeight.w900,
-                  color:
-                      colors.onSurface,
+                  fontWeight: FontWeight.w900,
+                  color: colors.onSurface,
                   height: 1.15,
                 ),
               ),
@@ -263,83 +199,35 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _banner(
-    BuildContext context,
-  ) {
+  Widget _banner(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius:
-            BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: primaryBlue
-                .withValues(alpha: .18),
+            color: primaryBlue.withValues(alpha: .18),
             blurRadius: 24,
-            offset:
-                const Offset(0, 10),
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius:
-            BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(26),
         child: DecoratedBox(
-          decoration:
-              const BoxDecoration(
-            gradient: LinearGradient(
-              begin:
-                  Alignment.topLeft,
-              end:
-                  Alignment.bottomRight,
-              colors: [
-                Color(0xFF103765),
-                Color(0xFF246AA5),
-              ],
-            ),
-          ),
+          decoration: const BoxDecoration(gradient: homeBannerGradient),
           child: LayoutBuilder(
-            builder: (
-              context,
-              constraints,
-            ) {
+            builder: (context, constraints) {
               final showArt =
-                  constraints.maxWidth >=
-                          320 &&
-                      MediaQuery
-                              .textScalerOf(
-                                context,
-                              )
-                          .scale(1) <
-                          1.5;
+                  constraints.maxWidth >= 320 &&
+                  MediaQuery.textScalerOf(context).scale(1) < 1.5;
 
               return Stack(
                 children: [
                   const Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: frostedBannerEdge,
-                    ),
+                    child: CustomPaint(painter: BannerArtPainter()),
                   ),
-                  Positioned(
-                    right: -55,
-                    top: -65,
-                    child: Container(
-                      width: 220,
-                      height: 220,
-                      decoration:
-                          BoxDecoration(
-                        shape:
-                            BoxShape.circle,
-                        border:
-                            Border.all(
-                          color: Colors
-                              .white
-                              .withValues(
-                            alpha: .08,
-                          ),
-                          width: 35,
-                        ),
-                      ),
-                    ),
+                  const Positioned.fill(
+                    child: DecoratedBox(decoration: frostedBannerEdge),
                   ),
 
                   if (showArt)
@@ -350,19 +238,14 @@ class HomeScreen extends StatelessWidget {
                     ),
 
                   Padding(
-                    padding:
-                        EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                       22,
                       24,
-                      showArt
-                          ? 130
-                          : 22,
+                      showArt ? 130 : 22,
                       24,
                     ),
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment
-                              .start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
                           'YOUR NEXT CHAPTER',
@@ -374,104 +257,65 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
 
-                        const SizedBox(
-                          height: 13,
-                        ),
+                        const SizedBox(height: 8),
+
+                        const BannerAccentDash(),
+
+                        const SizedBox(height: 12),
 
                         const Text(
                           'Your ID journey\nstarts here.',
                           style: TextStyle(
-                            color:
-                                Colors.white,
+                            color: Colors.white,
                             fontSize: 25,
-                            fontWeight:
-                                FontWeight
-                                    .w800,
+                            fontWeight: FontWeight.w800,
                             height: 1.12,
-                            letterSpacing:
-                                -.6,
+                            letterSpacing: -.6,
                           ),
                         ),
 
-                        const SizedBox(
-                          height: 10,
-                        ),
+                        const SizedBox(height: 10),
 
                         const Text(
                           'The right IDs. Clear steps.\nLet’s get you started.',
                           style: TextStyle(
-                            color: Color(
-                              0xFFD5E7FA,
-                            ),
+                            color: Color(0xFFD5E7FA),
                             fontSize: 12,
                             height: 1.5,
                           ),
                         ),
 
-                        const SizedBox(
-                          height: 20,
-                        ),
+                        const SizedBox(height: 20),
 
                         FilledButton(
-                          style:
-                              FilledButton
-                                  .styleFrom(
-                            backgroundColor:
-                                Colors.white,
-                            foregroundColor:
-                                primaryBlue,
-                            padding:
-                                const EdgeInsets
-                                    .symmetric(
-                              horizontal:
-                                  16,
-                              vertical:
-                                  12,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: primaryBlue,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
                             ),
-                            shape:
-                                RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius
-                                      .circular(
-                                12,
-                              ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: () =>
-                              _open(
+                          onPressed: () => _open(
                             context,
-                            BuildRoadmapScreen(
-                              existingJourneys:
-                                  journeys,
-                            ),
+                            BuildRoadmapScreen(existingJourneys: journeys),
                           ),
-                          child:
-                              const Row(
-                            mainAxisSize:
-                                MainAxisSize
-                                    .min,
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               // Flexible lets the label wrap instead of
                               // overflowing on narrow screens.
                               Flexible(
                                 child: Text(
                                   'Get started',
-                                  style:
-                                      TextStyle(
-                                    fontWeight:
-                                        FontWeight
-                                            .w700,
-                                  ),
+                                  style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                               ),
-                              SizedBox(
-                                width: 10,
-                              ),
-                              Icon(
-                                Icons
-                                    .arrow_forward_rounded,
-                                size: 17,
-                              ),
+                              SizedBox(width: 10),
+                              Icon(Icons.arrow_forward_rounded, size: 17),
                             ],
                           ),
                         ),
@@ -487,56 +331,34 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _quickActions(
-    BuildContext context,
-  ) {
-    // With large text, three columns would squeeze the labels, so the
-    // tiles stack as full-width rows instead.
-    final largeText = MediaQuery
-            .textScalerOf(context)
-            .scale(1) >=
-        1.4;
+  Widget _quickActions(BuildContext context) {
+    // With large text, two columns would squeeze the labels, so the cards
+    // stack as full-width rows instead.
+    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.4;
 
     final actions = [
       _QuickAction(
-        icon: Icons.folder_copy_rounded,
-        tint: primaryBlue,
-        label: 'Document\nInventory',
-        horizontal: largeText,
-        onTap: () => _open(
-          context,
-          const ManageInventoryScreen(),
-        ),
+        art: const InventoryArt(),
+        glow: const Color(0xFF8DBDF5),
+        title: 'My Inventory',
+        subtitle: 'View and manage your IDs and documents',
+        onTap: () => _open(context, const ManageInventoryScreen()),
       ),
       _QuickAction(
-        icon: Icons.location_on_rounded,
-        tint: const Color(0xFFC84648),
-        label: 'Office\nFinder',
-        horizontal: largeText,
-        onTap: () => _open(
-          context,
-          const OfficeFinderScreen(),
-        ),
-      ),
-      _QuickAction(
-        icon: Icons.badge_rounded,
-        tint: const Color(0xFFAA7309),
-        label: 'ID\nDirectory',
-        horizontal: largeText,
-        onTap: () =>
-            _openDirectory(context),
+        art: const OfficeFinderArt(),
+        glow: const Color(0xFFF6B7C0),
+        title: 'Office Finder',
+        subtitle: 'Find ID offices and service locations',
+        onTap: () => _open(context, const OfficeFinderScreen()),
       ),
     ];
 
     if (largeText) {
       return Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, tile)
-              in actions.indexed) ...[
-            if (i > 0)
-              const SizedBox(height: 10),
+          for (final (i, tile) in actions.indexed) ...[
+            if (i > 0) const SizedBox(height: 12),
             tile,
           ],
         ],
@@ -545,13 +367,10 @@ class HomeScreen extends StatelessWidget {
 
     return IntrinsicHeight(
       child: Row(
-        crossAxisAlignment:
-            CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, tile)
-              in actions.indexed) ...[
-            if (i > 0)
-              const SizedBox(width: 12),
+          for (final (i, tile) in actions.indexed) ...[
+            if (i > 0) const SizedBox(width: 12),
             Expanded(child: tile),
           ],
         ],
@@ -560,62 +379,54 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Quick action tile: white card, colored icon block, centered content.
+/// Quick action card: soft tinted card with a picture, title, short
+/// description and a round arrow button.
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
-    required this.icon,
-    required this.tint,
-    required this.label,
+    required this.art,
+    required this.glow,
+    required this.title,
+    required this.subtitle,
     required this.onTap,
-    this.horizontal = false,
   });
 
-  final IconData icon;
-  final Color tint;
-  final String label;
-  final VoidCallback onTap;
+  final Widget art;
 
-  /// Row layout for large text.
-  final bool horizontal;
+  /// Color of the soft corner circle and the card's faint tint.
+  final Color glow;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = colors.brightness == Brightness.dark;
     final shape = BorderRadius.circular(22);
+    final surface = dark ? colors.surfaceContainer : Colors.white;
 
-    final badge = ExcludeSemantics(
-      child: DecoratedBox(
+    final arrow = ExcludeSemantics(
+      child: Container(
+        width: 30,
+        height: 30,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color.lerp(tint, Colors.white, .18)!, tint],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: tint.withValues(alpha: dark ? .2 : .28),
-              blurRadius: 12,
-              offset: const Offset(0, 5),
-            ),
-          ],
+          shape: BoxShape.circle,
+          color: dark ? colors.surfaceContainerHighest : Colors.white,
+          boxShadow: dark
+              ? null
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF174B85).withValues(alpha: .14),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
         ),
-        child: SizedBox.square(
-          dimension: 50,
-          child: Icon(icon, color: Colors.white, size: 25),
+        child: Icon(
+          Icons.chevron_right_rounded,
+          size: 20,
+          color: dark ? colors.primary : AppTheme.primaryBlue,
         ),
-      ),
-    );
-
-    final text = Text(
-      label,
-      textAlign: horizontal ? TextAlign.start : TextAlign.center,
-      style: TextStyle(
-        fontSize: 13,
-        height: 1.3,
-        fontWeight: FontWeight.w700,
-        color: dark ? colors.onSurface : AppTheme.navy,
       ),
     );
 
@@ -626,15 +437,15 @@ class _QuickAction extends StatelessWidget {
             ? null
             : [
                 BoxShadow(
-                  color: tint.withValues(alpha: .07),
-                  blurRadius: 26,
+                  color: const Color(0xFF174B85).withValues(alpha: .08),
+                  blurRadius: 24,
                   spreadRadius: -4,
                   offset: const Offset(0, 10),
                 ),
               ],
       ),
       child: Material(
-        color: dark ? colors.surfaceContainer : Colors.white,
+        color: surface,
         shape: RoundedRectangleBorder(
           borderRadius: shape,
           side: BorderSide(
@@ -644,29 +455,69 @@ class _QuickAction extends StatelessWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: MotionInkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: horizontal
-                ? const EdgeInsets.all(14)
-                : const EdgeInsets.fromLTRB(8, 18, 8, 16),
-            child: horizontal
-                ? Row(
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color.lerp(surface, glow, dark ? .12 : .22)!, surface],
+            ),
+          ),
+          child: MotionInkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -34,
+                  top: -40,
+                  child: Container(
+                    width: 104,
+                    height: 104,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: glow.withValues(alpha: dark ? .12 : .25),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      badge,
-                      const SizedBox(width: 14),
-                      Expanded(child: text),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: colors.onSurfaceVariant,
+                      art,
+                      const SizedBox(height: 12),
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
+                          color: dark ? colors.onSurface : AppTheme.navy,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.35,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          arrow,
+                        ],
                       ),
                     ],
-                  )
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [badge, const SizedBox(height: 12), text],
                   ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

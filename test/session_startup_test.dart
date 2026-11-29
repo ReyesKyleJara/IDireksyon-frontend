@@ -1,3 +1,4 @@
+import 'package:idireksyon_frontend/core/widgets/page_skeleton.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -291,7 +292,10 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(StartupScreen), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(PageSkeleton), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-skeleton-header')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-skeleton-banner')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-skeleton-action')), findsNWidgets(2));
     expect(find.text('Restored Home'), findsNothing);
     response.complete(http.Response('{"user":{"id":7}}', 200));
     await tester.pumpAndSettle();

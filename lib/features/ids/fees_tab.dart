@@ -107,7 +107,7 @@ class FeesTab extends StatelessWidget {
                       ? colors.surfaceContainer
                       : Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
                     side: BorderSide(
                       color: colors.outlineVariant.withValues(alpha: .5),
                     ),

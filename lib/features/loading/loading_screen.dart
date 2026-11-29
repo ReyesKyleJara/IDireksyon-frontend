@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/theme/app_theme.dart';
 
 import 'package:lottie/lottie.dart';
 
@@ -39,15 +42,18 @@ class _LoadingScreenState extends State<LoadingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // Match the background embedded in the Lottie animation.
-      backgroundColor: Colors.white,
-      body: Center(
-        child: Lottie.asset(
-          'assets/loading.json.json',
-          animate: !MediaQuery.disableAnimationsOf(context),
-          repeat: true,
-          fit: BoxFit.contain,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.lightStatusBar,
+      child: Scaffold(
+        // Match the background embedded in the Lottie animation.
+        backgroundColor: Colors.white,
+        body: Center(
+          child: Lottie.asset(
+            'assets/loading.json.json',
+            animate: !MediaQuery.disableAnimationsOf(context),
+            repeat: true,
+            fit: BoxFit.contain,
+          ),
         ),
       ),
     );

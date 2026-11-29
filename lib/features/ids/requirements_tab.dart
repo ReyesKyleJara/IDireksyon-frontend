@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -276,13 +277,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
     } catch (_) {
       if (mounted && generation == _generation) {
         setState(() => _preparation = before);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not save your checklist. Your previous selection was restored. Please try again.',
-            ),
-          ),
-        );
+        showAppError(context, 'Could not save your checklist. Your previous selection was restored. Please try again.');
       }
     } finally {
       if (mounted && generation == _generation) setState(() => _saving = false);

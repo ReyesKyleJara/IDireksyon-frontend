@@ -1,3 +1,5 @@
+import 'package:crop_your_image/crop_your_image.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -11,6 +13,89 @@ import 'package:idireksyon_frontend/features/profile/profile_photo_crop_screen.d
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('square crop frame moves and resizes over a stationary photo', (
+    tester,
+  ) async {
+    final source = image.Image(width: 240, height: 120);
+    for (var y = 0; y < source.height; y++) {
+      for (var x = 0; x < source.width; x++) {
+        source.setPixelRgb(x, y, x, 0, 0);
+      }
+    }
+    Uint8List? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await Navigator.of(context).push<Uint8List>(
+                  MaterialPageRoute(
+                    builder: (_) => ProfilePhotoCropScreen(
+                      bytes: Uint8List.fromList(image.encodePng(source)),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open crop'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open crop'));
+    await tester.pumpAndSettle();
+    for (
+      var attempt = 0;
+      attempt < 20 && find.byType(DotControl).evaluate().length != 4;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+    }
+    final crop = tester.widget<Crop>(find.byType(Crop));
+    expect(crop.withCircleUi, isFalse);
+    expect(crop.interactive, isFalse);
+    expect(crop.fixCropRect, isFalse);
+    final handles = find.byType(DotControl);
+    expect(handles, findsNWidgets(4));
+    final topLeft = tester.getCenter(handles.at(0));
+    final bottomRight = tester.getCenter(handles.at(3));
+    final center = Offset(
+      (topLeft.dx + bottomRight.dx) / 2,
+      (topLeft.dy + bottomRight.dy) / 2,
+    );
+    await tester.dragFrom(center, const Offset(35, 0));
+    await tester.pump();
+    final movedTopLeft = tester.getCenter(handles.at(0));
+    expect(movedTopLeft.dx, greaterThan(topLeft.dx + 10));
+    expect(movedTopLeft.dy, closeTo(topLeft.dy, 1));
+    final movedBottomRight = tester.getCenter(handles.at(3));
+    await tester.dragFrom(movedBottomRight, const Offset(-35, -35));
+    await tester.pump();
+    final resizedBottomRight = tester.getCenter(handles.at(3));
+    expect(resizedBottomRight.dx, lessThan(movedBottomRight.dx - 10));
+    final resizedTopLeft = tester.getCenter(handles.at(0));
+    expect(
+      resizedBottomRight.dx - resizedTopLeft.dx,
+      closeTo(resizedBottomRight.dy - resizedTopLeft.dy, 1),
+    );
+    await tester.tap(find.text('Use photo'));
+    for (var attempt = 0; result == null && attempt < 20; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(result, isNotNull);
+    final cropped = image.decodeImage(result!)!;
+    expect(cropped.width, cropped.height);
+    expect(cropped.width, lessThan(90));
+    expect(cropped.getPixel(0, 0).r, greaterThan(70));
+  });
 
   for (final confirm in [false, true]) {
     testWidgets(

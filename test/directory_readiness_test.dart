@@ -242,6 +242,8 @@ void main() {
         suggestionText(tester),
         containsAll(['Needs Preparation', 'You have 0 of 2 requirements.']),
       );
+      final items = suggestionText(tester);
+      expect(items.indexOf('Needs Preparation'), greaterThan(items.indexOf('You have 0 of 2 requirements.')));
       expect(inventoryCalls, 1);
     },
   );

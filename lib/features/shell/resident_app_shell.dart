@@ -1,3 +1,6 @@
+import '../../core/widgets/app_error_dialog.dart';
+import '../../core/widgets/page_skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/app_motion.dart';
@@ -98,11 +101,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       }
       if (!mounted || generation != _generation) return;
       if (unreadable > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('A saved Roadmap could not be loaded. Please try again.'),
-          ),
-        );
+        showAppError(context, 'A saved Roadmap could not be loaded. Please try again.');
       }
       final existing = {
         for (final item in _journeys)
@@ -132,8 +131,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             : 'Unable to load saved journeys. Please try again.';
       });
       if (_journeys.isNotEmpty) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_loadError!)));
+        showAppError(context, _loadError!);
       }
     }
   }
@@ -180,7 +178,13 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   Widget build(BuildContext context) {
     return Scaffold(
       body: _currentIndex == 1 && _loading && _journeys.isEmpty
-          ? const Center(child: CircularProgressIndicator())
+          ? const SafeArea(
+              child: PageSkeleton(
+                label: 'Loading roadmap',
+                layout: SkeletonLayout.roadmapLanding,
+                padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
+              ),
+            )
           : _currentIndex == 1 && _loadError != null && _journeys.isEmpty
           ? Center(
               child: Padding(
@@ -223,26 +227,10 @@ class _ResidentBottomBar extends StatelessWidget {
   static const Color accentGold = Color(0xFF1E3A8A);
 
   static const List<_NavItemData> items = [
-    _NavItemData(
-      label: 'Home',
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
-    ),
-    _NavItemData(
-      label: 'Roadmap',
-      icon: Icons.alt_route_outlined,
-      activeIcon: Icons.alt_route_rounded,
-    ),
-    _NavItemData(
-      label: 'IDirectory',
-      icon: Icons.badge_outlined,
-      activeIcon: Icons.badge_rounded,
-    ),
-    _NavItemData(
-      label: 'Profile',
-      icon: Icons.person_outline_rounded,
-      activeIcon: Icons.person_rounded,
-    ),
+    _NavItemData(label: 'Home', icon: _NavIcon.home),
+    _NavItemData(label: 'Roadmap', icon: _NavIcon.roadmap),
+    _NavItemData(label: 'Directory', icon: _NavIcon.directory),
+    _NavItemData(label: 'Profile', icon: _NavIcon.profile),
   ];
 
   @override
@@ -397,11 +385,18 @@ class _BottomBarItem extends StatelessWidget {
                         ),
                       );
                     },
-                    child: Icon(
-                      selected ? item.activeIcon : item.icon,
+                    child: CustomPaint(
                       key: ValueKey(selected),
-                      size: selected ? 25 : 24,
-                      color: selected ? activeColor : inactiveColor,
+                      size: Size.square(selected ? 25 : 24),
+                      painter: _NavIconPainter(
+                        item.icon,
+                        selected ? activeColor : inactiveColor,
+                        selected: selected,
+                        cutoutColor:
+                            Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF111111)
+                            : Colors.white,
+                      ),
                     ),
                   ),
 
@@ -435,14 +430,117 @@ class _BottomBarItem extends StatelessWidget {
   }
 }
 
+enum _NavIcon { home, roadmap, directory, profile }
+
 class _NavItemData {
-  const _NavItemData({
-    required this.label,
-    required this.icon,
-    required this.activeIcon,
-  });
+  const _NavItemData({required this.label, required this.icon});
 
   final String label;
-  final IconData icon;
-  final IconData activeIcon;
+  final _NavIcon icon;
+}
+
+class _NavIconPainter extends CustomPainter {
+  const _NavIconPainter(
+    this.icon,
+    this.color, {
+    required this.selected,
+    required this.cutoutColor,
+  });
+
+  final _NavIcon icon;
+  final Color color;
+  final bool selected;
+  final Color cutoutColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()..color = color;
+    final details = Paint()
+      ..color = selected ? cutoutColor : color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    switch (icon) {
+      case _NavIcon.home:
+        final house = Path()
+          ..moveTo(3, 10)
+          ..lineTo(12, 2.5)
+          ..lineTo(21, 10)
+          ..lineTo(21, 20)
+          ..quadraticBezierTo(21, 21, 20, 21)
+          ..lineTo(15, 21)
+          ..lineTo(15, 15.5)
+          ..quadraticBezierTo(15, 13.5, 12, 13.5)
+          ..quadraticBezierTo(9, 13.5, 9, 15.5)
+          ..lineTo(9, 21)
+          ..lineTo(4, 21)
+          ..quadraticBezierTo(3, 21, 3, 20)
+          ..close();
+        canvas.drawPath(house, selected ? fill : stroke);
+      case _NavIcon.roadmap:
+        canvas.drawCircle(const Offset(5, 5), 3, selected ? fill : stroke);
+        if (selected) stroke.strokeWidth = 3;
+        final route = Path()
+          ..moveTo(7, 7.5)
+          ..cubicTo(8.5, 10.5, 12, 10, 12, 15)
+          ..lineTo(12, 21)
+          ..moveTo(12, 15)
+          ..cubicTo(12, 10.5, 18, 10, 21, 3);
+        canvas.drawPath(route, stroke);
+        canvas.drawPath(
+          Path()
+            ..moveTo(16.5, 3)
+            ..lineTo(21, 2.5)
+            ..lineTo(21, 7),
+          stroke,
+        );
+      case _NavIcon.directory:
+        final card = RRect.fromRectAndRadius(
+          const Rect.fromLTRB(2, 4, 22, 20),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(card, selected ? fill : stroke);
+        canvas.drawCircle(const Offset(8.3, 10), 1.7, details);
+        canvas.drawPath(
+          Path()
+            ..moveTo(5.5, 15.5)
+            ..quadraticBezierTo(5.7, 12.8, 8.3, 12.8)
+            ..quadraticBezierTo(10.9, 12.8, 11.1, 15.5)
+            ..close(),
+          details,
+        );
+        canvas.drawLine(const Offset(14, 10), const Offset(18.5, 10), details);
+        canvas.drawLine(const Offset(14, 14), const Offset(18.5, 14), details);
+      case _NavIcon.profile:
+        canvas.drawCircle(const Offset(12, 6.5), 4, selected ? fill : stroke);
+        canvas.drawPath(
+          Path()
+            ..moveTo(3, 20)
+            ..cubicTo(3, 15, 7, 12, 12, 12)
+            ..cubicTo(17, 12, 21, 15, 21, 20)
+            ..quadraticBezierTo(21, 21, 20, 21)
+            ..lineTo(4, 21)
+            ..quadraticBezierTo(3, 21, 3, 20)
+            ..close(),
+          selected ? fill : stroke,
+        );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _NavIconPainter oldDelegate) =>
+      oldDelegate.icon != icon ||
+      oldDelegate.color != color ||
+      oldDelegate.selected != selected ||
+      oldDelegate.cutoutColor != cutoutColor;
 }

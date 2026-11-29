@@ -51,13 +51,13 @@ void main() {
     expect(pushedPage(tester), isFalse);
   });
 
-  testWidgets('ID Directory quick action switches to the IDirectory tab', (
+  testWidgets('Home shows the My Inventory and Office Finder quick actions', (
     tester,
   ) async {
     await openHome(tester);
-    await tapOnHome(tester, 'ID\nDirectory');
-    expect(tab(tester), 2);
-    expect(pushedPage(tester), isFalse);
+    expect(find.text('My Inventory'), findsOneWidget);
+    expect(find.text('Office Finder'), findsOneWidget);
+    expect(find.text('ID\nDirectory'), findsNothing);
   });
 
   testWidgets('Home fits phone widths without overflow', (tester) async {

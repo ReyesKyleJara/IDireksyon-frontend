@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
@@ -63,11 +64,7 @@ class _ProfileCameraScreenState extends State<ProfileCameraScreen> {
     } catch (_) {
       if (mounted) {
         setState(() => _capturing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not take a photo. Please try again.'),
-          ),
-        );
+        showAppError(context, 'Could not take a photo. Please try again.');
       }
     }
   }

@@ -95,7 +95,7 @@ class CatalogSourceCard extends StatelessWidget {
       // Same shape and spacing as the other ID Details cards.
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: .4)),
       ),
       child: Padding(

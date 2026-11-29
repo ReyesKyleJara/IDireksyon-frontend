@@ -1,3 +1,5 @@
+import '../../core/widgets/page_skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -85,9 +87,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
   void _openDirectory() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => Scaffold(
-          body: const IdsScreen(showBack: true),
-        ),
+        builder: (_) => Scaffold(body: const IdsScreen(showBack: true)),
       ),
     );
   }
@@ -117,7 +117,10 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
           future: _catalog,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const PageSkeleton(
+                label: 'Loading ID options',
+                layout: SkeletonLayout.roadmapSelection,
+              );
             }
             if (snapshot.hasError) {
               return Center(
@@ -279,8 +282,7 @@ class _SearchHeader extends StatelessWidget {
     return RoadmapStepHeader(
       step: 'STEP 1 OF 3',
       title: 'Build My Roadmap',
-      subtitle:
-          'Choose the IDs or documents you want to get. You can pick more than one.',
+      subtitle: 'Choose the IDs or documents you want to get. You can pick more than one.',
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -288,22 +290,13 @@ class _SearchHeader extends StatelessWidget {
         cursorColor: AppTheme.primaryBlue,
         decoration: InputDecoration(
           hintText: 'Search IDs or documents',
-          hintStyle: const TextStyle(
-            color: Color(0xFF5B6B7E),
-            fontSize: 14,
-          ),
-          prefixIcon: const Icon(
-            Icons.search_rounded,
-            color: AppTheme.navy,
-          ),
+          hintStyle: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 14),
+          prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.navy),
           suffixIcon: hasText
               ? IconButton(
                   tooltip: 'Clear search',
                   onPressed: onClear,
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: AppTheme.navy,
-                  ),
+                  icon: const Icon(Icons.close_rounded, color: AppTheme.navy),
                 )
               : null,
           filled: true,
@@ -314,10 +307,7 @@ class _SearchHeader extends StatelessWidget {
           enabledBorder: noBorder,
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(
-              color: AppTheme.accentGold,
-              width: 2,
-            ),
+            borderSide: const BorderSide(color: AppTheme.accentGold, width: 2),
           ),
         ),
       ),

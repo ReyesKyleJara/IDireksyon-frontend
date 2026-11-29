@@ -1,4 +1,7 @@
+import '../../core/widgets/app_error_dialog.dart';
+import '../../core/widgets/page_skeleton.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -410,13 +413,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     } on AuthException catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(error.message),
-          ),
-        );
+      showAppError(context, error.message);
     } finally {
       if (mounted) {
         setState(() {
@@ -461,7 +458,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             _handleBack();
           }
         },
-        child: Scaffold(
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.lightStatusBar,
+          child: Scaffold(
           backgroundColor:
               AppTheme.pageBackground,
           body: SafeArea(
@@ -477,10 +476,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
                     Expanded(
                       child: _loading
-                          ? const Center(
-                              child:
-                                  CircularProgressIndicator(),
-                            )
+                          ? const PageSkeleton(label: 'Loading profile setup', layout: SkeletonLayout.selection, lightBackground: true)
                           : _errorMessage !=
                                   null
                               ? _buildErrorState()
@@ -506,6 +502,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

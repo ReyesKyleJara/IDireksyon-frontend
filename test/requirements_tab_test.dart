@@ -387,7 +387,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-loading-skeleton')), findsOneWidget);
     pending.completeError(Exception('Offline'));
     await tester.pumpAndSettle();
     expect(find.text('Could not load this record.'), findsOneWidget);

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import 'core/theme/app_theme.dart';
 import 'core/routes/app_router.dart';
 
@@ -19,6 +21,11 @@ class IDireksyonApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
+
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.statusBarFor(Theme.of(context).brightness),
+        child: child!,
+      ),
 
       // App routing
       initialRoute: '/',

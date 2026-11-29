@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -121,13 +122,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not save onboarding progress. Please try again.',
-            ),
-          ),
-        );
+        showAppError(context, 'Could not save onboarding progress. Please try again.');
       }
     } finally {
       _openingAuth = false;

@@ -1,3 +1,4 @@
+import '../../core/widgets/app_error_dialog.dart';
 import '../../core/widgets/app_motion.dart';
 
 import 'package:flutter/material.dart';
@@ -69,13 +70,7 @@ class _SignupFormState
   }
 
   void _message(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-        ),
-      );
+    showAppError(context, message);
   }
 
   void _openLegalPage(Widget page) {

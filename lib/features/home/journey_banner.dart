@@ -7,6 +7,7 @@ import '../../core/widgets/frosted.dart';
 
 import '../roadmap/id_journey.dart';
 import 'diro_poses.dart';
+import 'home_art.dart';
 
 class JourneyBanner extends StatefulWidget {
   const JourneyBanner({
@@ -114,6 +115,8 @@ class _JourneyBannerState extends State<JourneyBanner> {
           .fold(0.0, math.max);
       final introHeight =
           _textHeight(context, 'ONGOING JOURNEY', _labelStyle, textWidth) +
+          8 +
+          3 +
           12 +
           titleHeight +
           12 +
@@ -152,92 +155,96 @@ class _JourneyBannerState extends State<JourneyBanner> {
               itemBuilder: (context, index) {
                 final journey = widget.journeys[index];
                 return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 24,
-                  ),
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(26),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF103765), Color(0xFF246AA5)],
-                    ),
+                    gradient: homeBannerGradient,
                   ),
                   foregroundDecoration: frostedBannerEdge,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  child: CustomPaint(
+                    painter: const BannerArtPainter(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 24,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'ONGOING JOURNEY',
-                                  style: _labelStyle,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'ONGOING JOURNEY',
+                                      style: _labelStyle,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    const BannerAccentDash(),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      journey.title,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: _titleStyle,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Text(_detail, style: _detailStyle),
+                                  ],
                                 ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  journey.title,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: _titleStyle,
-                                ),
-                                const SizedBox(height: 12),
-                                const Text(_detail, style: _detailStyle),
+                              ),
+                              if (showDiro) ...[
+                                const SizedBox(width: _diroGap),
+                                const DiroPoses(size: _diroSize),
                               ],
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Overall progress: ${journey.completionLabel}',
+                            style: _detailStyle,
+                          ),
+                          const SizedBox(height: 10),
+                          MotionProgress(
+                            value: journey.completionProgress,
+                            minHeight: 8,
+                            borderRadius: BorderRadius.circular(8),
+                            backgroundColor: Colors.white.withValues(alpha: .2),
+                            color: const Color(0xFFFFD576),
+                            semanticsLabel: '${journey.title} journey progress',
+                            semanticsValue: journey.completionLabel,
+                          ),
+                          const Spacer(),
+                          const SizedBox(height: 20),
+                          FilledButton(
+                            onPressed: () {
+                              journey.minimized = false;
+                              widget.onOpen(journey);
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF174B85),
+                              minimumSize: Size(0, buttonHeight),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text(
+                              'Continue journey',
+                              textAlign: TextAlign.center,
+                              style: _buttonStyle,
                             ),
                           ),
-                          if (showDiro) ...[
-                            const SizedBox(width: _diroGap),
-                            const DiroPoses(size: _diroSize),
-                          ],
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Overall progress: ${journey.completionLabel}',
-                        style: _detailStyle,
-                      ),
-                      const SizedBox(height: 10),
-                      MotionProgress(
-                        value: journey.completionProgress,
-                        minHeight: 8,
-                        borderRadius: BorderRadius.circular(8),
-                        backgroundColor: Colors.white.withValues(alpha: .2),
-                        color: const Color(0xFFFFD576),
-                        semanticsLabel: '${journey.title} journey progress',
-                        semanticsValue: journey.completionLabel,
-                      ),
-                      const Spacer(),
-                      const SizedBox(height: 20),
-                      FilledButton(
-                        onPressed: () {
-                          journey.minimized = false;
-                          widget.onOpen(journey);
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF174B85),
-                          minimumSize: Size(0, buttonHeight),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          'Continue journey',
-                          textAlign: TextAlign.center,
-                          style: _buttonStyle,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 );
               },

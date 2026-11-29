@@ -1,3 +1,5 @@
+import '../../core/widgets/page_skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -56,6 +58,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
   String? _officesError;
   LatLng? _position;
   OfficeFilter _filter = OfficeFilter.all;
+  bool _mapView = false;
   String? _message;
   bool _locating = false;
   Timer? _clock;
@@ -270,17 +273,44 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
             child: CustomScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
+                SliverFloatingHeader(
+                  child: ColoredBox(
+                    color: OfficeLook.page(context),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _header(),
+                          const SizedBox(height: 14),
+                          _searchField(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                PinnedHeaderSliver(
+                  child: ColoredBox(
+                    color: OfficeLook.page(context),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _filters(),
+                          const SizedBox(height: 10),
+                          _viewPicker(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                   sliver: SliverList.list(
                     children: [
-                      _header(),
-                      const SizedBox(height: 14),
-                      _searchField(),
-                      const SizedBox(height: 12),
-                      _filters(),
                       if (_message != null) _messageBanner(),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       _summaryLine(offices.length),
                     ],
                   ),
@@ -292,7 +322,15 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
                     16,
                     24 + MediaQuery.paddingOf(context).bottom,
                   ),
-                  sliver: SliverList.list(children: _listBody(offices)),
+                  sliver: SliverList.list(
+                    children:
+                        _mapView &&
+                            !_loadingOffices &&
+                            _officesError == null &&
+                            offices.isNotEmpty
+                        ? _mapBody(offices)
+                        : _listBody(offices),
+                  ),
                 ),
               ],
             ),
@@ -300,6 +338,95 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
         ),
       ),
     );
+  }
+
+  Widget _viewPicker() => SegmentedButton<bool>(
+    showSelectedIcon: false,
+    style: SegmentedButton.styleFrom(
+      backgroundColor: OfficeLook.card(context),
+      foregroundColor: OfficeLook.ink(context),
+      selectedBackgroundColor: OfficeLook.action(context),
+      selectedForegroundColor: Colors.white,
+      side: BorderSide(color: OfficeLook.border(context)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+    ),
+    segments: const [
+      ButtonSegment(
+        value: false,
+        icon: Icon(Icons.view_list_outlined),
+        label: Text('List'),
+      ),
+      ButtonSegment(
+        value: true,
+        icon: Icon(Icons.map_outlined),
+        label: Text('Map'),
+      ),
+    ],
+    selected: {_mapView},
+    onSelectionChanged: (selection) {
+      FocusScope.of(context).unfocus();
+      setState(() => _mapView = selection.first);
+    },
+  );
+
+  List<Widget> _mapBody(List<OfficeModel> offices) {
+    final located = offices.where((office) => _point(office) != null).toList();
+    if (located.isEmpty) {
+      return [
+        _statePanel(
+          icon: Icons.location_off_outlined,
+          title: 'No map locations available',
+          body: 'These offices do not have a saved location yet. Switch to List to see their details.',
+        ),
+      ];
+    }
+    final map = google.GoogleMap(
+      initialCameraPosition: const google.CameraPosition(
+        target: google.LatLng(14.82, 120.96),
+        zoom: 12,
+      ),
+      zoomControlsEnabled: false,
+      myLocationButtonEnabled: false,
+      mapToolbarEnabled: false,
+      markers: {
+        for (final office in located)
+          google.Marker(
+            markerId: google.MarkerId(office.id),
+            position: google.LatLng(
+              _point(office)!.latitude,
+              _point(office)!.longitude,
+            ),
+            infoWindow: google.InfoWindow(
+              title: office.name,
+              snippet: 'Tap for office details',
+              onTap: () => _open(office),
+            ),
+          ),
+      },
+    );
+    return [
+      if (located.length != offices.length)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            '${offices.length - located.length} ${offices.length - located.length == 1 ? 'office has' : 'offices have'} no saved map location. See List for all offices.',
+          ),
+        ),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          key: const ValueKey('office-finder-map'),
+          height: (MediaQuery.sizeOf(context).height * .55).clamp(300.0, 600.0),
+          child: widget.mapBuilder?.call(map) ?? map,
+        ),
+      ),
+      const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text('Tap a pin, then its name to see office details.'),
+      ),
+    ];
   }
 
   Widget _header() {
@@ -511,9 +638,11 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
   List<Widget> _listBody(List<OfficeModel> offices) {
     if (_loadingOffices) {
       return const [
-        Padding(
-          padding: EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator()),
+        PageSkeleton(
+          label: 'Loading offices',
+          layout: SkeletonLayout.offices,
+          scrollable: false,
+          padding: EdgeInsets.zero,
         ),
       ];
     }
