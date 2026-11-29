@@ -96,7 +96,7 @@ void main() {
     );
     await tester.tap(find.text('Open options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('I have an ID with these details'));
+    await tester.tap(find.text('I already have an ID like this'));
     await tester.pumpAndSettle();
     expect(
       tester

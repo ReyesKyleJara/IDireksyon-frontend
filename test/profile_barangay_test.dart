@@ -154,6 +154,8 @@ void main() {
   ) async {
     listFails = true;
     await show(tester, editor: true);
+    await tester.enterText(find.byType(TextFormField).first, 'Updated Resident');
+    await tester.pump();
     await save(tester);
     expect(writes.single.containsKey('barangay_id'), isFalse);
     expect(auth.user?['barangay_id'], 1);

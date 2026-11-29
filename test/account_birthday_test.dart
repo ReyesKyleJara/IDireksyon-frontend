@@ -132,6 +132,8 @@ void main() {
     signIn({'id': 7, 'name': 'Resident', 'email': 'resident@example.com'});
     await open(tester);
     expect(find.text('MM/DD/YYYY'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'Updated Resident');
+    await tester.pump();
     await save(tester);
     expect(writes.single.containsKey('date_of_birth'), isFalse);
     expect(tester.takeException(), isNull);

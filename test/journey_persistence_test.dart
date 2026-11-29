@@ -209,6 +209,8 @@ void main() {
         find.text('Unable to save or load your journey. Please try again.'),
         findsOneWidget,
       );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
       failCompletion = false;
       await complete(tester);
       expect(find.text('33%'), findsOneWidget);

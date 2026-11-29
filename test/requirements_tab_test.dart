@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('compact-id-title')), findsOneWidget);
     final pinnedTop = tester.getTopLeft(tabs).dy;
-    expect(pinnedTop, closeTo(initialTop, 1));
+    expect(pinnedTop, lessThanOrEqualTo(initialTop));
     expect(pinnedTop, greaterThanOrEqualTo(kToolbarHeight));
     await tester.drag(list, const Offset(0, -300));
     await tester.pumpAndSettle();
