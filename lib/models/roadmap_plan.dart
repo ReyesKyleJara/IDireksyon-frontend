@@ -90,9 +90,12 @@ class RoadmapPlanStep {
                       (resolutionKind == 'path'
                           ? option['set_id'] is! int
                           : ![
-                                  'government_id',
-                                  'document',
-                                ].contains(option['type']) ||
+                                      'government_id',
+                                      'document',
+                                    ].contains(option['type']) &&
+                                    !(option['type'] == 'manual' &&
+                                        option['manual_confirmation'] ==
+                                            true) ||
                                 option['id'] is! int),
                 ))) ||
         prerequisites.any(

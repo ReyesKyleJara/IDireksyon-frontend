@@ -62,8 +62,15 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final shortlist = _path
         ? step.suggestions
         : [
+            ...step.suggestions.where(
+              (option) => option['manual_confirmation'] == true,
+            ),
             ...flagged,
-            ...step.suggestions.where((option) => !flagged.contains(option)),
+            ...step.suggestions.where(
+              (option) =>
+                  !flagged.contains(option) &&
+                  option['manual_confirmation'] != true,
+            ),
           ].take(flagged.length > 3 ? flagged.length : 3).toList();
     final otherOptions = step.suggestions
         .where((option) => !shortlist.contains(option))
@@ -173,6 +180,15 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
 
   /// Asks over this page, so Cancel keeps the resident here to pick again.
   Future<void> _confirm(Map<String, dynamic> option) async {
+    if (option['manual_confirmation'] == true) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) =>
+            _ManualIdConfirmationDialog(name: option['name'] as String),
+      );
+      if (confirmed == true && mounted) Navigator.pop(context, option);
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => _AddOptionDialog(
@@ -186,6 +202,37 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
   }
 
   Widget _card(Map<String, dynamic> option) {
+    if (option['manual_confirmation'] == true) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: RoadmapCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  option['name'] as String,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Check the actual ID you have. IDireksyon cannot verify its printed details from Inventory.',
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () => _confirm(option),
+                  child: const Text('I have an ID with these details'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final owned = option['already_owned'] == true;
     final inJourney = option['in_journey'] == true;
     final imagePath = option['image_url'] as String?;
@@ -220,6 +267,51 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
       onSelect: () => _confirm(option),
     );
   }
+}
+
+class _ManualIdConfirmationDialog extends StatefulWidget {
+  const _ManualIdConfirmationDialog({required this.name});
+  final String name;
+
+  @override
+  State<_ManualIdConfirmationDialog> createState() =>
+      _ManualIdConfirmationDialogState();
+}
+
+class _ManualIdConfirmationDialogState
+    extends State<_ManualIdConfirmationDialog> {
+  bool checked = false;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Check your actual ID'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(widget.name),
+        const SizedBox(height: 12),
+        CheckboxListTile(
+          value: checked,
+          onChanged: (value) => setState(() => checked = value ?? false),
+          title: const Text(
+            'I have an ID with all these details, and it is valid for this application.',
+          ),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: checked ? () => Navigator.pop(context, true) : null,
+        child: const Text('Confirm ID'),
+      ),
+    ],
+  );
 }
 
 String? _meaningfulOptionTime(String? text) {
