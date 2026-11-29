@@ -8,6 +8,7 @@ import 'package:idireksyon_frontend/core/auth/auth_service.dart';
 import 'package:idireksyon_frontend/core/widgets/catalog_image.dart';
 import 'package:idireksyon_frontend/features/roadmap/roadmap_plan_panel.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_journey_view.dart';
+import 'package:idireksyon_frontend/features/roadmap/suggested_options_screen.dart';
 import 'package:idireksyon_frontend/models/roadmap_plan.dart';
 
 import 'fixtures/roadmap_auth.dart';
@@ -48,6 +49,67 @@ Map<String, dynamic> unresolved({bool path = false, bool empty = false}) => {
 };
 
 void main() {
+  testWidgets('custom photo ID requires explicit resident confirmation', (
+    tester,
+  ) async {
+    final manual = {
+      'type': 'manual',
+      'id': 91,
+      'name': 'One government-issued ID with full name, front-facing photo, and signature or thumbmark',
+      'way_id': 8,
+      'manual_confirmation': true,
+    };
+    final step = RoadmapPlanStep.fromJson({
+      ...unresolved(),
+      'suggestions': [manual],
+    });
+    final plan = RoadmapPlan.fromJson(
+      planData(
+        [1],
+        [
+          {
+            ...unresolved(),
+            'suggestions': [manual],
+          },
+          planStep(1, 'PhilSys National ID'),
+        ],
+      ),
+    );
+    Map<String, dynamic>? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async => selected = await Navigator.of(context)
+                  .push<Map<String, dynamic>>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          SuggestedOptionsScreen(plan: plan, step: step),
+                    ),
+                  ),
+              child: const Text('Open options'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I have an ID with these details'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirm ID'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm ID'));
+    await tester.pumpAndSettle();
+    expect(selected, manual);
+  });
   late AuthService previous;
   late List<Map<String, dynamic>> requests;
   var saved = false;

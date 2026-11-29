@@ -287,12 +287,14 @@ class AuthService extends ChangeNotifier {
     List<int> targets, {
     List<int> documentTargets = const [],
     Map<String, dynamic>? resolution,
+    bool startFresh = false,
   }) async {
     if (token == null) throw const AuthException('Please sign in again.');
     final response = await _post('roadmap-plan', {
       'target_government_id_ids': targets,
       if (documentTargets.isNotEmpty) 'target_document_ids': documentTargets,
       'resolution': ?resolution,
+      if (startFresh) 'start_fresh': true,
     });
     try {
       final plan = RoadmapPlan.fromJson(

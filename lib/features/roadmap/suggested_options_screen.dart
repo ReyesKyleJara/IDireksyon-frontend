@@ -25,6 +25,7 @@ class SuggestedOptionsScreen extends StatefulWidget {
 
 class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
   var _showOtherOptions = false;
+  var _showPossibleIds = false;
 
   RoadmapPlanStep get step => widget.step;
   bool get _path => step.resolutionKind == 'path';
@@ -53,25 +54,51 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         ? 'your journey'
         : 'your ${owner.name} journey';
     final noun = _noun;
+    final manualIdOption = step.suggestions
+        .where((option) => option['manual_confirmation'] == true)
+        .firstOrNull;
+    final possibleIds = step.suggestions
+        .where((option) => option['manual_confirmation'] != true)
+        .toList();
+    final exampleNames = possibleIds
+        .where((option) => option['type'] == 'government_id')
+        .map((option) => option['name'])
+        .whereType<String>()
+        .where((name) => name.trim().isNotEmpty)
+        .take(2)
+        .toList();
     final flagged = step.suggestions
         .where((option) => option['recommended'] == true)
         .take(3)
         .toList();
     // Recommended first, then alternatives, so up to three show without
     // tapping "View other accepted options".
-    final shortlist = _path
+    final shortlist = manualIdOption != null
+        ? possibleIds.take(3).toList()
+        : _path
         ? step.suggestions
         : [
+            ...step.suggestions.where(
+              (option) => option['manual_confirmation'] == true,
+            ),
             ...flagged,
-            ...step.suggestions.where((option) => !flagged.contains(option)),
+            ...step.suggestions.where(
+              (option) =>
+                  !flagged.contains(option) &&
+                  option['manual_confirmation'] != true,
+            ),
           ].take(flagged.length > 3 ? flagged.length : 3).toList();
-    final otherOptions = step.suggestions
+    final otherOptions = possibleIds
         .where((option) => !shortlist.contains(option))
         .toList();
-    final title = _path
+    final title = manualIdOption != null
+        ? 'One more ID for ${owner?.name ?? 'this application'}'
+        : _path
         ? 'Choose Application Requirements'
         : 'Suggested ${noun.many} for ${owner?.name ?? 'this target'}';
-    final subtitle = _path
+    final subtitle = manualIdOption != null
+        ? 'Your birth certificate needs to be paired with one government-issued ID.'
+        : _path
         ? 'Choose the applicant checklist that fits you for $journey.'
         : step.remainingCount > 1
         ? 'You still need ${step.remainingCount} accepted ${noun.one == 'ID' ? 'IDs' : '${noun.one}s'} from one accepted combination before continuing $journey.'
@@ -95,10 +122,10 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         top: false,
         child: SingleChildScrollView(
           key: const ValueKey('roadmap-options-scroll'),
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: const BoxConstraints(maxWidth: 880),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -121,13 +148,32 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                       color: colors.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   if (step.suggestions.isEmpty)
                     const Text(
                       'No guided options are currently available. Check the target’s guide or issuing office.',
                     ),
-                  for (final option in shortlist) _card(option),
-                  if (otherOptions.isNotEmpty) ...[
+                  if (manualIdOption != null) ...[
+                    _manualIdChoice(manualIdOption, exampleNames),
+                    if (_showPossibleIds) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        'Possible IDs to get',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'These are IDs you can explore. Check the ID’s printed details and confirm acceptance with the issuing agency.',
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                  if (manualIdOption == null || _showPossibleIds)
+                    for (final option in shortlist)
+                      _card(option, possibleId: manualIdOption != null),
+                  if ((manualIdOption == null || _showPossibleIds) &&
+                      otherOptions.isNotEmpty) ...[
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
@@ -149,7 +195,8 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                       ),
                     ),
                     if (_showOtherOptions)
-                      for (final option in otherOptions) _card(option),
+                      for (final option in otherOptions)
+                        _card(option, possibleId: manualIdOption != null),
                   ],
                   const SizedBox(height: 12),
                   const RoadmapSuggestionNotice(),
@@ -173,6 +220,15 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
 
   /// Asks over this page, so Cancel keeps the resident here to pick again.
   Future<void> _confirm(Map<String, dynamic> option) async {
+    if (option['manual_confirmation'] == true) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) =>
+            _ManualIdConfirmationDialog(name: option['name'] as String),
+      );
+      if (confirmed == true && mounted) Navigator.pop(context, option);
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => _AddOptionDialog(
@@ -185,7 +241,51 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     if (confirmed == true && mounted) Navigator.pop(context, option);
   }
 
-  Widget _card(Map<String, dynamic> option) {
+  Widget _manualIdChoice(
+    Map<String, dynamic> option,
+    List<String> examples,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: RoadmapCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Your ID must show:',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '• Your full name\n• A front-facing photo\n• Your signature or thumbmark',
+            ),
+            if (examples.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'You can check IDs such as ${examples.join(' or ')}. Check the actual card for all the details above.',
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => _confirm(option),
+              child: const Text('I already have an ID like this'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () =>
+                  setState(() => _showPossibleIds = !_showPossibleIds),
+              child: Text(
+                _showPossibleIds ? 'Hide possible IDs' : 'I need to get an ID',
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _card(Map<String, dynamic> option, {bool possibleId = false}) {
     final owned = option['already_owned'] == true;
     final inJourney = option['in_journey'] == true;
     final imagePath = option['image_url'] as String?;
@@ -204,7 +304,8 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
       needsReview: option['needs_review'] == true,
       remainingCount: option['remaining_count'] as int? ?? step.remainingCount,
       recommended: !_path && option['recommended'] == true,
-      reasons: _path
+      possibleId: possibleId,
+      reasons: _path || possibleId
           ? const []
           : (option['recommendation_reasons'] as List? ?? const [])
                 .whereType<String>()
@@ -220,6 +321,51 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
       onSelect: () => _confirm(option),
     );
   }
+}
+
+class _ManualIdConfirmationDialog extends StatefulWidget {
+  const _ManualIdConfirmationDialog({required this.name});
+  final String name;
+
+  @override
+  State<_ManualIdConfirmationDialog> createState() =>
+      _ManualIdConfirmationDialogState();
+}
+
+class _ManualIdConfirmationDialogState
+    extends State<_ManualIdConfirmationDialog> {
+  bool checked = false;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Check your actual ID'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(widget.name),
+        const SizedBox(height: 12),
+        CheckboxListTile(
+          value: checked,
+          onChanged: (value) => setState(() => checked = value ?? false),
+          title: const Text(
+            'I have an ID with all these details, and it is valid for this application.',
+          ),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: checked ? () => Navigator.pop(context, true) : null,
+        child: const Text('Confirm ID'),
+      ),
+    ],
+  );
 }
 
 String? _meaningfulOptionTime(String? text) {
@@ -272,6 +418,7 @@ class SuggestedOptionCard extends StatelessWidget {
     required this.remainingCount,
     required this.needsReview,
     required this.recommended,
+    this.possibleId = false,
     required this.reasons,
     required this.knownCost,
     required this.unresolvedChoices,
@@ -284,7 +431,13 @@ class SuggestedOptionCard extends StatelessWidget {
   final int remainingCount, unresolvedChoices, manualReviewSteps;
   final String? imageUrl, processingTime, knownCost;
   final List<String> reasons;
-  final bool document, inJourney, owned, path, needsReview, recommended;
+  final bool document,
+      inJourney,
+      owned,
+      path,
+      needsReview,
+      recommended,
+      possibleId;
   final VoidCallback onSelect;
 
   Widget _rankBadge(BuildContext context) {
@@ -300,7 +453,11 @@ class SuggestedOptionCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        recommended ? 'Recommended' : 'Alternative',
+        possibleId
+            ? 'Possible ID'
+            : recommended
+            ? 'Recommended'
+            : 'Alternative',
         style: TextStyle(
           fontSize: 12,
           height: 1.2,
@@ -369,10 +526,10 @@ class SuggestedOptionCard extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 10),
       child: RoadmapCard(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

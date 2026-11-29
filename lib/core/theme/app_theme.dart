@@ -28,6 +28,24 @@ class AppTheme {
   static const pageBackground = Color(0xFFF3F8FF);
   static const completedGreen = Color(0xFF2E7D32);
 
+  static const pageGutter = 16.0;
+  static const pageTop = 16.0;
+  static const sectionGap = 16.0;
+  static const cardRadius = 20.0;
+  static const controlRadius = 14.0;
+  static const cardEdge = Color(0xFFDFE8F3);
+
+  static Color cardBorder(ColorScheme colors) =>
+      colors.brightness == Brightness.dark
+      ? colors.outlineVariant.withValues(alpha: .4)
+      : cardEdge;
+
+  static RoundedRectangleBorder cardShape(ColorScheme colors) =>
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        side: BorderSide(color: cardBorder(colors)),
+      );
+
   static final _transitions = PageTransitionsTheme(
     builders: {
       for (final platform in TargetPlatform.values)

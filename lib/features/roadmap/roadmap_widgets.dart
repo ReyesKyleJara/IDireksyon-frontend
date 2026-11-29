@@ -49,7 +49,8 @@ class RoadmapRequirementNotes extends StatelessWidget {
       children: [
         if (step.alsoNeeded.isNotEmpty)
           section('Also needed for this application', step.alsoNeeded),
-        if (step.mayApply.isNotEmpty) section('May apply to you', step.mayApply),
+        if (step.mayApply.isNotEmpty)
+          section('May apply to you', step.mayApply),
       ],
     );
   }
@@ -68,41 +69,45 @@ class RoadmapSavedChoices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return RoadmapCard(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Your saved choices',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            ),
-            for (final choice in choices)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${choice['name']}: ${choice['selected']}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: colors.onSurfaceVariant,
-                      ),
+    return OutlinedButton.icon(
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your saved choices',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                for (final choice in choices)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${choice['name']}'),
+                    subtitle: Text('${choice['selected']}'),
+                    trailing: TextButton(
+                      onPressed: onChange == null
+                          ? null
+                          : () {
+                              Navigator.pop(sheetContext);
+                              onChange!(choice);
+                            },
+                      child: const Text('Change'),
                     ),
                   ),
-                  TextButton(
-                    onPressed: onChange == null
-                        ? null
-                        : () => onChange!(choice),
-                    child: const Text('Change'),
-                  ),
-                ],
-              ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
+      icon: const Icon(Icons.tune_rounded, size: 18),
+      label: Text('Edit choices (${choices.length})'),
     );
   }
 }
@@ -182,14 +187,7 @@ class RoadmapCard extends StatelessWidget {
     final dark = colors.brightness == Brightness.dark;
     return Material(
       color: dark ? colors.surfaceContainer : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: dark
-              ? colors.outlineVariant.withValues(alpha: .35)
-              : const Color(0xFFE3ECF7),
-        ),
-      ),
+      shape: AppTheme.cardShape(colors),
       clipBehavior: Clip.antiAlias,
       child: child,
     );
@@ -307,7 +305,7 @@ class RoadmapStepHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return RoadmapGradientCard(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -358,20 +356,18 @@ class RoadmapBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
     return FrostedSurface(
       opacity: .82,
-      border: Border(
-        top: BorderSide(
-          color: dark
-              ? colors.outlineVariant.withValues(alpha: .35)
-              : const Color(0xFFE3ECF7),
-        ),
-      ),
+      border: Border(top: BorderSide(color: AppTheme.cardBorder(colors))),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.pageGutter,
+            12,
+            AppTheme.pageGutter,
+            12,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -400,7 +396,9 @@ ButtonStyle roadmapPrimaryButtonStyle(BuildContext context) {
       fontSize: 14,
       fontWeight: FontWeight.w700,
     ),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+    ),
   );
 }
 
@@ -448,13 +446,9 @@ class JourneyStatusTabs extends StatelessWidget {
       style: SegmentedButton.styleFrom(
         backgroundColor: dark ? colors.surfaceContainer : Colors.white,
         foregroundColor: colors.onSurface,
-        selectedBackgroundColor: AppTheme.primaryBlue,
-        selectedForegroundColor: Colors.white,
-        side: BorderSide(
-          color: dark
-              ? colors.outlineVariant.withValues(alpha: .35)
-              : const Color(0xFFE3ECF7),
-        ),
+        selectedBackgroundColor: colors.primaryContainer,
+        selectedForegroundColor: colors.onPrimaryContainer,
+        side: BorderSide(color: AppTheme.cardBorder(colors)),
       ),
     );
   }
@@ -475,7 +469,7 @@ class JourneyLogEmpty extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return RoadmapCard(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Column(
           children: [
             Icon(

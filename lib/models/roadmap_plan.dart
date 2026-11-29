@@ -47,6 +47,7 @@ class RoadmapPlanStep {
     : type = json['type'] as String,
       id = json['id'] as int,
       name = json['name'] as String,
+      imageUrl = json['image_url'] as String?,
       processingTime = displayProcessingTime(
         json['processing_time'] as String?,
       ),
@@ -64,6 +65,15 @@ class RoadmapPlanStep {
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList(),
       guidanceMode = json['guidance_mode'] as String? ?? 'guided',
+      _applicationSteps = (json['application_steps'] as List? ?? const [])
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .where(
+            (row) =>
+                row['title'] is String &&
+                (row['title'] as String).trim().isNotEmpty,
+          )
+          .toList(),
       alreadyOwned = json['already_owned'] == true,
       blocked = json['blocked'] as bool,
       selected = json['selected'] as bool,
@@ -90,9 +100,12 @@ class RoadmapPlanStep {
                       (resolutionKind == 'path'
                           ? option['set_id'] is! int
                           : ![
-                                  'government_id',
-                                  'document',
-                                ].contains(option['type']) ||
+                                      'government_id',
+                                      'document',
+                                    ].contains(option['type']) &&
+                                    !(option['type'] == 'manual' &&
+                                        option['manual_confirmation'] ==
+                                            true) ||
                                 option['id'] is! int),
                 ))) ||
         prerequisites.any(
@@ -107,6 +120,7 @@ class RoadmapPlanStep {
   }
 
   final String type, name, guidanceMode;
+  final String? imageUrl;
   final String? resolutionKey,
       resolutionKind,
       message,
@@ -114,6 +128,11 @@ class RoadmapPlanStep {
       ownerKey,
       catalogNotice;
   final List<Map<String, dynamic>> suggestions;
+  final List<Map<String, dynamic>>? _applicationSteps;
+  List<Map<String, dynamic>>? previewApplicationSteps;
+  bool hasRequestMethods = false;
+  List<Map<String, dynamic>> get applicationSteps =>
+      previewApplicationSteps ?? _applicationSteps ?? const [];
   bool get isUnresolved => type == 'unresolved_requirement';
 
   List<Map<String, dynamic>> get _notes => prerequisites
