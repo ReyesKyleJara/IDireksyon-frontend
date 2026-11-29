@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../models/roadmap_plan.dart';
+import '../../services/api_service.dart';
 import '../ids/id_details_screen.dart';
 import '../profile/manage_inventory_screen.dart';
 import 'suggested_journey_view.dart';
@@ -112,7 +113,55 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
           );
         }
       }
-
+      if (widget.guidedPresentation) {
+        await Future.wait(
+          plan.steps
+              .where(
+                (step) =>
+                    !step.isUnresolved &&
+                    !step.alreadyOwned &&
+                    (step.type == 'document' || step.applicationSteps.isEmpty),
+              )
+              .map((step) async {
+                try {
+                  final detail = step.type == 'document'
+                      ? await ApiService.getDocument(step.id)
+                      : await ApiService.getGovernmentId(step.id);
+                  if (!mounted || generation != _generation) return;
+                  if (step.type == 'document') {
+                    step.hasRequestMethods = detail.requestMethods.isNotEmpty;
+                  }
+                  final paths = detail.requestPaths;
+                  if (step.applicationSteps.isNotEmpty) return;
+                  final chosen = plan.savedChoices
+                      .where(
+                        (choice) =>
+                            choice['kind'] == 'path' &&
+                            choice['owner_key'] == step.identity,
+                      )
+                      .firstOrNull;
+                  final setId = chosen?['set_id'];
+                  final path = setId != null
+                      ? paths.where((row) => row['id'] == setId).firstOrNull
+                      : (paths.length == 1 ? paths.first : null);
+                  if (path == null) return;
+                  step.previewApplicationSteps =
+                      (path['guide'] as List? ?? const [])
+                          .whereType<Map>()
+                          .map((row) => Map<String, dynamic>.from(row))
+                          .where(
+                            (row) =>
+                                row['title'] is String &&
+                                (row['title'] as String).trim().isNotEmpty,
+                          )
+                          .toList();
+                } catch (_) {
+                  // Keep the roadmap visible if a catalog detail is unavailable.
+                }
+              }),
+        );
+        if (!mounted || generation != _generation) return;
+      }
       setState(() {
         _plan = plan;
         _loading = false;

@@ -36,7 +36,12 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     final colors = Theme.of(context).colorScheme;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.pageGutter,
+          AppTheme.pageTop,
+          AppTheme.pageGutter,
+          AppTheme.sectionGap,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -51,7 +56,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               showCompleted: _showCompleted,
               onChanged: (value) => setState(() => _showCompleted = value),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppTheme.sectionGap),
             if (_showCompleted)
               const JourneyLogEmpty(
                 title: 'No completed journeys yet',
@@ -59,15 +64,15 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               )
             else ...[
               const _EmptyRoadmapBanner(),
-              const SizedBox(height: 28),
+              const SizedBox(height: AppTheme.sectionGap),
               const Text(
                 'How it works',
                 style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               const RoadmapCard(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, 18, 16, 18),
+                  padding: EdgeInsets.all(14),
                   child: Column(
                     children: [
                       _StepRow(
@@ -121,7 +126,7 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                   child: ExcludeSemantics(child: _RouteArt()),
                 ),
               Padding(
-                padding: EdgeInsets.fromLTRB(22, 24, showArt ? 126 : 22, 24),
+                padding: EdgeInsets.fromLTRB(18, 20, showArt ? 126 : 18, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

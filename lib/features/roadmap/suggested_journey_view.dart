@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/api_config.dart';
+import '../../core/widgets/catalog_image.dart';
 import '../../models/roadmap_plan.dart';
 import '../ids/id_details_screen.dart';
 import 'roadmap_widgets.dart';
@@ -20,6 +22,13 @@ class SuggestedJourneyView extends StatelessWidget {
   bool _isGoal(RoadmapPlanStep step) => step.type == 'government_id'
       ? plan.targetIds.contains(step.id)
       : step.type == 'document' && plan.targetDocumentIds.contains(step.id);
+
+  Map<String, dynamic>? _choiceFor(RoadmapPlanStep step) => plan.savedChoices
+      .where(
+        (choice) =>
+            choice['kind'] == 'requirement' && choice['selected'] == step.name,
+      )
+      .firstOrNull;
 
   /// Which goal a choice belongs to; only worth saying with several goals.
   String? _neededFor(RoadmapPlanStep step, List<String> goals) {
@@ -68,26 +77,31 @@ class SuggestedJourneyView extends StatelessWidget {
               !(step.isUnresolved && step.resolutionKind == 'path'),
         )
         .toList();
+    final timeline = actionableSteps;
+    final target = plan.steps.where(_isGoal).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         RoadmapGoalCard(
           title: goals,
           goals: goalNames,
-          stepCount: actionableSteps.length,
+          stepCount: timeline.length,
+          imageUrl: target?.imageUrl,
+          showImage: plan.targetIds.length + plan.targetDocumentIds.length == 1,
+          readiness: target?.alreadyOwned == true
+              ? 100
+              : (target?.readiness['percentage'] as int? ?? 0),
+          targetLabel: goalNames.length > 1
+              ? 'TARGETS'
+              : target?.type == 'document'
+              ? 'TARGET DOCUMENT'
+              : 'TARGET ID',
         ),
         const SizedBox(height: 10),
         const RoadmapSuggestionNotice(),
         const SizedBox(height: 12),
         if (owned.isNotEmpty) ...[
           _OwnedTargets(names: [for (final step in owned) step.name]),
-          const SizedBox(height: 12),
-        ],
-        if (plan.savedChoices.isNotEmpty) ...[
-          RoadmapSavedChoices(
-            choices: plan.savedChoices,
-            onChange: onChangeChoice,
-          ),
           const SizedBox(height: 12),
         ],
         const SizedBox(height: 6),
@@ -124,42 +138,144 @@ class SuggestedJourneyView extends StatelessWidget {
               ),
             ),
           ),
-        for (var i = 0; i < actionableSteps.length; i++)
-          if (actionableSteps[i].isUnresolved)
+        for (var i = 0; i < timeline.length; i++)
+          if (timeline[i].isUnresolved)
             JourneyResolutionCard(
-              key: ValueKey(actionableSteps[i].identity),
-              step: actionableSteps[i],
+              key: ValueKey(timeline[i].identity),
+              step: timeline[i],
               number: i + 1,
-              isLast: i == actionableSteps.length - 1,
-              neededFor: _neededFor(actionableSteps[i], goalNames),
+              isLast: i == timeline.length - 1,
+              neededFor: _neededFor(timeline[i], goalNames),
               onOptions: onResolve == null
                   ? null
-                  : () => onResolve!(actionableSteps[i]),
+                  : () => onResolve!(timeline[i]),
             )
           else
-            SuggestedJourneyStep(
-              key: ValueKey(
-                'suggested-step-${actionableSteps[i].type}-${actionableSteps[i].id}',
+            _ExpandableJourneyStep(
+              key: ValueKey('journey-group-${timeline[i].identity}'),
+              step: timeline[i],
+              expandable:
+                  _isGoal(timeline[i]) &&
+                  timeline[i].applicationSteps.isNotEmpty,
+              targetBuilder: (expanded, toggle) => SuggestedJourneyStep(
+                key: ValueKey(
+                  'suggested-step-${timeline[i].type}-${timeline[i].id}',
+                ),
+                number: i + 1,
+                name: timeline[i].name,
+                recordId: timeline[i].id,
+                recordType: timeline[i].type,
+                processingTime: timeline[i].processingTime,
+                relationship: _relationship(timeline[i]),
+                planStep: timeline[i],
+                chosenFor: _choiceFor(timeline[i]) == null
+                    ? null
+                    : plan.steps
+                          .where(
+                            (step) =>
+                                step.identity ==
+                                _choiceFor(timeline[i])!['owner_key'],
+                          )
+                          .firstOrNull
+                          ?.name,
+                onChangeChoice:
+                    _choiceFor(timeline[i]) == null || onChangeChoice == null
+                    ? null
+                    : () => onChangeChoice!(_choiceFor(timeline[i])!),
+                isGoal: _isGoal(timeline[i]),
+                isLast: i == timeline.length - 1,
+                needsAttention: timeline[i].blocked,
+                informational: timeline[i].isInformational,
+                earlierSteps: actionableSteps
+                    .takeWhile((step) => step.identity != timeline[i].identity)
+                    .where((step) => !_isGoal(step))
+                    .length,
+                onTap:
+                    _isGoal(timeline[i]) &&
+                        timeline[i].applicationSteps.isNotEmpty
+                    ? toggle
+                    : null,
+                expanded:
+                    _isGoal(timeline[i]) &&
+                        timeline[i].applicationSteps.isNotEmpty
+                    ? expanded
+                    : null,
               ),
-              number: i + 1,
-              name: actionableSteps[i].name,
-              recordId: actionableSteps[i].id,
-              recordType: actionableSteps[i].type,
-              processingTime: actionableSteps[i].processingTime,
-              relationship: _relationship(actionableSteps[i]),
-              planStep: actionableSteps[i],
-              isGoal: _isGoal(actionableSteps[i]),
-              isLast: i == actionableSteps.length - 1,
-              needsAttention: actionableSteps[i].blocked,
-              informational: actionableSteps[i].isInformational,
-              earlierSteps: actionableSteps
-                  .take(i)
-                  .where((step) => !_isGoal(step))
-                  .length,
             ),
       ],
     );
   }
+}
+
+class _ExpandableJourneyStep extends StatefulWidget {
+  const _ExpandableJourneyStep({
+    super.key,
+    required this.step,
+    required this.expandable,
+    required this.targetBuilder,
+  });
+
+  final RoadmapPlanStep step;
+  final bool expandable;
+  final Widget Function(bool expanded, VoidCallback toggle) targetBuilder;
+
+  @override
+  State<_ExpandableJourneyStep> createState() => _ExpandableJourneyStepState();
+}
+
+class _ExpandableJourneyStepState extends State<_ExpandableJourneyStep> {
+  bool expanded = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      widget.targetBuilder(
+        expanded,
+        () => setState(() => expanded = !expanded),
+      ),
+      if (widget.expandable && expanded)
+        Padding(
+          padding: const EdgeInsets.only(left: 16, top: 2, bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (
+                var index = 0;
+                index < widget.step.applicationSteps.length;
+                index++
+              )
+                RoadmapApplicationStep(
+                  key: ValueKey(
+                    'substep-${widget.step.type}-${widget.step.id}-${index + 1}',
+                  ),
+                  number: index + 1,
+                  isLast: index == widget.step.applicationSteps.length - 1,
+                  step: widget.step,
+                  guide: widget.step.applicationSteps[index],
+                ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => IdDetailsScreen(
+                        governmentId: widget.step.id,
+                        recordType: widget.step.type,
+                        idName: widget.step.name,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    'View ${widget.step.type == 'document' ? 'document' : 'ID'} details',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
 }
 
 /// Selected items the resident already holds: no steps are planned for them.
@@ -273,19 +389,29 @@ class JourneyResolutionCard extends StatelessWidget {
               ),
             ),
             if (!step.isManualPreparation) ...[
-              const SizedBox(height: 4),
-              TextButton(
+              const SizedBox(height: 12),
+              TextButton.icon(
                 onPressed: onOptions,
                 style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 40),
+                  backgroundColor: colors.primary.withValues(alpha: .12),
+                  foregroundColor: colors.primary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   textStyle: const TextStyle(
                     fontFamily: 'Google Sans',
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                label: Text(
                   step.resolutionKind == 'path'
                       ? 'Choose Application Requirements'
                       : 'See Suggested Options',
@@ -312,97 +438,233 @@ class RoadmapGoalCard extends StatelessWidget {
     required this.title,
     required this.stepCount,
     this.goals = const [],
+    this.imageUrl,
+    this.showImage = true,
+    this.readiness = 0,
+    this.targetLabel = 'TARGET ID',
   });
   final String title;
   final int stepCount;
   final List<String> goals;
+  final String? imageUrl;
+  final bool showImage;
+  final int readiness;
+  final String targetLabel;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final nameStyle = TextStyle(
-      fontSize: 15.5,
-      fontWeight: FontWeight.w700,
-      height: 1.3,
-      color: colors.onSurface,
-    );
-    return RoadmapCard(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ExcludeSemantics(
-              child: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.flag_rounded,
-                  size: 22,
-                  color: colors.primary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFD9E9FF) : const Color(0xFF122342);
+    final mutedInk = dark ? const Color(0xFFBDCADB) : const Color(0xFF465675);
+    return Material(
+      color: dark ? const Color(0xFF203146) : const Color(0xFFEAF2FF),
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: dark
+                ? const [Color(0xFF1B2B3E), Color(0xFF2A4059)]
+                : const [Color(0xFFF7FAFF), Color(0xFFDCEAFF)],
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 430;
+            final imageSize = compact ? 64.0 : 96.0;
+            final readinessWidth = compact ? 82.0 : 150.0;
+            final gap = compact ? 10.0 : 20.0;
+            final nameStyle = TextStyle(
+              fontSize: compact ? 15 : 20,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              color: ink,
+            );
+            return Padding(
+              padding: EdgeInsets.all(compact ? 12 : 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _GoalBadge(plural: goals.length > 1),
-                  const SizedBox(height: 6),
-                  if (goals.length > 1)
-                    for (final goal in goals)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: Text(goal, style: nameStyle),
-                      )
-                  else
-                    Text(title, style: nameStyle),
-                  const SizedBox(height: 6),
-                  Text(
-                    '$stepCount ${stepCount == 1 ? 'step' : 'steps'} to complete',
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: colors.onSurfaceVariant,
+                  if (showImage) ...[
+                    Container(
+                      width: imageSize,
+                      height: imageSize,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: dark
+                            ? const Color(0xFF30475F)
+                            : const Color(0xFFD9E9FA),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: CatalogImage(
+                        url: imageUrl == null
+                            ? null
+                            : Uri.parse(ApiConfig.baseUrl)
+                                  .resolve(imageUrl!)
+                                  .toString(),
+                        size: imageSize - 12,
+                        fallback: Icon(
+                          Icons.flag_rounded,
+                          size: compact ? 30 : 42,
+                          color: dark
+                              ? const Color(0xFFACCEFB)
+                              : const Color(0xFF164C8D),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: gap),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          targetLabel.toLowerCase() == 'targets'
+                              ? 'Targets'
+                              : targetLabel.toLowerCase() == 'target document'
+                              ? 'Target document'
+                              : 'Target ID',
+                          style: TextStyle(
+                            fontSize: compact ? 11 : 13,
+                            color: mutedInk,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        if (goals.length > 1)
+                          for (final goal in goals) Text(goal, style: nameStyle)
+                        else
+                          Text(title, style: nameStyle),
+                        const SizedBox(height: 6),
+                        Text(
+                          '$stepCount ${stepCount == 1 ? 'step' : 'steps'} to complete',
+                          style: TextStyle(
+                            fontSize: compact ? 10.5 : 12,
+                            height: 1.3,
+                            color: mutedInk,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: gap),
+                  Container(
+                    width: 1,
+                    height: imageSize,
+                    color: dark
+                        ? const Color(0xFF4A5D73)
+                        : const Color(0xFFC2D0E3),
+                  ),
+                  SizedBox(width: gap),
+                  SizedBox(
+                    width: readinessWidth,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Overall readiness',
+                          style: TextStyle(
+                            fontSize: compact ? 10.5 : 13,
+                            height: 1.2,
+                            color: mutedInk,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '$readiness%',
+                          style: TextStyle(
+                            fontSize: compact ? 19 : 25,
+                            fontWeight: FontWeight.w700,
+                            color: ink,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(
+                          value: readiness / 100,
+                          minHeight: 4,
+                          borderRadius: BorderRadius.circular(4),
+                          color: dark
+                              ? const Color(0xFF8CBDF5)
+                              : const Color(0xFF164C8D),
+                          backgroundColor: dark
+                              ? const Color(0xFF365574)
+                              : const Color(0xFFC7D9F0),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _GoalBadge extends StatelessWidget {
-  const _GoalBadge({this.plural = false});
-  final bool plural;
+/// A saved Guide instruction shown as its own suggested roadmap row.
+class RoadmapApplicationStep extends StatelessWidget {
+  const RoadmapApplicationStep({
+    super.key,
+    required this.number,
+    required this.isLast,
+    required this.step,
+    required this.guide,
+  });
+
+  final int number;
+  final bool isLast;
+  final RoadmapPlanStep step;
+  final Map<String, dynamic> guide;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(
-      color: AppTheme.accentGold.withValues(alpha: .4),
-      borderRadius: BorderRadius.circular(5),
-    ),
-    child: Text(
-      plural ? 'YOUR TARGETS' : 'YOUR TARGET',
-      style: TextStyle(
-        fontSize: 9,
-        letterSpacing: .7,
-        fontWeight: FontWeight.w800,
-        color: Theme.of(context).brightness == Brightness.dark
-            ? Colors.white
-            : AppTheme.navy,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final title = guide['title'] as String;
+    return _JourneyTimelineRow(
+      number: number,
+      isGoal: false,
+      isLast: isLast,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 7),
+        child: Material(
+          color: colors.brightness == Brightness.dark
+              ? colors.surfaceContainerLow
+              : const Color(0xFFF9FBFE),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: AppTheme.cardBorder(colors)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => IdDetailsScreen(
+                  governmentId: step.id,
+                  recordType: step.type,
+                  idName: step.name,
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class SuggestedJourneyStep extends StatelessWidget {
@@ -420,12 +682,20 @@ class SuggestedJourneyStep extends StatelessWidget {
     this.earlierSteps = 0,
     this.processingTime,
     this.relationship,
+    this.chosenFor,
+    this.onChangeChoice,
+    this.onTap,
+    this.expanded,
   });
   final int number, earlierSteps;
   final int? recordId;
   final String name, recordType;
   final RoadmapPlanStep? planStep;
   final String? processingTime, relationship;
+  final String? chosenFor;
+  final VoidCallback? onChangeChoice;
+  final VoidCallback? onTap;
+  final bool? expanded;
   final bool isGoal, isLast, needsAttention, informational;
 
   @override
@@ -440,11 +710,22 @@ class SuggestedJourneyStep extends StatelessWidget {
         ? 'Check availability with the issuing office before continuing.'
         : informational
         ? 'Review the issuing institution’s instructions before continuing.'
-        : isGoal
-        ? (earlierSteps > 0
-              ? 'Suggested after the steps above.'
-              : 'Start preparing your application here.')
+        : chosenFor != null
+        ? 'Chosen as a supporting option for $chosenFor.'
         : 'Suggested to get this ${recordType == 'document' ? 'document' : 'ID'} first.';
+    final requestableDocument =
+        !isGoal &&
+        recordType == 'document' &&
+        planStep?.hasRequestMethods == true;
+    void openDetails() => Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => IdDetailsScreen(
+          governmentId: recordId,
+          recordType: recordType,
+          idName: name,
+        ),
+      ),
+    );
     return _JourneyTimelineRow(
       number: number,
       isGoal: isGoal,
@@ -452,96 +733,129 @@ class SuggestedJourneyStep extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: RoadmapCard(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (isGoal) ...[const _GoalBadge(), const SizedBox(height: 8)],
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    RoadmapRecordIcon(
-                      document: recordType == 'document',
-                      size: 36,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              height: 1.3,
-                              fontWeight: FontWeight.w700,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            needsAttention || informational
-                                ? instruction
-                                : relationship ?? instruction,
-                            style: muted,
-                          ),
-                          if (processingTime != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                'Listed processing time: $processingTime',
-                                style: muted,
-                              ),
-                            ),
-                          if (planStep?.guidanceIncomplete == true)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                'Details for this item are still incomplete.',
-                                style: muted,
-                              ),
-                            ),
-                          if (planStep != null)
-                            RoadmapRequirementNotes(step: planStep!),
-                        ],
+          child: InkWell(
+            onTap: onTap ?? (recordId != null ? openDetails : null),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isGoal) ...[
+                    Text(
+                      recordType == 'document'
+                          ? 'YOUR TARGET DOCUMENT'
+                          : 'YOUR TARGET ID',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .7,
+                        color: colors.primary,
                       ),
                     ),
+                    const SizedBox(height: 4),
                   ],
-                ),
-                if (recordId != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => IdDetailsScreen(
-                            governmentId: recordId,
-                            recordType: recordType,
-                            idName: name,
+                  Row(
+                    crossAxisAlignment: isGoal
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.start,
+                    children: [
+                      if (!isGoal && planStep?.imageUrl != null)
+                        CatalogImage(
+                          url: Uri.parse(ApiConfig.baseUrl)
+                              .resolve(planStep!.imageUrl!)
+                              .toString(),
+                          size: 48,
+                          radius: 9,
+                          fallback: RoadmapRecordIcon(
+                            document: recordType == 'document',
+                            size: 48,
                           ),
+                        )
+                      else if (!isGoal)
+                        RoadmapRecordIcon(
+                          document: recordType == 'document',
+                          size: 48,
+                        ),
+                      if (!isGoal) const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                fontSize: isGoal ? 16 : 14.5,
+                                height: 1.3,
+                                fontWeight: FontWeight.w700,
+                                color: colors.onSurface,
+                              ),
+                            ),
+                            if (!isGoal || needsAttention || informational) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                requestableDocument
+                                    ? 'Check if you have the required copy. Otherwise, request one using the guide.'
+                                    : needsAttention || informational
+                                    ? instruction
+                                    : relationship ?? instruction,
+                                style: muted,
+                              ),
+                            ],
+                            if (!isGoal &&
+                                !requestableDocument &&
+                                processingTime != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  'Listed processing time: $processingTime',
+                                  style: muted,
+                                ),
+                              ),
+                            if (!isGoal &&
+                                !requestableDocument &&
+                                planStep?.guidanceIncomplete == true)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  'Details for this item are still incomplete.',
+                                  style: muted,
+                                ),
+                              ),
+                            if (!isGoal &&
+                                !requestableDocument &&
+                                planStep != null)
+                              RoadmapRequirementNotes(step: planStep!),
+                          ],
                         ),
                       ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colors.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        minimumSize: const Size(0, 38),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                      if (isGoal && (recordId != null || expanded != null))
+                        Icon(
+                          expanded == null
+                              ? Icons.chevron_right_rounded
+                              : expanded!
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          color: colors.onSurfaceVariant,
+                          size: 22,
                         ),
-                        textStyle: const TextStyle(
-                          fontFamily: 'Google Sans',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                      if (chosenFor != null && onChangeChoice != null)
+                        PopupMenuButton<String>(
+                          tooltip: 'Options for $name',
+                          icon: const Icon(Icons.more_horiz_rounded),
+                          onSelected: (value) {
+                            if (value == 'change') onChangeChoice!();
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'change',
+                              child: Text('Change choice'),
+                            ),
+                          ],
                         ),
-                      ),
-                      child: Text(
-                        informational ? 'View information' : 'View Guide',
-                      ),
-                    ),
+                    ],
                   ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

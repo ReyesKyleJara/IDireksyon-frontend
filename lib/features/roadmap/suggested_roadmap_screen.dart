@@ -103,14 +103,14 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         toolbarHeight: 48,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: const Color(0xFF12376D),
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => Navigator.pop(context),
-          icon: Icon(Icons.arrow_back_rounded, color: colors.primary),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
         ),
       ),
       body: SafeArea(
@@ -120,44 +120,82 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Stack(
                   children: [
-                    RoadmapStepHeader(
-                      step: 'STEP 3 OF 3',
-                      title: 'Suggested Roadmap',
-                      subtitle: targetIds.length > 1
-                          ? 'Suggested prerequisites come first. Items with no link can be done in any order.'
-                          : 'Here’s the suggested sequence for your journey.',
-                    ),
-                    const SizedBox(height: 16),
-                    if (_usesPlan)
-                      RoadmapPlanPanel(
-                        targetIds: targetCatalogIds,
-                        targetDocumentIds: widget.targetDocumentIds,
-                        guidedPresentation: true,
-                        startFresh: true,
-                        onPlan: (plan) {
-                          if (mounted) setState(() => _plan = plan);
-                        },
-                      )
-                    else ...[
-                      RoadmapGoalCard(
-                        title: _goalTitle,
-                        stepCount: targetIds.length,
-                      ),
-                      const SizedBox(height: 16),
-                      for (var i = 0; i < targetIds.length; i++)
-                        SuggestedJourneyStep(
-                          number: i + 1,
-                          name: targetIds[i] == 'Passport ID'
-                              ? 'Philippine Passport'
-                              : targetIds[i],
-                          isGoal: true,
-                          isLast: i == targetIds.length - 1,
+                    const Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 150,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF12376D), Color(0xFF1D4F86)],
+                          ),
+                          borderRadius: BorderRadius.only(
+                            bottomLeft: Radius.circular(18),
+                            bottomRight: Radius.circular(18),
+                          ),
                         ),
-                    ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Suggested Journey',
+                            style: TextStyle(
+                              fontSize: 26,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            targetIds.length > 1
+                                ? 'A recommended sequence for your selected IDs and documents.'
+                                : 'A recommended sequence for your ${targetIds.firstOrNull ?? 'ID'} application.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: Colors.white.withValues(alpha: .84),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          if (_usesPlan)
+                            RoadmapPlanPanel(
+                              targetIds: targetCatalogIds,
+                              targetDocumentIds: widget.targetDocumentIds,
+                              guidedPresentation: true,
+                              startFresh: true,
+                              onPlan: (plan) {
+                                if (mounted) setState(() => _plan = plan);
+                              },
+                            )
+                          else ...[
+                            RoadmapGoalCard(
+                              title: _goalTitle,
+                              stepCount: targetIds.length,
+                            ),
+                            const SizedBox(height: 16),
+                            for (var i = 0; i < targetIds.length; i++)
+                              SuggestedJourneyStep(
+                                number: i + 1,
+                                name: targetIds[i] == 'Passport ID'
+                                    ? 'Philippine Passport'
+                                    : targetIds[i],
+                                isGoal: true,
+                                isLast: i == targetIds.length - 1,
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
