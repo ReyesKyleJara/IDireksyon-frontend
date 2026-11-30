@@ -344,23 +344,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(width: 8),
                           Flexible(
-                            child: FilledButton(
-                              onPressed: _openAccountDetails,
-                              style: FilledButton.styleFrom(
-                                backgroundColor:
-                                    colors.brightness == Brightness.dark
-                                    ? colors.surfaceContainerHighest
-                                    : Colors.white,
-                                foregroundColor: colors.onSurface,
-                                elevation: 1,
-                                shape: const StadiumBorder(),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
+                            child: Align(
+                              alignment: Alignment.topRight,
+                              heightFactor: 1,
+                              child: FilledButton(
+                                onPressed: _openAccountDetails,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor:
+                                      colors.brightness == Brightness.dark
+                                      ? colors.surfaceContainerHighest
+                                      : Colors.white,
+                                  foregroundColor: colors.onSurface,
+                                  elevation: 1,
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
                                 ),
-                              ),
-                              child: const Text(
-                                'Edit Profile',
-                                textAlign: TextAlign.center,
+                                child: const Text(
+                                  'Edit Profile',
+                                  textAlign: TextAlign.center,
+                                ),
                               ),
                             ),
                           ),
