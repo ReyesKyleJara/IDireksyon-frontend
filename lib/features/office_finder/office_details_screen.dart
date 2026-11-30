@@ -392,7 +392,9 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
   Widget build(BuildContext context) {
     final point = _point;
     return Scaffold(
-      backgroundColor: OfficeLook.page(context),
+      backgroundColor: OfficeLook.dark(context)
+          ? OfficeLook.page(context)
+          : const Color(0xFFF3F7FD),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -441,7 +443,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
           child: Text(
             'Office Details',
             style: TextStyle(
-              fontSize: 26,
+              fontSize: 24,
               height: 1.2,
               fontWeight: FontWeight.w800,
               color: OfficeLook.ink(context),
@@ -485,7 +487,18 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
 
   Widget _card({required Widget child, EdgeInsets? padding}) => Container(
     padding: padding ?? const EdgeInsets.all(16),
-    decoration: OfficeLook.cardBox(context),
+    decoration: BoxDecoration(
+      color: OfficeLook.card(context),
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: OfficeLook.border(context)),
+      boxShadow: [
+        BoxShadow(
+          color: Theme.of(context).colorScheme.shadow.withValues(alpha: .035),
+          blurRadius: 16,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
     child: child,
   );
 
@@ -514,7 +527,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
                         Text(
                           _office.name,
                           style: const TextStyle(
-                            fontSize: 19,
+                            fontSize: 16,
                             height: 1.25,
                             fontWeight: FontWeight.w800,
                           ),
@@ -729,7 +742,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
-              height: 210,
+              height: 190,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -764,14 +777,14 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
           FilledButton.icon(
             onPressed: _openingMaps ? null : _startRoute,
             style: FilledButton.styleFrom(
-              backgroundColor: OfficeLook.action(context),
+              backgroundColor: colors.primary,
               foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(52),
+              minimumSize: const Size.fromHeight(44),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               textStyle: const TextStyle(
-                fontSize: 16,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
             ),

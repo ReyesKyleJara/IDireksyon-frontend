@@ -7,6 +7,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
 import 'package:latlong2/latlong.dart';
 
 import '../../core/auth/auth_service.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_motion.dart';
 import '../ids/barangay_offices.dart';
 import 'map_services.dart';
@@ -42,7 +43,6 @@ class OfficeFinderScreen extends StatefulWidget {
 
   /// The clock, for tests.
   final DateTime Function()? now;
-
   @override
   State<OfficeFinderScreen> createState() => _OfficeFinderScreenState();
 }
@@ -50,7 +50,6 @@ class OfficeFinderScreen extends StatefulWidget {
 class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
   /// How far "Nearby" reaches, in a straight line.
   static const nearbyMeters = 10000.0;
-
   final _search = TextEditingController();
   late final OfficeMapServices _services;
   List<OfficeModel> _allOffices = [];
@@ -62,9 +61,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
   String? _message;
   bool _locating = false;
   Timer? _clock;
-
   DateTime get _now => widget.now?.call() ?? DateTime.now();
-
   @override
   void initState() {
     super.initState();
@@ -264,7 +261,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
     }
     final offices = _offices;
     return Scaffold(
-      backgroundColor: OfficeLook.page(context),
+      backgroundColor: _pageColor,
       body: SafeArea(
         bottom: false,
         child: Center(
@@ -275,14 +272,14 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
               slivers: [
                 SliverFloatingHeader(
                   child: ColoredBox(
-                    color: OfficeLook.page(context),
+                    color: _pageColor,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _header(),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 10),
                           _searchField(),
                         ],
                       ),
@@ -291,7 +288,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
                 ),
                 PinnedHeaderSliver(
                   child: ColoredBox(
-                    color: OfficeLook.page(context),
+                    color: _pageColor,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: Column(
@@ -310,6 +307,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
                   sliver: SliverList.list(
                     children: [
                       if (_message != null) _messageBanner(),
+
                       const SizedBox(height: 4),
                       _summaryLine(offices.length),
                     ],
@@ -340,36 +338,77 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
     );
   }
 
-  Widget _viewPicker() => SegmentedButton<bool>(
-    showSelectedIcon: false,
-    style: SegmentedButton.styleFrom(
-      backgroundColor: OfficeLook.card(context),
-      foregroundColor: OfficeLook.ink(context),
-      selectedBackgroundColor: OfficeLook.action(context),
-      selectedForegroundColor: Colors.white,
-      side: BorderSide(color: OfficeLook.border(context)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-    ),
-    segments: const [
-      ButtonSegment(
-        value: false,
-        icon: Icon(Icons.view_list_outlined),
-        label: Text('List'),
+  Widget _viewPicker() {
+    final colors = Theme.of(context).colorScheme;
+    final dark = OfficeLook.dark(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: dark ? colors.surfaceContainerHighest : const Color(0xFFE3ECF9),
+        borderRadius: BorderRadius.circular(30),
+        border: dark ? null : Border.all(color: const Color(0xFFCFDDF0)),
       ),
-      ButtonSegment(
-        value: true,
-        icon: Icon(Icons.map_outlined),
-        label: Text('Map'),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeInOutCubic,
+              alignment: _mapView
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: .5,
+                child: Container(
+                  height: 34,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(30),
+                    color: AppTheme.primaryBlue,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              for (final isMap in [false, true])
+                Expanded(
+                  child: Semantics(
+                    selected: _mapView == isMap,
+                    button: true,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(30),
+                        onTap: () {
+                          FocusScope.of(context).unfocus();
+                          setState(() => _mapView = isMap);
+                        },
+                        child: SizedBox(
+                          height: 34,
+                          child: Center(
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 240),
+                              style: TextStyle(
+                                color: _mapView == isMap
+                                    ? Colors.white
+                                    : colors.onSurface,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              child: Text(isMap ? 'Map' : 'List'),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
-    ],
-    selected: {_mapView},
-    onSelectionChanged: (selection) {
-      FocusScope.of(context).unfocus();
-      setState(() => _mapView = selection.first);
-    },
-  );
+    );
+  }
 
   List<Widget> _mapBody(List<OfficeModel> offices) {
     final located = offices.where((office) => _point(office) != null).toList();
@@ -429,59 +468,64 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
     ];
   }
 
+  Color get _pageColor => OfficeLook.dark(context)
+      ? OfficeLook.page(context)
+      : const Color(0xFFF3F7FD);
   Widget _header() {
     final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: 'Office Finder',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Back',
-                onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(Icons.arrow_back_rounded),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.maybePop(context),
+              icon: Icon(
+                Icons.arrow_back_rounded,
+                color: OfficeLook.ink(context),
               ),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    'Office Finder',
-                    style: TextStyle(
-                      fontSize: 28,
-                      height: 1.2,
-                      fontWeight: FontWeight.w800,
-                      color: OfficeLook.ink(context),
-                    ),
+            ),
+            const SizedBox(width: 2),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Office Finder',
+                  style: TextStyle(
+                    fontSize: 24,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: OfficeLook.ink(context),
                   ),
                 ),
               ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 4, top: 2),
-            child: Text(
-              'Find government offices, view details, and get directions quickly and easily.',
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.4,
-                color: colors.onSurfaceVariant,
-              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 2),
+          child: Text(
+            'Find government offices, view details, and get directions.',
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: colors.onSurfaceVariant,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _searchField() {
     final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
-      decoration: OfficeLook.cardBox(context, radius: 16),
+      decoration: BoxDecoration(
+        color: OfficeLook.card(context),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: OfficeLook.border(context)),
+      ),
       child: TextField(
         controller: _search,
         textInputAction: TextInputAction.search,
@@ -490,6 +534,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
         style: const TextStyle(fontSize: 15),
         decoration: InputDecoration(
           hintText: 'Search office or agency',
+          isDense: true,
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
@@ -506,7 +551,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
                   icon: const Icon(Icons.cancel_rounded, size: 18),
                 )
               : null,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
         ),
       ),
     );
@@ -519,18 +564,12 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
       children: [
         _chip(OfficeFilter.all, 'All', null),
         const SizedBox(width: 8),
-        _chip(
-          OfficeFilter.nearby,
-          'Nearby',
-          Icons.location_on_outlined,
-          busy: _locating,
-        ),
+        _chip(OfficeFilter.nearby, 'Nearby', null, busy: _locating),
         const SizedBox(width: 8),
-        _chip(OfficeFilter.openNow, 'Open Now', Icons.schedule_rounded),
+        _chip(OfficeFilter.openNow, 'Open Now', null),
       ],
     ),
   );
-
   Widget _chip(
     OfficeFilter filter,
     String label,
@@ -543,7 +582,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? OfficeLook.action(context) : OfficeLook.card(context),
+        color: selected ? AppTheme.primaryBlue : OfficeLook.card(context),
         shape: StadiumBorder(
           side: BorderSide(
             color: selected ? Colors.transparent : OfficeLook.border(context),
@@ -554,7 +593,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
           customBorder: const StadiumBorder(),
           onTap: busy ? null : () => _choose(filter),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -572,7 +611,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: foreground,
                   ),
@@ -620,7 +659,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
     if (_loadingOffices || _officesError != null) return const SizedBox();
     final parts = [
       '$count ${count == 1 ? 'office' : 'offices'}',
-      if (_position != null) 'nearest first',
+      if (_position != null) 'nearest first (your barangay prioritized)',
       if (_position != null && count > 0) 'straight-line distances',
     ];
     return Padding(
@@ -733,105 +772,84 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
     final state = office.openStateAt(_now);
     final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Container(
-        decoration: OfficeLook.cardBox(context),
+        decoration: BoxDecoration(
+          color: OfficeLook.card(context),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: OfficeLook.border(context)),
+          boxShadow: [
+            BoxShadow(
+              color: colors.shadow.withValues(alpha: .035),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
         child: Material(
           type: MaterialType.transparency,
           child: MotionInkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(22),
             onTap: () => _open(office),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              office.name,
-                              style: const TextStyle(
-                                fontSize: 16.5,
-                                height: 1.25,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            if (_isOwnBarangay(office)) ...[
-                              const SizedBox(height: 4),
-                              YourBarangayTag(office: office),
-                            ],
-                            const SizedBox(height: 4),
-                            OfficeFact(
-                              icon: Icons.location_on_outlined,
-                              text: office.address,
-                            ),
-                            if (meters != null || state != null) ...[
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 12,
-                                runSpacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  if (meters != null)
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.near_me_rounded,
-                                          size: 15,
-                                          color: OfficeLook.ink(context),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          OfficeLook.distance(meters),
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  if (state != null)
-                                    OfficeStatusPill(state: state),
-                                ],
-                              ),
-                            ],
-                          ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          office.name,
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.3,
+                            fontWeight: FontWeight.w700,
+                            color: OfficeLook.ink(context),
+                          ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4, left: 4),
-                        child: Icon(
-                          Icons.chevron_right_rounded,
-                          color: OfficeLook.ink(context),
+                        if (_isOwnBarangay(office)) ...[
+                          const SizedBox(height: 6),
+                          YourBarangayTag(office: office),
+                        ],
+                        const SizedBox(height: 5),
+                        Text(
+                          office.address,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.45,
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                        if (state != null || meters != null) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (state != null) OfficeStatusPill(state: state),
+                              if (meters != null)
+                                Text(
+                                  OfficeLook.distance(meters),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => _open(office),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: OfficeLook.action(context),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: Text(
-                      'View Office',
-                      semanticsLabel: 'View ${office.name}',
-                    ),
+                  const SizedBox(width: 12),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 22,
+                    color: colors.onSurfaceVariant,
                   ),
                 ],
               ),

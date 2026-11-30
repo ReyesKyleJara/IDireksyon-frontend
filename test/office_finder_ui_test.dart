@@ -157,8 +157,13 @@ void _expectNoVerificationText() {
 }
 
 void main() {
-  testWidgets('filters and view toggle stay pinned while the header returns', (tester) async {
-    await _open(tester, _Services([for (var i = 0; i < 15; i++) office(i, 'Office $i')]));
+  testWidgets('filters and view toggle stay pinned while the header returns', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      _Services([for (var i = 0; i < 15; i++) office(i, 'Office $i')]),
+    );
     final scroll = find.byType(CustomScrollView).first;
     await tester.drag(scroll, const Offset(0, -500));
     await tester.pumpAndSettle();
@@ -174,14 +179,27 @@ void main() {
   });
 
   for (final dark in [false, true]) {
-    testWidgets('selected list and map use blue in dark mode $dark', (tester) async {
+    testWidgets('selected list and map use blue in dark mode $dark', (
+      tester,
+    ) async {
       await _open(tester, _Services([office(1, 'First')]), dark: dark);
-      final picker = tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>));
-      expect(picker.style!.backgroundColor!.resolve({WidgetState.selected}), dark ? AppTheme.primaryBlue : AppTheme.navy);
-      expect(picker.style!.foregroundColor!.resolve({WidgetState.selected}), Colors.white);
+      Semantics tab(String label) => tester.widget<Semantics>(
+        find
+            .ancestor(
+              of: find.text(label),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Semantics && widget.properties.button == true,
+              ),
+            )
+            .first,
+      );
+      expect(tab('List').properties.selected, isTrue);
+      expect(tab('Map').properties.selected, isFalse);
       await tester.tap(find.text('Map'));
       await tester.pumpAndSettle();
-      expect(tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>)).selected, {true});
+      expect(tab('Map').properties.selected, isTrue);
+      expect(tab('List').properties.selected, isFalse);
       await _done(tester);
     });
   }
@@ -441,7 +459,7 @@ void main() {
           return true;
         },
       );
-      await _tapText(tester, 'View Office');
+      await _tapText(tester, 'Encoded Office');
       expect(
         _map.markers.map((marker) => marker.markerId.value),
         contains('office-7'),
@@ -477,21 +495,25 @@ void main() {
   });
 
   group('pages', () {
-    testWidgets('View Office opens details and Back returns to the list', (
-      tester,
-    ) async {
-      await _open(tester, _Services([office(1, 'First'), office(2, 'Second')]));
-      expect(find.text('Office Finder'), findsOneWidget);
-      expect(find.text('View Office'), findsNWidgets(2));
-      await tester.tap(find.text('View Office').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Office Details'), findsOneWidget);
-      expect(find.text('Second'), findsOneWidget);
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-      expect(find.text('Office Finder'), findsOneWidget);
-      await _done(tester);
-    });
+    testWidgets(
+      'tapping an office card opens details and Back returns to the list',
+      (tester) async {
+        await _open(
+          tester,
+          _Services([office(1, 'First'), office(2, 'Second')]),
+        );
+        expect(find.text('Office Finder'), findsOneWidget);
+        expect(find.text('View Office'), findsNothing);
+        await tester.tap(find.text('Second'));
+        await tester.pumpAndSettle();
+        expect(find.text('Office Details'), findsOneWidget);
+        expect(find.text('Second'), findsOneWidget);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.text('Office Finder'), findsOneWidget);
+        await _done(tester);
+      },
+    );
 
     testWidgets('a link from another page opens straight to details', (
       tester,

@@ -159,8 +159,6 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
 
       if (!mounted) return;
 
-
-
       Navigator.pop(context, true);
     } on AuthException catch (error) {
       if (!mounted) return;
@@ -202,10 +200,6 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
   Color _surface(ColorScheme colors) =>
       _dark ? colors.surfaceContainer : Colors.white;
 
-  Color _border(ColorScheme colors) => _dark
-      ? colors.outlineVariant.withValues(alpha: .35)
-      : const Color(0xFFE3ECF7);
-
   void _changeTab(_InventoryType tab) {
     _search.clear();
     FocusScope.of(context).unfocus();
@@ -225,8 +219,6 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
     final loaded = !_isLoading && !loadFailed;
 
     return Scaffold(
-      // Lets the list scroll behind the frosted Save bar.
-      extendBody: true,
       bottomNavigationBar: loaded ? _saveBar(colors) : null,
       body: SafeArea(
         bottom: false,
@@ -239,7 +231,10 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                   header,
                   Expanded(
                     child: _isLoading
-                        ? const PageSkeleton(label: 'Loading inventory', layout: SkeletonLayout.inventory)
+                        ? const PageSkeleton(
+                            label: 'Loading inventory',
+                            layout: SkeletonLayout.inventory,
+                          )
                         : loadFailed
                         ? _loadError(colors)
                         : _content(colors),
@@ -301,12 +296,18 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
     // Short screens scroll the controls away to leave room for the list.
     if (_isShort) {
       return ListView(
-        key: ValueKey(_tab),
         children: [
           ?header,
           const SizedBox(height: 14),
           controls,
-          Padding(padding: listPadding, child: list),
+          Padding(
+            padding: listPadding,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              reverseDuration: Duration.zero,
+              child: KeyedSubtree(key: ValueKey(_tab), child: list),
+            ),
+          ),
         ],
       );
     }
@@ -314,10 +315,14 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
       children: [
         Padding(padding: const EdgeInsets.only(top: 14), child: controls),
         Expanded(
-          child: ListView(
-            key: ValueKey(_tab),
-            padding: listPadding,
-            children: [list],
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            reverseDuration: Duration.zero,
+            child: ListView(
+              key: ValueKey(_tab),
+              padding: listPadding,
+              children: [list],
+            ),
           ),
         ),
       ],
@@ -329,31 +334,91 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
       _errorBanner(colors),
       const SizedBox(height: 12),
     ],
-    SegmentedButton<_InventoryType>(
-      showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(
-          value: _InventoryType.governmentId,
-          label: FittedBox(fit: BoxFit.scaleDown, child: Text('IDs')),
-        ),
-        ButtonSegment(
-          value: _InventoryType.document,
-          label: FittedBox(fit: BoxFit.scaleDown, child: Text('Documents')),
-        ),
-      ],
-      selected: {_tab},
-      onSelectionChanged: (selection) => _changeTab(selection.first),
-      style: SegmentedButton.styleFrom(
-        backgroundColor: _surface(colors),
-        foregroundColor: colors.onSurface,
-        selectedBackgroundColor: AppTheme.primaryBlue,
-        selectedForegroundColor: Colors.white,
-        side: BorderSide(color: _border(colors)),
+    Container(
+      decoration: BoxDecoration(
+        color: colors.brightness == Brightness.dark
+            ? colors.surfaceContainerHighest
+            : const Color(0xFFE3ECF9),
+        borderRadius: BorderRadius.circular(36),
+        border: colors.brightness == Brightness.dark
+            ? null
+            : Border.all(color: const Color(0xFFCFDDF0)),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeInOutCubic,
+              alignment: _tab == _InventoryType.governmentId
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              child: FractionallySizedBox(
+                widthFactor: .5,
+                child: Container(
+                  height: 40,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(36),
+                    color: AppTheme.primaryBlue,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primaryBlue.withValues(alpha: .2),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              for (final tab in _InventoryType.values)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: _tab == tab,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(36),
+                        onTap: () => _changeTab(tab),
+                        child: SizedBox(
+                          height: 40,
+                          child: Center(
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 240),
+                              curve: Curves.easeInOut,
+                              style: TextStyle(
+                                color: _tab == tab
+                                    ? Colors.white
+                                    : colors.brightness == Brightness.dark
+                                    ? colors.onSurface
+                                    : const Color(0xFF101C3D),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              child: Text(
+                                tab == _InventoryType.governmentId
+                                    ? 'IDs'
+                                    : 'Documents',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     ),
-    const SizedBox(height: 10),
+    const SizedBox(height: 16),
     _searchField(colors),
-    const SizedBox(height: 4),
+    const SizedBox(height: 12),
     Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -361,27 +426,49 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
           child: Text(
             _countLabel(visibleCount),
             style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: colors.onSurfaceVariant,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurface,
             ),
           ),
         ),
         const SizedBox(width: 8),
         Flexible(
           flex: 2,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: FilterChip(
-              label: const Text('Owned'),
-              selected: _onlyOwned,
-              showCheckmark: false,
-              visualDensity: VisualDensity.compact,
-              backgroundColor: _surface(colors),
-              selectedColor: colors.primaryContainer,
-              side: BorderSide(color: _border(colors)),
-              shape: const StadiumBorder(),
-              onSelected: (value) => setState(() => _onlyOwned = value),
+          child: PopupMenuButton<bool>(
+            tooltip: 'Filter inventory',
+            initialValue: _onlyOwned,
+            onSelected: (value) => setState(() => _onlyOwned = value),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: false, child: Text('All')),
+              PopupMenuItem(value: true, child: Text('Owned only')),
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: _surface(colors),
+                borderRadius: BorderRadius.circular(24),
+                border: colors.brightness == Brightness.dark
+                    ? null
+                    : Border.all(color: const Color(0xFFCFDDF0)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _onlyOwned ? 'Owned only' : 'All',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                ],
+              ),
             ),
           ),
         ),
@@ -399,7 +486,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
 
   Widget _searchField(ColorScheme colors) {
     OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(28),
       borderSide: BorderSide(color: color),
     );
     return TextField(
@@ -412,7 +499,9 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
             ? 'Search IDs'
             : 'Search documents',
         filled: true,
-        fillColor: _surface(colors),
+        fillColor: colors.brightness == Brightness.dark
+            ? colors.surfaceContainerHighest
+            : Colors.white,
         isDense: true,
         prefixIcon: Icon(Icons.search_rounded, color: colors.primary),
         suffixIcon: _search.text.isEmpty
@@ -423,7 +512,11 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                 icon: const Icon(Icons.cancel_rounded, size: 20),
               ),
         contentPadding: const EdgeInsets.symmetric(vertical: 13),
-        enabledBorder: border(_border(colors)),
+        enabledBorder: border(
+          colors.brightness == Brightness.dark
+              ? Colors.transparent
+              : const Color(0xFFCFDDF0),
+        ),
         focusedBorder: border(colors.primary),
       ),
     );
@@ -564,23 +657,103 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
   Widget _saveBar(ColorScheme colors) {
     final ids = _selectedIdIds.length;
     final documents = _selectedDocumentIds.length;
-    return RoadmapBottomBar(
-      note: Text(
-        '$ids ${ids == 1 ? 'ID' : 'IDs'} · '
-        '$documents ${documents == 1 ? 'document' : 'documents'} marked',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.brightness == Brightness.dark
+            ? colors.surfaceContainer
+            : Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: colors.brightness == Brightness.dark
+                ? colors.outlineVariant
+                : const Color(0xFFD6E2F1),
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: .1),
+            blurRadius: 16,
+            offset: const Offset(0, -3),
+          ),
+        ],
       ),
-      action: ElevatedButton(
-        style: roadmapPrimaryButtonStyle(context),
-        onPressed: _isSaving ? null : _saveInventory,
-        child: _isSaving
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Text('Save'),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$ids ${ids == 1 ? 'ID' : 'IDs'} marked',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  Text(
+                    '$documents ${documents == 1 ? 'document' : 'documents'} marked',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 38,
+              color: colors.outlineVariant.withValues(alpha: .5),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                heightFactor: 1,
+                child: FractionallySizedBox(
+                  widthFactor: .85,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      color: AppTheme.primaryBlue,
+                    ),
+                    child: TextButton(
+                      onPressed: _isSaving ? null : _saveInventory,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 46),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: _isSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Save',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

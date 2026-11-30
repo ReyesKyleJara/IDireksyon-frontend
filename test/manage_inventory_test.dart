@@ -105,7 +105,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Owned'));
+    await tester.tap(find.byTooltip('Filter inventory'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Owned only').last);
     await tester.pumpAndSettle();
     expect(find.text('Postal ID'), findsOneWidget);
     expect(find.text('Philippine Passport'), findsNothing);
@@ -124,13 +126,15 @@ void main() {
     final saves = await _open(tester);
     await tester.tap(find.text('Philippine Passport'));
     await tester.pump();
-    expect(find.text('2 IDs · 1 document marked'), findsOneWidget);
+    expect(find.text('2 IDs marked'), findsOneWidget);
+    expect(find.text('1 document marked'), findsOneWidget);
 
     await tester.tap(find.text('Documents'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('NBI Clearance'));
     await tester.pump();
-    expect(find.text('2 IDs · 0 documents marked'), findsOneWidget);
+    expect(find.text('2 IDs marked'), findsOneWidget);
+    expect(find.text('0 documents marked'), findsOneWidget);
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

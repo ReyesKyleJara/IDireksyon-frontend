@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/profile/profile_avatar.dart';
-import '../../core/widgets/page_header.dart';
 
 import 'account_details_screen.dart';
 import 'password_security_screen.dart';
@@ -33,9 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _openAccountDetails() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AccountDetailsScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const AccountDetailsScreen()),
     );
 
     if (mounted) {
@@ -47,9 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _openPasswordSecurity() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const PasswordSecurityScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const PasswordSecurityScreen()),
     );
   }
 
@@ -57,9 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _openInventory() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const ManageInventoryScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
     );
 
     if (mounted) {
@@ -71,9 +64,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openHelpFaq() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const HelpFaqScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const HelpFaqScreen()),
     );
   }
 
@@ -81,9 +72,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openAbout() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AboutIDireksyonScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const AboutIDireksyonScreen()),
     );
   }
 
@@ -91,9 +80,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openPrivacyPolicy() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const PrivacyPolicyScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
     );
   }
 
@@ -101,12 +88,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openTermsOfService() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const TermsOfServiceScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const TermsOfServiceScreen()),
     );
   }
-  
+
   // LOGOUT
   Future<void> _confirmLogout() async {
     // A second tap can land before the dialog's barrier is on screen.
@@ -196,10 +181,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (!navigator.mounted) return;
 
-    navigator.pushNamedAndRemoveUntil(
-      '/login',
-      (_) => false,
-    );
+    navigator.pushNamedAndRemoveUntil('/login', (_) => false);
 
     if (message != null) {
       showAppError(navigator.context, message);
@@ -218,136 +200,235 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: AbsorbPointer(
           absorbing: _loggingOut,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 30),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
             children: [
-              const PageHeader('Profile'),
-              const SizedBox(height: 18),
-
-              // PROFILE HEADER
               AnimatedBuilder(
                 animation: AuthService.instance,
                 builder: (context, _) {
                   final user = AuthService.instance.user;
-
-                  final name =
-                      (user?['name'] ?? 'Your account').toString();
-
-                  final contact = (user?['email'] ??
-                          user?['phone'] ??
-                          'No contact information')
-                      .toString();
-
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        ProfileAvatar(size: 76, homeStyle: true, name: user?['name'] as String?),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w800,
-                                  color: colors.onSurface,
+                  final name = (user?['name'] ?? 'Your account').toString();
+                  final contact =
+                      (user?['email'] ??
+                              user?['phone'] ??
+                              'No contact information')
+                          .toString();
+                  final barangay =
+                      user?['barangay_name'] as String? ??
+                      (user?['barangay_id'] == null
+                          ? 'Barangay not set'
+                          : 'Barangay details unavailable');
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: 145,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned(
+                              left: -20,
+                              right: -20,
+                              top: 0,
+                              child: ClipPath(
+                                clipper: _ProfileHeaderClipper(),
+                                child: Container(
+                                  width: double.infinity,
+                                  height: 120,
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Color(0xFF1955B7),
+                                        Color(0xFF70A8F2),
+                                      ],
+                                      begin: Alignment.bottomLeft,
+                                      end: Alignment.topRight,
+                                    ),
+                                  ),
+                                  child: const CustomPaint(
+                                    painter: _ProfileHeaderPainter(),
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        20,
+                                        18,
+                                        40,
+                                        0,
+                                      ),
+                                      child: Align(
+                                        alignment: Alignment.topLeft,
+                                        child: Text(
+                                          'Profile',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 25,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                contact,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: muted,
+                            ),
+                            Positioned(
+                              left: 0,
+                              bottom: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  color: colors.surface,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: ProfileAvatar(
+                                  size: 76,
+                                  homeStyle: true,
+                                  name: user?['name'] as String?,
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.location_on_outlined, size: 16, color: muted),
-                                  const SizedBox(width: 4),
-                                  Expanded(child: Text(
-                                    user?['barangay_name'] as String? ??
-                                      (user?['barangay_id'] == null ? 'Barangay not set' : 'Barangay details unavailable'),
-                                    key: const ValueKey('profile-barangay'),
-                                    style: TextStyle(fontSize: 12, color: muted, height: 1.35),
-                                  )),
-                                ],
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w800,
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  contact,
+                                  style: TextStyle(fontSize: 13, color: muted),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: colors.primary.withValues(
+                                          alpha: .1,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Icon(
+                                        Icons.location_on_rounded,
+                                        size: 14,
+                                        color: colors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        barangay,
+                                        key: const ValueKey('profile-barangay'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: muted,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: FilledButton(
+                              onPressed: _openAccountDetails,
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    colors.brightness == Brightness.dark
+                                    ? colors.surfaceContainerHighest
+                                    : Colors.white,
+                                foregroundColor: colors.onSurface,
+                                elevation: 1,
+                                shape: const StadiumBorder(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                              ),
+                              child: const Text(
+                                'Edit Profile',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   );
                 },
               ),
-
-              const SizedBox(height: 18),
-
-              // MY IDS & DOCUMENTS
+              const SizedBox(height: 22),
               Material(
-                color: const Color(0xFFE7EEF8),
-                borderRadius: BorderRadius.circular(22),
+                color: colors.brightness == Brightness.dark
+                    ? colors.surfaceContainerHighest
+                    : Colors.white,
+                elevation: 2,
+                shadowColor: const Color(0xFF7895BE).withValues(alpha: .3),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  side: BorderSide(
+                    color: colors.brightness == Brightness.dark
+                        ? Colors.transparent
+                        : const Color(0xFFDCE7F5),
+                  ),
+                ),
                 child: InkWell(
                   onTap: _openInventory,
                   borderRadius: BorderRadius.circular(22),
                   child: Padding(
-                    padding: const EdgeInsets.all(18),
+                    padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
                         Container(
                           width: 52,
                           height: 52,
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius:
-                                BorderRadius.circular(16),
+                            color: colors.primary.withValues(alpha: .1),
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Icon(
-                            Icons.folder_copy_outlined,
-                            color: primaryBlue,
-                            size: 27,
+                          child: Icon(
+                            Icons.folder_outlined,
+                            color: colors.primary,
+                            size: 28,
                           ),
                         ),
                         const SizedBox(width: 14),
-                        const Expanded(
+                        Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'My IDs & Documents',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFF182D50),
+                                  color: colors.onSurface,
                                 ),
                               ),
-                              SizedBox(height: 5),
+                              const SizedBox(height: 4),
                               Text(
-                                'Manage what you already have',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF52647D),
-                                ),
+                                'Manage your IDs and documents.',
+                                style: TextStyle(fontSize: 12, color: muted),
                               ),
                             ],
                           ),
                         ),
-                        const Icon(
-                          Icons.arrow_outward_rounded,
-                          color: primaryBlue,
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: colors.onSurfaceVariant,
                         ),
                       ],
                     ),
@@ -373,11 +454,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // HELP & INFORMATION
               _heading('HELP & INFORMATION', muted),
               _group(colors, [
-                _entry(
-                  Icons.help_outline_rounded,
-                  'Help & FAQs',
-                  _openHelpFaq,
-                ),
+                _entry(Icons.help_outline_rounded, 'Help & FAQs', _openHelpFaq),
                 _entry(
                   Icons.info_outline_rounded,
                   'About IDireksyon',
@@ -398,44 +475,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 24),
 
               // LOG OUT
-              
-OutlinedButton.icon(
-  onPressed: _loggingOut ? null : _confirmLogout,
-  icon: const Icon(
-    Icons.logout_rounded,
-    size: 19,
-  ),
-  label: Text(
-    _loggingOut ? 'Logging out…' : 'Log out',
-    style: const TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w700,
-    ),
-  ),
-  style: OutlinedButton.styleFrom(
-    foregroundColor: ProfileScreen.primaryBlue,
-    backgroundColor: colors.surface,
-    minimumSize: const Size.fromHeight(52),
-    side: BorderSide(
-      color: colors.outlineVariant,
-      width: 1,
-    ),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-    ),
-  ),
-),
-
+              OutlinedButton.icon(
+                onPressed: _loggingOut ? null : _confirmLogout,
+                icon: const Icon(Icons.logout_rounded, size: 19),
+                label: Text(
+                  _loggingOut ? 'Logging out…' : 'Log out',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ProfileScreen.primaryBlue,
+                  backgroundColor: colors.surface,
+                  minimumSize: const Size.fromHeight(52),
+                  side: BorderSide(color: colors.outlineVariant, width: 1),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
 
               const SizedBox(height: 15),
 
               Text(
                 'IDireksyon',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 11,
-                ),
+                style: TextStyle(color: muted, fontSize: 11),
               ),
             ],
           ),
@@ -461,22 +527,26 @@ OutlinedButton.icon(
   }
 
   // PROFILE MENU ENTRY
-  _ProfileEntry _entry(
-    IconData icon,
-    String label,
-    VoidCallback onTap,
-  ) {
+  _ProfileEntry _entry(IconData icon, String label, VoidCallback onTap) {
     return _ProfileEntry(icon, label, onTap);
   }
 
   // GROUPED SETTINGS
-  Widget _group(
-    ColorScheme colors,
-    List<_ProfileEntry> entries,
-  ) {
+  Widget _group(ColorScheme colors, List<_ProfileEntry> entries) {
     return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(20),
+      color: colors.brightness == Brightness.dark
+          ? colors.surfaceContainerHigh
+          : Colors.white,
+      elevation: 1,
+      shadowColor: const Color(0xFF7895BE).withValues(alpha: .25),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: colors.brightness == Brightness.dark
+              ? Colors.transparent
+              : const Color(0xFFDCE7F5),
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
@@ -533,13 +603,76 @@ OutlinedButton.icon(
 
 // PROFILE ENTRY MODEL
 class _ProfileEntry {
-  const _ProfileEntry(
-    this.icon,
-    this.label,
-    this.onTap,
-  );
+  const _ProfileEntry(this.icon, this.label, this.onTap);
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+}
+
+class _ProfileHeaderClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => Path()
+    ..moveTo(0, 0)
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, size.height * .66)
+    ..cubicTo(
+      size.width * .76,
+      size.height * 1.02,
+      size.width * .50,
+      size.height * 1.01,
+      size.width * .27,
+      size.height * .89,
+    )
+    ..cubicTo(
+      size.width * .15,
+      size.height * .82,
+      size.width * .07,
+      size.height * .82,
+      0,
+      size.height * .93,
+    )
+    ..close();
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _ProfileHeaderPainter extends CustomPainter {
+  const _ProfileHeaderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = Colors.white.withValues(alpha: .08);
+    canvas.drawOval(
+      Rect.fromLTWH(
+        size.width * .42,
+        -size.height * 1.1,
+        size.width * .55,
+        size.height * 1.7,
+      ),
+      paint,
+    );
+    canvas.drawOval(
+      Rect.fromLTWH(
+        size.width * .62,
+        -size.height * .1,
+        size.width * .6,
+        size.height * 2,
+      ),
+      paint,
+    );
+    canvas.drawOval(
+      Rect.fromLTWH(
+        -size.width * .12,
+        -size.height * .45,
+        size.width * .55,
+        size.height * 1.8,
+      ),
+      Paint()..color = const Color(0xFF0043A5).withValues(alpha: .13),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
