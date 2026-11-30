@@ -39,30 +39,6 @@ void main() {
     auth.dispose();
   });
 
-  testWidgets('shows target application guide directly after the missing document', (tester) async {
-    auth = AuthService(client: MockClient((_) async => http.Response('{}', 200)));
-    final plan = RoadmapPlan.fromJson(planData([55], [
-      planStep(28, 'PSA Birth Certificate', type: 'document', selected: false),
-      {...planStep(55, 'Philippine Passport'), 'application_steps': [
-        {'id': 1, 'title': 'Schedule appointment', 'short_description': 'Book using the official website.'},
-        {'id': 2, 'title': 'Visit the office'},
-      ]},
-    ]));
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: SuggestedJourneyView(plan: plan)))));
-    expect(find.text('Schedule appointment'), findsOneWidget);
-    expect(find.text('Visit the office'), findsOneWidget);
-    expect(find.text('Check your requirements'), findsOneWidget);
-    expect(find.text('Apply for Philippine Passport'), findsOneWidget);
-    final first = tester.widget<RoadmapApplicationStep>(find.byKey(const ValueKey('guide-government_id:55-1')));
-    final second = tester.widget<RoadmapApplicationStep>(find.byKey(const ValueKey('guide-government_id:55-2')));
-    expect(first.number, 2);
-    expect(second.number, 3);
-    await tester.tap(find.text('Schedule appointment'));
-    await tester.pumpAndSettle();
-    expect(find.text('Book using the official website.'), findsOneWidget);
-    expect(find.text('Mark as Completed'), findsNothing);
-  });
-
   Future<void> show(
     WidgetTester tester, {
     bool owned = false,

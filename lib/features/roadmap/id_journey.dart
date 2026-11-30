@@ -85,7 +85,7 @@ class IdJourney {
   List<String> get _progressIdentities => [
     for (final step in confirmedPlan?.steps ?? <RoadmapPlanStep>[])
       if (step.countsForProgress)
-        ...step.tracksGuide && step.applicationSteps.any((guide) => guide['id'] is int)
+        ...step.selected && step.isActionable && step.applicationSteps.any((guide) => guide['id'] is int)
             ? step.applicationSteps.where((guide) => guide['id'] is int).map((guide) => '${step.identity}:guide:${guide['id']}')
             : [step.identity],
   ];

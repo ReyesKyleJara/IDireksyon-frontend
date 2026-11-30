@@ -69,9 +69,6 @@ class RoadmapPlanStep {
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList(),
       guidanceMode = json['guidance_mode'] as String? ?? 'guided',
-      trackSupportingGuide = json['track_supporting_guide'] == true,
-      requestMethodGuides = (json['request_method_guides'] as List? ?? const [])
-          .whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList(),
       _applicationSteps = (json['application_steps'] as List? ?? const [])
           .whereType<Map>()
           .map((row) => Map<String, dynamic>.from(row))
@@ -130,11 +127,6 @@ class RoadmapPlanStep {
   }
 
   final String type, name, guidanceMode;
-  final bool trackSupportingGuide;
-  final List<Map<String, dynamic>> requestMethodGuides;
-  bool get tracksGuide => isActionable && (selected ||
-      (trackSupportingGuide && type == 'government_id' && !alreadyOwned &&
-       (!inventoryAvailable || inventoryDecision == false)));
   final String? imageUrl;
   final String? resolutionKey,
       resolutionKind,

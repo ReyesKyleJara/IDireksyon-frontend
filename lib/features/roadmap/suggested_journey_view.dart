@@ -5,7 +5,6 @@ import '../../core/api_config.dart';
 import '../../core/widgets/catalog_image.dart';
 import '../../models/roadmap_plan.dart';
 import '../ids/id_details_screen.dart';
-import 'active_journey_view.dart' show JourneyGuideDetail;
 import 'roadmap_widgets.dart';
 
 /// Presentation only: keeps the server's acquisition steps and their order.
@@ -76,20 +75,6 @@ class SuggestedJourneyView extends StatelessWidget {
         .where((step) => !(step.isUnresolved && step.resolutionKind == 'path'))
         .toList();
     final timeline = actionableSteps;
-    final singleTarget = plan.targetIds.length + plan.targetDocumentIds.length == 1;
-    String stageLabel(RoadmapPlanStep step) {
-      if (_isGoal(step)) return 'Apply for ${step.name}';
-      if (step.type == 'government_id' && !step.inventoryAvailable) return 'Get ${step.name}';
-      return 'Check your requirements';
-    }
-    bool showGuideRows(RoadmapPlanStep step) =>
-        plan.targetIds.length + plan.targetDocumentIds.length == 1 &&
-        _isGoal(step) &&
-        step.applicationSteps.any((guide) => guide['id'] is int);
-    int rowCount(RoadmapPlanStep step) => showGuideRows(step)
-        ? step.applicationSteps.where((guide) => guide['id'] is int).length
-        : 1;
-    final timelineCount = timeline.fold<int>(0, (total, step) => total + rowCount(step));
     final totalSteps = plan.steps
         .where((step) => step.countsForProgress)
         .length;
@@ -114,7 +99,7 @@ class SuggestedJourneyView extends StatelessWidget {
         RoadmapGoalCard(
           title: goals,
           goals: goalNames,
-          stepCount: timelineCount,
+          stepCount: timeline.length,
           imageUrl: target?.imageUrl,
           showImage: plan.targetIds.length + plan.targetDocumentIds.length == 1,
           readiness: target?.readiness['percentage'] as int?,
@@ -170,37 +155,12 @@ class SuggestedJourneyView extends StatelessWidget {
               ),
             ),
           ),
-        if (singleTarget)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
-            child: Semantics(header: true, child: Text('Check your requirements', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-          ),
-        for (var i = 0; i < timeline.length; i++) ...[
-          if (singleTarget && (i == 0 ? stageLabel(timeline[i]) != 'Check your requirements' : stageLabel(timeline[i]) != stageLabel(timeline[i - 1])))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
-              child: Semantics(
-                header: true,
-                child: Text(stageLabel(timeline[i]), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-              ),
-            ),
-          Padding(
-            padding: EdgeInsets.only(left: singleTarget ? 12 : 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (showGuideRows(timeline[i]))
-            for (final entry in timeline[i].applicationSteps.where((guide) => guide['id'] is int).toList().asMap().entries)
-              RoadmapApplicationStep(
-                key: ValueKey('guide-${timeline[i].identity}-${entry.value['id']}'),
-                number: timeline.take(i).fold<int>(0, (total, step) => total + rowCount(step)) + entry.key + 1,
-                isLast: i == timeline.length - 1 && entry.key == rowCount(timeline[i]) - 1,
-                step: timeline[i],
-                guide: entry.value,
-              )
-          else if (timeline[i].isUnresolved)
+        for (var i = 0; i < timeline.length; i++)
+          if (timeline[i].isUnresolved)
             JourneyResolutionCard(
               key: ValueKey(timeline[i].identity),
               step: timeline[i],
-              number: timeline.take(i).fold<int>(0, (total, step) => total + rowCount(step)) + 1,
+              number: i + 1,
               isLast: i == timeline.length - 1,
               neededFor: _neededFor(timeline[i], goalNames),
               onOptions: onResolve == null
@@ -212,13 +172,13 @@ class SuggestedJourneyView extends StatelessWidget {
               key: ValueKey('journey-group-${timeline[i].identity}'),
               step: timeline[i],
               expandable:
-                  (_isGoal(timeline[i]) || timeline[i].tracksGuide) &&
+                  _isGoal(timeline[i]) &&
                   timeline[i].applicationSteps.isNotEmpty,
               targetBuilder: (expanded, toggle) => SuggestedJourneyStep(
                 key: ValueKey(
                   'suggested-step-${timeline[i].type}-${timeline[i].id}',
                 ),
-                number: timeline.take(i).fold<int>(0, (total, step) => total + rowCount(step)) + 1,
+                number: i + 1,
                 name: timeline[i].name,
                 recordId: timeline[i].id,
                 recordType: timeline[i].type,
@@ -251,36 +211,17 @@ class SuggestedJourneyView extends StatelessWidget {
                     .where((step) => !_isGoal(step))
                     .length,
                 onTap:
-                    (_isGoal(timeline[i]) || timeline[i].tracksGuide) &&
+                    _isGoal(timeline[i]) &&
                         timeline[i].applicationSteps.isNotEmpty
                     ? toggle
                     : null,
                 expanded:
-                    (_isGoal(timeline[i]) || timeline[i].tracksGuide) &&
+                    _isGoal(timeline[i]) &&
                         timeline[i].applicationSteps.isNotEmpty
                     ? expanded
                     : null,
               ),
             ),
-          if (timeline[i].requestMethodGuides.isNotEmpty) ...[
-            const Padding(padding: EdgeInsets.fromLTRB(12, 4, 0, 4), child: Text('Ways to request — explore any method; no choice is required now.')),
-            for (final method in timeline[i].requestMethodGuides)
-              ExpansionTile(
-                title: Text('${method['label'] ?? 'Request method'}'),
-                children: [
-                  for (final entry in (method['steps'] as List? ?? const []).whereType<Map>().toList().asMap().entries)
-                    RoadmapApplicationStep(
-                      number: entry.key + 1,
-                      isLast: entry.key == (method['steps'] as List).length - 1,
-                      step: timeline[i],
-                      guide: Map<String, dynamic>.from(entry.value),
-                    ),
-                ],
-              ),
-          ],
-            ]),
-          ),
-        ],
         if (otherChoices.isNotEmpty && onChangeChoice != null) ...[
           const SizedBox(height: 4),
           RoadmapSavedChoices(choices: otherChoices, onChange: onChangeChoice),
@@ -686,13 +627,10 @@ class RoadmapApplicationStep extends StatelessWidget {
           child: InkWell(
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => JourneyGuideDetail(
-                  number: number,
-                  guide: guide,
-                  owner: step,
-                  identity: '${step.identity}:guide:${guide['id']}',
-                  completed: false,
-                  onCompletion: null,
+                builder: (_) => IdDetailsScreen(
+                  governmentId: step.id,
+                  recordType: step.type,
+                  idName: step.name,
                 ),
               ),
             ),
