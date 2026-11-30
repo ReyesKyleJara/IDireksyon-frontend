@@ -288,6 +288,7 @@ class AuthService extends ChangeNotifier {
     List<int> documentTargets = const [],
     Map<String, dynamic>? resolution,
     bool startFresh = false,
+    Map<String, bool> inventoryDecisions = const {},
   }) async {
     if (token == null) throw const AuthException('Please sign in again.');
     final response = await _post('roadmap-plan', {
@@ -295,6 +296,8 @@ class AuthService extends ChangeNotifier {
       if (documentTargets.isNotEmpty) 'target_document_ids': documentTargets,
       'resolution': ?resolution,
       if (startFresh) 'start_fresh': true,
+      if (inventoryDecisions.isNotEmpty)
+        'inventory_decisions': inventoryDecisions,
     });
     try {
       final plan = RoadmapPlan.fromJson(
@@ -585,11 +588,14 @@ class AuthService extends ChangeNotifier {
 
   Future<Map<String, dynamic>> saveJourney(
     List<int> targets,
-    List<int> documents,
-  ) async {
+    List<int> documents, {
+    Map<String, bool> inventoryDecisions = const {},
+  }) async {
     final response = await _journeyRequest('POST', 'journeys', {
       'target_government_id_ids': targets,
       'target_document_ids': documents,
+      if (inventoryDecisions.isNotEmpty)
+        'inventory_decisions': inventoryDecisions,
     });
     if (response['data'] is! Map) {
       throw const AuthException('The server returned unexpected journey data.');
@@ -611,6 +617,17 @@ class AuthService extends ChangeNotifier {
     }
     return Map<String, dynamic>.from(response['data'] as Map);
   }
+
+  Future<Map<String, dynamic>> decideJourneyInventory(
+    int journeyId,
+    String identity,
+    bool useInventory,
+  ) async => _journeyData(
+    await _journeyRequest('PUT', 'journeys/$journeyId/inventory-decision', {
+      'step_identity': identity,
+      'use_inventory': useInventory,
+    }),
+  );
 
   Future<Map<String, dynamic>> completeJourneyStep(
     int journeyId,

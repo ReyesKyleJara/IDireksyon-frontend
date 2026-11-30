@@ -93,7 +93,7 @@ void main() {
       )
       .onPressed;
 
-  testWidgets('every selected target reaches the confirmation screen', (
+  testWidgets('selecting another target replaces the previous selection', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -133,17 +133,11 @@ void main() {
     final confirm = tester.widget<ConfirmDocumentsScreen>(
       find.byType(ConfirmDocumentsScreen),
     );
-    expect(confirm.targetCatalogIds, [55, 56]);
-    expect(confirm.targetDocumentIds, [28]);
-    expect(confirm.targetIds, [
-      'Philippine Passport',
-      'PSA Birth Certificate',
-      'PhilSys National ID',
-    ]);
+    expect(confirm.targetCatalogIds, [56]);
+    expect(confirm.targetDocumentIds, isEmpty);
+    expect(confirm.targetIds, ['PhilSys National ID']);
     expect(
-      find.text(
-        'Your roadmap will cover: Philippine Passport, PSA Birth Certificate, PhilSys National ID',
-      ),
+      find.text('Your roadmap will cover: PhilSys National ID'),
       findsOneWidget,
     );
   });
@@ -159,7 +153,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('YOUR TARGETS'), findsOneWidget);
+    expect(find.text('Targets'), findsOneWidget);
     // Once in the goal card and once as a step.
     expect(find.text('Postal ID'), findsNWidgets(2));
     expect(find.textContaining(' + '), findsNothing);
@@ -180,12 +174,18 @@ void main() {
     Map<String, dynamic> withOwned() => planData(
       [56, 57],
       [
-        {...planStep(56, 'PhilSys National ID'), 'already_owned': true},
+        {
+          ...planStep(56, 'PhilSys National ID'),
+          'already_owned': true,
+          'inventory_available': true,
+        },
         planStep(57, 'Postal ID'),
       ],
     );
 
-    testWidgets('is shown as owned and is not a numbered step', (tester) async {
+    testWidgets('owned targets remain visible as numbered steps', (
+      tester,
+    ) async {
       serve(withOwned());
       await tester.pumpWidget(
         const MaterialApp(
@@ -196,18 +196,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'Already in your Inventory, so no steps needed: PhilSys National ID',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(SuggestedJourneyStep), findsOneWidget);
-      expect(find.text('1 step to complete'), findsOneWidget);
+      expect(find.textContaining('Available in Inventory'), findsOneWidget);
+      expect(find.byType(SuggestedJourneyStep), findsNWidgets(2));
+      expect(find.text('2 steps to complete'), findsOneWidget);
       expect(confirmAction(tester), isNotNull);
     });
 
-    testWidgets('counts for nothing in progress and cannot be completed', (
+    testWidgets('counts toward progress and requires a decision', (
       tester,
     ) async {
       final plan = RoadmapPlan.fromJson(withOwned());
@@ -219,40 +214,42 @@ void main() {
                 title: 'Goals',
                 steps: plan.steps,
                 onComplete: (_) {},
+                onInventoryDecision: (_, _) {},
               ),
             ),
           ),
         ),
       );
-      expect(find.text('Already in your Inventory'), findsOneWidget);
-      expect(find.text('0 of 1 completed'), findsOneWidget);
+      expect(find.text('Available in Inventory'), findsOneWidget);
+      expect(find.text('0 of 2 completed'), findsOneWidget);
       expect(find.text('Mark as Completed'), findsOneWidget);
       final journey = IdJourney.fromJson({
         'id': 1,
         'plan': withOwned(),
         'completed_step_identities': <String>[],
       });
-      expect(journey.totalSteps, 1);
+      expect(journey.totalSteps, 2);
     });
 
-    testWidgets('when nothing else remains, saving is not offered', (
+    testWidgets('an owned target can be saved for confirmation', (
       tester,
     ) async {
       serve(
         planData(
           [56],
           [
-            {...planStep(56, 'PhilSys National ID'), 'already_owned': true},
+            {
+              ...planStep(56, 'PhilSys National ID'),
+              'already_owned': true,
+              'inventory_available': true,
+            },
           ],
         ),
       );
       await tester.pumpWidget(suggested56());
       await tester.pumpAndSettle();
-      expect(
-        find.text('You already have everything in this roadmap.'),
-        findsOneWidget,
-      );
-      expect(confirmAction(tester), isNull);
+      expect(find.textContaining('Available in Inventory'), findsOneWidget);
+      expect(confirmAction(tester), isNotNull);
     });
   });
 
@@ -303,10 +300,7 @@ void main() {
     await tester.pumpWidget(suggested());
     await tester.pumpAndSettle();
     expect(confirmAction(tester), isNotNull);
-    expect(
-      find.textContaining('yourself'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('yourself'), findsOneWidget);
     expect(find.text('See Suggested Options'), findsNothing);
   });
 
@@ -339,12 +333,9 @@ void main() {
       );
       await show({});
       expect(find.text('0 of 3 completed'), findsOneWidget);
-      expect(find.text('Suggested after Valid IDs.'), findsOneWidget);
-      expect(
-        find.textContaining('yourself'),
-        findsOneWidget,
-      );
-      expect(find.text('Mark as Completed'), findsNWidgets(3));
+      expect(find.text('Complete Valid IDs first.'), findsOneWidget);
+      expect(find.textContaining('yourself'), findsOneWidget);
+      expect(find.text('Mark as Completed'), findsNWidgets(2));
       await tester.tap(find.text('Mark as Completed').first);
       expect(tapped, [plan.steps.first.identity]);
 
@@ -451,34 +442,34 @@ void main() {
     },
   );
 
-  testWidgets('unrelated goals can finish in any order, dependents show the suggested order', (
-    tester,
-  ) async {
-    final plan = RoadmapPlan.fromJson(threeGoals());
-    final tapped = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ActiveJourneyView(
-              title: 'PhilSys National ID + Philippine Passport + Postal ID',
-              steps: plan.steps,
-              onComplete: (step) => tapped.add(step.identity),
+  testWidgets(
+    'unrelated goals can finish in any order, dependents show the suggested order',
+    (tester) async {
+      final plan = RoadmapPlan.fromJson(threeGoals());
+      final tapped = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ActiveJourneyView(
+                title: 'PhilSys National ID + Philippine Passport + Postal ID',
+                steps: plan.steps,
+                onComplete: (step) => tapped.add(step.identity),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    expect(find.text('3 targets'), findsOneWidget);
-    expect(find.text('Current step'), findsOneWidget);
-    expect(find.text('Ready to start'), findsOneWidget);
-    expect(find.text('Upcoming'), findsOneWidget);
-    expect(find.text('Suggested after PhilSys National ID.'), findsOneWidget);
-    expect(find.text('Mark as Completed'), findsNWidgets(3));
+      );
+      expect(find.text('3 targets'), findsOneWidget);
+      expect(find.text('Pending'), findsNWidgets(2));
+      expect(find.text('Locked'), findsOneWidget);
+      expect(find.text('Complete PhilSys National ID first.'), findsOneWidget);
+      expect(find.text('Mark as Completed'), findsNWidgets(2));
 
-    await tester.tap(find.text('Mark as Completed').at(1));
-    expect(tapped, ['government_id:55']);
-  });
+      await tester.tap(find.text('Mark as Completed').at(1));
+      expect(tapped, ['government_id:55']);
+    },
+  );
 
   testWidgets('a dependent opens once what it needs is complete', (
     tester,
@@ -498,7 +489,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Upcoming'), findsNothing);
+    expect(find.text('Locked'), findsNothing);
     expect(find.textContaining('first.'), findsNothing);
     expect(find.text('Mark as Completed'), findsNWidgets(2));
   });

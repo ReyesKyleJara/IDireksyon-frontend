@@ -57,9 +57,7 @@ void main() {
     expect(find.byType(IdsScreen), findsOneWidget);
   });
 
-  testWidgets('several targets can be selected and deselected', (
-    tester,
-  ) async {
+  testWidgets('one target can be selected and deselected', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: BuildRoadmapScreen(
@@ -83,20 +81,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('National ID'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_box_rounded), findsNWidgets(2));
+    expect(find.byIcon(Icons.radio_button_checked_rounded), findsOneWidget);
     await tester.tap(find.text('Passport'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
-    await tester.tap(find.text('Passport'));
-    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.radio_button_checked_rounded), findsOneWidget);
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     final confirmation = tester.widget<ConfirmDocumentsScreen>(
       find.byType(ConfirmDocumentsScreen),
     );
-    expect(confirmation.targetCatalogIds, [56, 55]);
-    expect(confirmation.targetIds, ['National ID', 'Passport']);
+    expect(confirmation.targetCatalogIds, [55]);
+    expect(confirmation.targetIds, ['Passport']);
   });
 
   testWidgets('search and typed document selection reach the real roadmap', (
@@ -208,8 +204,12 @@ void main() {
       expect(suggested.targetCatalogIds, [55]);
       expect(find.text('Birth Certificate'), findsNothing);
       expect(find.text('PhilSys National ID Registration'), findsNothing);
-      await tester.ensureVisible(find.text('View Guide'));
-      await tester.tap(find.text('View Guide'));
+      final targetStep = find.byKey(
+        const ValueKey('suggested-step-government_id-55'),
+      );
+      expect(targetStep, findsOneWidget);
+      await tester.ensureVisible(targetStep);
+      await tester.tap(targetStep);
       await tester.pumpAndSettle();
       expect(
         tester

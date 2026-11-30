@@ -9,6 +9,7 @@ import 'package:idireksyon_frontend/models/roadmap_plan.dart';
 import 'package:idireksyon_frontend/features/roadmap/confirm_documents_screen.dart';
 import 'package:idireksyon_frontend/features/roadmap/roadmap_plan_panel.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_roadmap_screen.dart';
+import 'package:idireksyon_frontend/features/roadmap/suggested_journey_view.dart';
 
 import 'fixtures/roadmap_auth.dart';
 
@@ -226,9 +227,39 @@ void main() {
             .onPressed,
         isNull,
       );
+      expect(find.text('Overall readiness'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
       expect(find.text('0%'), findsNothing);
     },
   );
+
+  testWidgets('goal card shows known readiness values', (tester) async {
+    AuthService.instance = journeyAuth();
+    Future<void> showReadiness(int value) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RoadmapGoalCard(title: 'Goal', stepCount: 1, readiness: value),
+        ),
+      ),
+    );
+
+    await showReadiness(0);
+    expect(find.text('0%'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      0,
+    );
+    await showReadiness(50);
+    expect(find.text('50%'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      .5,
+    );
+  });
 
   testWidgets(
     'plan errors allow retry and saved Inventory changes refresh the plan',
