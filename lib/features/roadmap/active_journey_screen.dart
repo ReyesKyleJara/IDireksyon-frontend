@@ -1,4 +1,5 @@
 import '../../core/widgets/app_error_dialog.dart';
+
 import 'package:flutter/material.dart';
 
 import '../loading/loading_screen.dart';
@@ -8,6 +9,7 @@ import '../../models/roadmap_plan.dart';
 import '../shell/resident_app_shell.dart';
 import 'build_roadmap_screen.dart';
 import 'id_journey.dart';
+import 'journey_step_screen.dart';
 import 'roadmap_plan_panel.dart';
 import 'roadmap_widgets.dart';
 import 'suggested_options_dialog.dart';
@@ -102,6 +104,54 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     });
   }
 
+  Future<void> _openStep(IdJourney journey, RoadmapPlanStep step) async {
+    if (_saving || journey.id == null) return;
+    final session = AuthService.instance.token;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => JourneyStepScreen(
+          step: step,
+          completedIdentities: journey.completedStepIdentities,
+          onSave: (identity, completed) async {
+            if (AuthService.instance.token != session) {
+              throw StateError('Session changed');
+            }
+            final waiting = waitingOnSteps(
+              step,
+              journey.confirmedPlan?.steps ?? const [],
+              journey.completedStepIdentities,
+            );
+            if (completed && waiting.isNotEmpty) {
+              final accepted = await _ask(
+                'Earlier steps are unfinished',
+                'Suggested first: ${waiting.map((row) => row.name).join(', ')}. Record what you have already completed?',
+                'Record completion',
+              );
+              if (!accepted) return journey.completedStepIdentities;
+            }
+            final result = completed
+                ? await AuthService.instance.completeJourneyStep(
+                    journey.id!,
+                    identity,
+                    acknowledgeOrder: waiting.isNotEmpty,
+                  )
+                : await AuthService.instance.undoJourneyStep(
+                    journey.id!,
+                    identity,
+                  );
+            if (!mounted || AuthService.instance.token != session) {
+              throw StateError('Session changed');
+            }
+            final saved = IdJourney.fromJson(result);
+            _applySaved(journey, saved);
+            widget.onJourneyChanged?.call();
+            return saved.completedStepIdentities;
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _complete(IdJourney journey, RoadmapPlanStep step) async {
     if (_saving || _confirming || journey.id == null) return;
     _confirming = true;
@@ -118,7 +168,9 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          step.needsConfirmation ? 'Confirm ${step.name}?' : 'Complete ${step.name}?',
+          step.needsConfirmation
+              ? 'Confirm ${step.name}?'
+              : 'Complete ${step.name}?',
         ),
         content: Text(
           step.needsConfirmation
@@ -165,7 +217,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       }
     } on FormatException {
       if (mounted) {
-        showAppError(context, 'Unable to read saved progress. Please reload your journeys.');
+        showAppError(
+          context,
+          'Unable to read saved progress. Please reload your journeys.',
+        );
       }
     } finally {
       if (mounted) {
@@ -220,7 +275,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       }
     } on FormatException {
       if (mounted) {
-        showAppError(context, 'Unable to read the updated journey. Please reload your journeys.');
+        showAppError(
+          context,
+          'Unable to read the updated journey. Please reload your journeys.',
+        );
       }
     } finally {
       _confirming = false;
@@ -416,6 +474,9 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                 completedStepIdentities: journey.completedStepIdentities,
                 expanded: journey == open,
                 onOpen: () => _open(journey),
+                onOpenStep: journey.id == null
+                    ? null
+                    : (step) => _openStep(journey, step),
                 onResolve: journey.id == null
                     ? null
                     : (step) => _resolve(journey, step),
@@ -431,9 +492,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                 onChangeChoice: journey.id == null
                     ? null
                     : (choice) => _changeChoice(journey, choice),
-                onRefresh: journey.id == null
-                    ? null
-                    : () => _refresh(journey),
+                onRefresh: journey.id == null ? null : () => _refresh(journey),
                 onRemove: journey.id == null ? null : () => _remove(journey),
               )
             else if (journey == open)

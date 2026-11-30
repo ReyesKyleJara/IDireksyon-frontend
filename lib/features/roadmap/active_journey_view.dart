@@ -18,6 +18,7 @@ class ActiveJourneyView extends StatelessWidget {
     this.onOpen,
     this.onResolve,
     this.onComplete,
+    this.onOpenStep,
     this.onUndo,
     this.savedChoices = const [],
     this.onChangeChoice,
@@ -35,6 +36,7 @@ class ActiveJourneyView extends StatelessWidget {
   final VoidCallback? onOpen;
   final ValueChanged<RoadmapPlanStep>? onResolve;
   final ValueChanged<RoadmapPlanStep>? onComplete;
+  final ValueChanged<RoadmapPlanStep>? onOpenStep;
   final ValueChanged<RoadmapPlanStep>? onUndo;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
@@ -177,6 +179,11 @@ class ActiveJourneyView extends StatelessWidget {
                         .where((step) => !step.alreadyOwned)
                         .length,
               name: steps.isEmpty ? fallbackTitles[i] : steps[i].name,
+              compact:
+                  onOpenStep != null &&
+                  steps.isNotEmpty &&
+                  !steps[i].isUnresolved &&
+                  steps[i].hasJourneyContent,
               processingTime: steps.isEmpty ? null : steps[i].processingTime,
               owned: steps.isNotEmpty && steps[i].alreadyOwned,
               completed:
@@ -217,6 +224,8 @@ class ActiveJourneyView extends StatelessWidget {
                   ? null
                   : steps[i].isUnresolved
                   ? (onResolve == null ? null : () => onResolve!(steps[i]))
+                  : onOpenStep != null && steps[i].hasJourneyContent
+                  ? () => onOpenStep!(steps[i])
                   : () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => IdDetailsScreen(
@@ -497,6 +506,7 @@ class _ActiveStep extends StatelessWidget {
     required this.current,
     required this.ready,
     required this.last,
+    this.compact = false,
     this.owned = false,
     this.processingTime,
     this.detail,
@@ -511,6 +521,7 @@ class _ActiveStep extends StatelessWidget {
   });
   final int number;
   final String name;
+  final bool compact;
   final bool completed, current, ready, last, owned;
   final String? processingTime, detail;
   final VoidCallback? onTap, onComplete, onUndo, onResolve;
@@ -636,7 +647,7 @@ class _ActiveStep extends StatelessWidget {
                                       : colors.onSurfaceVariant,
                                 ),
                               ),
-                              if (detail != null && !done) ...[
+                              if (!compact && detail != null && !done) ...[
                                 const SizedBox(height: 6),
                                 Text(
                                   detail!,
@@ -647,7 +658,9 @@ class _ActiveStep extends StatelessWidget {
                                   ),
                                 ),
                               ],
-                              if (processingTime != null && !done) ...[
+                              if (!compact &&
+                                  processingTime != null &&
+                                  !done) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   'Listed processing time: $processingTime',
@@ -658,7 +671,8 @@ class _ActiveStep extends StatelessWidget {
                                   ),
                                 ),
                               ],
-                              if (planStep?.catalogNotice != null) ...[
+                              if (!compact &&
+                                  planStep?.catalogNotice != null) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   planStep!.catalogNotice!,
@@ -670,7 +684,8 @@ class _ActiveStep extends StatelessWidget {
                                   ),
                                 ),
                               ],
-                              if (planStep?.guidanceIncomplete == true &&
+                              if (!compact &&
+                                  planStep?.guidanceIncomplete == true &&
                                   !done) ...[
                                 const SizedBox(height: 4),
                                 Text(
@@ -682,7 +697,7 @@ class _ActiveStep extends StatelessWidget {
                                   ),
                                 ),
                               ],
-                              if (planStep != null && !done)
+                              if (!compact && planStep != null && !done)
                                 RoadmapRequirementNotes(step: planStep!),
                               if (onResolve != null) ...[
                                 const SizedBox(height: 10),
@@ -691,7 +706,9 @@ class _ActiveStep extends StatelessWidget {
                                   child: Text(resolveLabel),
                                 ),
                               ],
-                              if (onComplete != null && !completed) ...[
+                              if (!compact &&
+                                  onComplete != null &&
+                                  !completed) ...[
                                 const SizedBox(height: 10),
                                 OutlinedButton(
                                   onPressed: saving ? null : onComplete,
@@ -716,7 +733,7 @@ class _ActiveStep extends StatelessWidget {
                                   ),
                                 ),
                               ],
-                              if (onUndo != null)
+                              if (!compact && onUndo != null)
                                 TextButton(
                                   onPressed: saving ? null : onUndo,
                                   child: const Text('Undo'),

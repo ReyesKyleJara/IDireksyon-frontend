@@ -16,9 +16,18 @@ class GuideSteps extends StatefulWidget {
     required this.steps,
     required this.path,
     this.tabIndex,
+    this.completedIds = const {},
+    this.onToggleCompleted,
+    this.saving = false,
+    this.singleExpanded = false,
+    this.showHeading = true,
   });
 
   final List<Map<String, dynamic>> steps;
+  final Set<int> completedIds;
+  final ValueChanged<int>? onToggleCompleted;
+  final bool saving;
+  final bool singleExpanded, showHeading;
 
   /// The selected application type: its requirements, fees, offices, etc.
   final Map<String, dynamic> path;
@@ -72,29 +81,33 @@ class _GuideStepsState extends State<GuideSteps> {
       key: const PageStorageKey('record-guide-scroll'),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Application Guide',
-                style: TextStyle(
-                  fontSize: 20,
-                  height: 1.3,
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
+        if (widget.showHeading)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Application Guide',
+                  style: TextStyle(
+                    fontSize: 20,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${widget.steps.length} ${widget.steps.length == 1 ? 'step' : 'steps'}'
-                '  •  Tap a step to see the details',
-                style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  '${widget.steps.length} ${widget.steps.length == 1 ? 'step' : 'steps'}'
+                  '  •  Tap a step to see the details',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
         for (var index = 0; index < widget.steps.length; index++)
           _step(context, index),
       ],
@@ -108,8 +121,25 @@ class _GuideStepsState extends State<GuideSteps> {
     final accent = _accent(context);
     final open = _open.contains(index);
     final summary = _text(step['short_description']);
+    final done = widget.completedIds.contains(step['id']);
     final details = <Widget>[
       for (final block in _maps(step['blocks'])) ..._block(context, block),
+      if (widget.onToggleCompleted != null && step['id'] is int) ...[
+        const SizedBox(height: 12),
+        FilledButton.tonalIcon(
+          onPressed: widget.saving
+              ? null
+              : () => widget.onToggleCompleted!(step['id'] as int),
+          icon: Icon(done ? Icons.undo_rounded : Icons.check_rounded),
+          label: Text(
+            widget.saving
+                ? 'Saving…'
+                : done
+                ? 'Undo completion'
+                : 'Mark as Completed',
+          ),
+        ),
+      ],
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -132,9 +162,14 @@ class _GuideStepsState extends State<GuideSteps> {
               button: true,
               expanded: open,
               child: InkWell(
-                onTap: () => setState(
-                  () => open ? _open.remove(index) : _open.add(index),
-                ),
+                onTap: () => setState(() {
+                  if (open) {
+                    _open.remove(index);
+                  } else {
+                    if (widget.singleExpanded) _open.clear();
+                    _open.add(index);
+                  }
+                }),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
                   child: Row(
@@ -149,7 +184,7 @@ class _GuideStepsState extends State<GuideSteps> {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          '${index + 1}',
+                          done ? '✓' : '${index + 1}',
                           style: TextStyle(
                             color: dark ? AppTheme.navy : Colors.white,
                             fontSize: 13,

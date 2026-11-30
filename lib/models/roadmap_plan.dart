@@ -47,6 +47,11 @@ class RoadmapPlanStep {
     : type = json['type'] as String,
       id = json['id'] as int,
       name = json['name'] as String,
+      hasJourneyContent =
+          json['journey_version'] == 1 || json['journey_path'] is Map,
+      journeyPath = json['journey_path'] is Map
+          ? Map<String, dynamic>.from(json['journey_path'])
+          : const {},
       imageUrl = json['image_url'] as String?,
       processingTime = displayProcessingTime(
         json['processing_time'] as String?,
@@ -119,6 +124,8 @@ class RoadmapPlanStep {
     }
   }
 
+  final bool hasJourneyContent;
+  final Map<String, dynamic> journeyPath;
   final String type, name, guidanceMode;
   final String? imageUrl;
   final String? resolutionKey,
