@@ -1,3 +1,5 @@
+import '../../core/widgets/id_placeholder_icon.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -225,15 +227,6 @@ class RoadmapDirectoryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Browse available government IDs and guides',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.35,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
                       'Open ID Directory',
                       style: TextStyle(
                         fontSize: 13,
@@ -402,6 +395,211 @@ ButtonStyle roadmapPrimaryButtonStyle(BuildContext context) {
   );
 }
 
+/// Shared journey heading and status switch for empty and populated states.
+class JourneyHeader extends StatelessWidget {
+  const JourneyHeader({
+    super.key,
+    required this.showCompleted,
+    required this.onChanged,
+    this.inProgress = 0,
+    this.completed = 0,
+    this.illustrated = false,
+  });
+  final bool illustrated;
+  final bool showCompleted;
+  final ValueChanged<bool> onChanged;
+  final int inProgress, completed;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xFF123C78), Color(0xFF2869B2)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'My ID Journey',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 25,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Track your progress and get to the IDs you need.',
+                style: TextStyle(
+                  color: Color(0xFFE2EEFF),
+                  fontSize: 14,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+              JourneyStatusTabs(
+                showCompleted: showCompleted,
+                inProgress: inProgress,
+                completed: completed,
+                onChanged: onChanged,
+                onBlue: true,
+              ),
+            ],
+          ),
+        ),
+        if (illustrated)
+          const _JourneyIllustration()
+        else
+          const SizedBox(height: 20),
+      ],
+    ),
+  );
+}
+
+class _JourneyIllustration extends StatelessWidget {
+  const _JourneyIllustration();
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 125,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: CustomPaint(
+            painter: _JourneyCurve(Theme.of(context).scaffoldBackgroundColor),
+          ),
+        ),
+        Positioned(
+          left: 75,
+          bottom: 12,
+          child: Transform.rotate(
+            angle: -.04,
+            child: Container(
+              width: 108,
+              height: 68,
+              decoration: BoxDecoration(
+                color: const Color(0xFF77A8E0),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .18),
+                    blurRadius: 12,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 94,
+          bottom: 27,
+          child: Transform.rotate(
+            angle: -.04,
+            child: Container(
+              width: 110,
+              height: 70,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFE7F2FF), Color(0xFFB5D1F5)],
+                ),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .18),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Row(
+                children: [
+                  SizedBox(width: 7),
+                  Icon(
+                    Icons.account_circle_rounded,
+                    size: 37,
+                    color: Color(0xFF77A6DC),
+                  ),
+                  SizedBox(width: 5),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _ArtLine(width: 43),
+                        SizedBox(height: 6),
+                        _ArtLine(width: 36),
+                        SizedBox(height: 6),
+                        _ArtLine(width: 24),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Positioned(
+          right: 49,
+          bottom: 40,
+          child: Icon(Icons.flag_rounded, size: 40, color: Color(0xFFFFBE32)),
+        ),
+        const Positioned(
+          right: 82,
+          bottom: 18,
+          child: Icon(Icons.route_rounded, size: 45, color: Color(0xFF1766B6)),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ArtLine extends StatelessWidget {
+  const _ArtLine({required this.width});
+  final double width;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: 5,
+    decoration: BoxDecoration(
+      color: const Color(0xFF8EB8E7),
+      borderRadius: BorderRadius.circular(3),
+    ),
+  );
+}
+
+class _JourneyCurve extends CustomPainter {
+  const _JourneyCurve(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, size.height * .80)
+      ..quadraticBezierTo(
+        size.width * .5,
+        -size.height * .20,
+        size.width,
+        size.height * .80,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_JourneyCurve oldDelegate) => oldDelegate.color != color;
+}
+
 /// Switches the journey log between ongoing and finished journeys.
 class JourneyStatusTabs extends StatelessWidget {
   const JourneyStatusTabs({
@@ -410,8 +608,10 @@ class JourneyStatusTabs extends StatelessWidget {
     required this.onChanged,
     this.inProgress = 0,
     this.completed = 0,
+    this.onBlue = false,
   });
 
+  final bool onBlue;
   final bool showCompleted;
   final ValueChanged<bool> onChanged;
   final int inProgress, completed;
@@ -444,11 +644,19 @@ class JourneyStatusTabs extends StatelessWidget {
       selected: {showCompleted},
       onSelectionChanged: (selection) => onChanged(selection.first),
       style: SegmentedButton.styleFrom(
-        backgroundColor: dark ? colors.surfaceContainer : Colors.white,
-        foregroundColor: colors.onSurface,
-        selectedBackgroundColor: colors.primaryContainer,
-        selectedForegroundColor: colors.onPrimaryContainer,
-        side: BorderSide(color: AppTheme.cardBorder(colors)),
+        backgroundColor: onBlue
+            ? const Color(0xFF2865A7)
+            : (dark ? colors.surfaceContainer : Colors.white),
+        foregroundColor: onBlue ? Colors.white : colors.onSurface,
+        selectedBackgroundColor: onBlue
+            ? Colors.white
+            : colors.primaryContainer,
+        selectedForegroundColor: onBlue
+            ? const Color(0xFF123F80)
+            : colors.onPrimaryContainer,
+        side: BorderSide(
+          color: onBlue ? Colors.white24 : AppTheme.cardBorder(colors),
+        ),
       ),
     );
   }
@@ -523,11 +731,11 @@ class RoadmapRecordIcon extends StatelessWidget {
           color: tint.withValues(alpha: .14),
           borderRadius: BorderRadius.circular(size * .29),
         ),
-        child: Icon(
-          document ? Icons.description_rounded : Icons.badge_rounded,
-          color: tint,
-          size: size * .52,
-        ),
+        child: document
+            ? Icon(Icons.description_rounded, color: tint, size: size * .52)
+            : Center(
+                child: IdPlaceholderIcon(color: tint, size: size * .52),
+              ),
       ),
     );
   }

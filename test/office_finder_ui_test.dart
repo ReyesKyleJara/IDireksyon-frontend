@@ -1,4 +1,5 @@
 import 'package:idireksyon_frontend/core/widgets/page_skeleton.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
@@ -157,26 +158,30 @@ void _expectNoVerificationText() {
 }
 
 void main() {
-  testWidgets('filters and view toggle stay pinned while the header returns', (
-    tester,
-  ) async {
-    await _open(
-      tester,
-      _Services([for (var i = 0; i < 15; i++) office(i, 'Office $i')]),
-    );
-    final scroll = find.byType(CustomScrollView).first;
-    await tester.drag(scroll, const Offset(0, -500));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
-    expect(tester.getTopLeft(find.text('All')).dy, lessThan(50));
-    expect(find.text('List'), findsOneWidget);
-    expect(find.text('Map'), findsOneWidget);
-    await tester.drag(scroll, const Offset(0, 100));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
-    expect(tester.getBottomLeft(find.byType(TextField)).dy, greaterThan(0));
-    await _done(tester);
-  });
+  testWidgets(
+    'filters and view toggle scroll away and return with the header',
+    (tester) async {
+      await _open(
+        tester,
+        _Services([for (var i = 0; i < 15; i++) office(i, 'Office $i')]),
+      );
+      final scroll = find.byType(CustomScrollView).first;
+      await tester.drag(scroll, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('All').hitTestable(), findsNothing);
+      expect(find.text('List').hitTestable(), findsNothing);
+      expect(find.text('Map').hitTestable(), findsNothing);
+      await tester.drag(scroll, const Offset(0, 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('All').hitTestable(), findsOneWidget);
+      expect(find.text('List').hitTestable(), findsOneWidget);
+      expect(find.text('Map').hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(find.byType(TextField)).dy, greaterThan(0));
+      await _done(tester);
+    },
+  );
 
   for (final dark in [false, true]) {
     testWidgets('selected list and map use blue in dark mode $dark', (
@@ -217,6 +222,12 @@ void main() {
     );
     expect(find.text('Town Hall'), findsOneWidget);
     await _tapText(tester, 'Map');
+    expect(_map.scrollGesturesEnabled, isTrue);
+    expect(_map.zoomGesturesEnabled, isTrue);
+    expect(
+      _map.gestureRecognizers.single.constructor(),
+      isA<EagerGestureRecognizer>(),
+    );
     expect(_map.markers.length, 2);
     expect(
       find.textContaining('1 office has no saved map location'),
@@ -354,6 +365,13 @@ void main() {
       // The week shows once, at the top; there is no second hours card.
       expect(find.text('Mon–Sun'), findsOneWidget);
       expect(find.text('Office Hours'), findsOneWidget);
+      expect(
+        find.text(
+          'Office hours may vary on holidays. Please contact the office before visiting.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Based on regular hours'), findsOneWidget);
       await _done(tester);
     });
   });

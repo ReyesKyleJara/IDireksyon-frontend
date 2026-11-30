@@ -22,10 +22,10 @@ class PageHeader extends StatelessWidget {
 /// title's line, its left edge on the 20px page margin, with the subtitle
 /// starting under the title.
 class BackPageHeader extends StatelessWidget {
-  const BackPageHeader(this.title, {super.key, required this.subtitle});
+  const BackPageHeader(this.title, {super.key, this.subtitle});
 
   final String title;
-  final String subtitle;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -47,13 +47,14 @@ class BackPageHeader extends StatelessWidget {
               Expanded(child: PageHeader(title)),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: 48),
-            child: Text(
-              subtitle,
-              style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 48),
+              child: Text(
+                subtitle!,
+                style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+              ),
             ),
-          ),
         ],
       ),
     );

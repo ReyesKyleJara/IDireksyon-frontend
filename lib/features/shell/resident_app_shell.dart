@@ -101,7 +101,10 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       }
       if (!mounted || generation != _generation) return;
       if (unreadable > 0) {
-        showAppError(context, 'A saved Roadmap could not be loaded. Please try again.');
+        showAppError(
+          context,
+          'A saved Roadmap could not be loaded. Please try again.',
+        );
       }
       final existing = {
         for (final item in _journeys)
@@ -387,7 +390,11 @@ class _BottomBarItem extends StatelessWidget {
                     },
                     child: CustomPaint(
                       key: ValueKey(selected),
-                      size: Size.square(selected ? 25 : 24),
+                      size: Size.square(
+                        item.icon == _NavIcon.directory
+                            ? (selected ? 29 : 28)
+                            : (selected ? 25 : 24),
+                      ),
                       painter: _NavIconPainter(
                         item.icon,
                         selected ? activeColor : inactiveColor,

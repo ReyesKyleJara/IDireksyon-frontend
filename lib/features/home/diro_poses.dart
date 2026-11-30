@@ -68,14 +68,6 @@ class _DiroPosesState extends State<DiroPoses> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Container(
-            width: widget.size * .82,
-            height: widget.size * .82,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: .08),
-            ),
-          ),
           AnimatedSwitcher(
             duration: AppMotion.duration(context, AppMotion.enter),
             switchInCurve: AppMotion.curve,

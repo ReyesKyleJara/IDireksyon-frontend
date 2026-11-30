@@ -65,18 +65,22 @@ void main() {
       find.byKey(const ValueKey('home-recommendation-skeleton-1')),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const ValueKey('home-recommendation-skeleton-2')),
+      findsOneWidget,
+    );
     pending.complete(catalog);
     await tester.pumpAndSettle();
     expect(card, findsNothing);
     expect(find.text('PhilSys National ID'), findsOneWidget);
   });
 
-  testWidgets('cards come from the catalog, up to two', (tester) async {
+  testWidgets('cards come from the catalog, up to three', (tester) async {
     await showCards(tester, loadCatalog: () async => catalog);
     expect(find.text('PhilSys National ID'), findsOneWidget);
     expect(find.text('About PhilSys National ID'), findsOneWidget);
     expect(find.text('Philippine Passport'), findsOneWidget);
-    expect(find.text('NBI Clearance'), findsNothing);
+    expect(find.text('NBI Clearance'), findsOneWidget);
     expect(find.text('Postal ID'), findsNothing);
   });
 

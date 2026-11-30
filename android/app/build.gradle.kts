@@ -12,14 +12,23 @@ val mapDefines = (project.findProperty("dart-defines") as String? ?: "")
     .map { String(Base64.getDecoder().decode(it)).split("=", limit = 2) }
     .filter { it.size == 2 }.associate { it[0] to it[1] }
 
+// The Android SDK key can also be kept in the git-ignored local.properties.
+val localMapProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val androidMapsKey = mapDefines["GOOGLE_MAPS_ANDROID_API_KEY"]
+    ?.takeIf { it.isNotBlank() }
+    ?: mapDefines["GOOGLE_MAPS_API_KEY"]?.takeIf { it.isNotBlank() }
+    ?: localMapProperties.getProperty("GOOGLE_MAPS_ANDROID_API_KEY", "")
+
 // Without this a release build would succeed and ship a blank map.
 val requireAndroidMapsKey = tasks.register("requireAndroidMapsKey") {
-    val keyIsSet = !mapDefines["GOOGLE_MAPS_ANDROID_API_KEY"].isNullOrBlank()
+    val keyIsSet = androidMapsKey.isNotBlank()
     doLast {
         if (!keyIsSet) {
             throw GradleException(
                 "GOOGLE_MAPS_ANDROID_API_KEY is missing or blank. Release builds need " +
-                    "--dart-define=GOOGLE_MAPS_ANDROID_API_KEY=YOUR_ANDROID_KEY",
+                    "--dart-define=GOOGLE_MAPS_ANDROID_API_KEY=YOUR_ANDROID_KEY or android/local.properties",
             )
         }
     }
@@ -46,7 +55,7 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(flutter.minSdkVersion, 24)
-        manifestPlaceholders["googleMapsApiKey"] = mapDefines["GOOGLE_MAPS_ANDROID_API_KEY"] ?: mapDefines["GOOGLE_MAPS_API_KEY"] ?: ""
+        manifestPlaceholders["googleMapsApiKey"] = androidMapsKey
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)

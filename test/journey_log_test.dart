@@ -49,6 +49,9 @@ void main() {
   });
 
   testWidgets('tabs separate ongoing and finished journeys', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       screen([
         journey(1, 'Older', completedAt: '2026-01-05T04:00:00Z'),
@@ -61,7 +64,14 @@ void main() {
     expect(find.text('Completed (2)'), findsOneWidget);
     expect(find.text('Ongoing'), findsWidgets);
     expect(find.text('Older'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Add another ID journey'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Add another ID journey'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1000));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Completed (2)'));
     await tester.pumpAndSettle();
@@ -152,9 +162,8 @@ void main() {
         MaterialApp(
           theme: AppTheme.lightTheme,
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
           home: const Scaffold(body: RoadmapScreen()),

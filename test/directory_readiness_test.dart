@@ -79,9 +79,9 @@ List<String> suggestionText(WidgetTester tester) {
       .widgetList<Text>(find.byType(Text))
       .map((t) => t.data ?? '')
       .toList();
-  final start = text.indexOf('Suggested for You');
+  final start = text.indexOf('Recommended for you');
   if (start < 0) return [];
-  final end = text.indexOf('Commonly Needed');
+  final end = text.indexOf('All IDs and documents');
   return text.sublist(start + 1, end < 0 ? text.length : end);
 }
 
@@ -243,7 +243,10 @@ void main() {
         containsAll(['Needs Preparation', 'You have 0 of 2 requirements.']),
       );
       final items = suggestionText(tester);
-      expect(items.indexOf('Needs Preparation'), greaterThan(items.indexOf('You have 0 of 2 requirements.')));
+      expect(
+        items.indexOf('Needs Preparation'),
+        greaterThan(items.indexOf('You have 0 of 2 requirements.')),
+      );
       expect(inventoryCalls, 1);
     },
   );
@@ -358,7 +361,7 @@ void main() {
       await showDirectory(tester, [
         national,
       ], (_, _) async => detail(national, entry.value));
-      expect(find.text('Suggested for You'), findsOneWidget);
+      expect(find.text('Recommended for you'), findsOneWidget);
       expect(suggestionText(tester), contains('Almost Ready'));
       expect(
         suggestionText(tester).join(' '),
@@ -450,7 +453,7 @@ void main() {
           ]),
         ], extra: entry.value),
       );
-      expect(find.text('Suggested for You'), findsNothing);
+      expect(find.text('Recommended for you'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -517,8 +520,8 @@ void main() {
     await showDirectory(tester, [
       catalog(56, 'PhilSys National ID'),
     ], (_, _) async => throw Exception('Offline'));
-    expect(find.text('Suggested for You'), findsNothing);
-    expect(find.text('Commonly Needed'), findsOneWidget);
+    expect(find.text('Recommended for you'), findsNothing);
+    expect(find.text('All IDs and documents'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -575,7 +578,7 @@ void main() {
           return inventory;
         },
       );
-      expect(find.text('Suggested for You'), findsNothing);
+      expect(find.text('Recommended for you'), findsNothing);
       expect(details, 0);
       await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
       await tester.pumpAndSettle();
@@ -623,7 +626,7 @@ void main() {
       );
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(find.text('Suggested for You'), findsNothing);
+      expect(find.text('Recommended for you'), findsNothing);
       expect(calls, 1);
     },
   );
@@ -642,7 +645,7 @@ void main() {
       });
       expect(inventoryCalls, 0);
       expect(details, 0);
-      expect(find.text('Suggested for You'), findsNothing);
+      expect(find.text('Recommended for you'), findsNothing);
     },
   );
 

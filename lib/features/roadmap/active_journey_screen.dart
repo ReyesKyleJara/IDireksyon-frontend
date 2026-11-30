@@ -1,7 +1,6 @@
 import '../../core/widgets/app_error_dialog.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/widgets/page_header.dart';
 import '../loading/loading_screen.dart';
 import 'active_journey_view.dart';
 import '../../core/auth/auth_service.dart';
@@ -373,25 +372,14 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
         children: [
-          const PageHeader('My ID Journey'),
-          const SizedBox(height: 6),
-          Text(
-            'Track your progress and get to the IDs you need.',
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.4,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const RoadmapSuggestionNotice(),
-          const SizedBox(height: 16),
-          JourneyStatusTabs(
+          JourneyHeader(
             showCompleted: _showCompleted,
             inProgress: inProgress.length,
             completed: completed.length,
             onChanged: (value) => setState(() => _showCompleted = value),
           ),
+          const SizedBox(height: 10),
+          const RoadmapSuggestionNotice(),
           const SizedBox(height: 20),
           if (shown.isEmpty) ...[
             JourneyLogEmpty(

@@ -564,6 +564,14 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
           Divider(height: 1, color: OfficeLook.border(context)),
           const SizedBox(height: 14),
           _factsGrid(state),
+          const SizedBox(height: 14),
+          Text(
+            'Office hours may vary on holidays. Please contact the office before visiting.',
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );

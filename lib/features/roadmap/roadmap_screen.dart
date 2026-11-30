@@ -24,16 +24,13 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     }
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => Scaffold(
-          body: const IdsScreen(showBack: true),
-        ),
+        builder: (_) => Scaffold(body: const IdsScreen(showBack: true)),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -46,11 +43,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const PageHeader('My ID Journey'),
-            const SizedBox(height: 4),
-            Text(
-              'Track your progress and get to the IDs you need.',
-              style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-            ),
             const SizedBox(height: 16),
             JourneyStatusTabs(
               showCompleted: _showCompleted,

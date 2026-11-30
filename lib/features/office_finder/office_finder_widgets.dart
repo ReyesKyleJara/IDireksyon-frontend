@@ -68,7 +68,7 @@ abstract final class OfficeLook {
   }
 }
 
-/// "Open Now" in green or "Closed" in red. Nothing when hours are unknown.
+/// "Open" in green or "Closed" in red. Nothing when hours are unknown.
 class OfficeStatusPill extends StatelessWidget {
   const OfficeStatusPill({super.key, required this.state});
 
@@ -84,34 +84,45 @@ class OfficeStatusPill extends StatelessWidget {
     final text = dark
         ? (state.open ? const Color(0xFF81C995) : const Color(0xFFF28B82))
         : color;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: dark ? .22 : .1),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: text, shape: BoxShape.circle),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: dark ? .22 : .1),
+            borderRadius: BorderRadius.circular(999),
           ),
-          const SizedBox(width: 6),
-          // Wraps under very large text instead of spilling out.
-          Flexible(
-            child: Text(
-              state.open ? 'Open Now' : 'Closed',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: text,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: text, shape: BoxShape.circle),
               ),
-            ),
+              const SizedBox(width: 6),
+              Text(
+                state.open ? 'Open' : 'Closed',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: text,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        Text(
+          'Based on regular hours',
+          style: TextStyle(
+            fontSize: 10,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }

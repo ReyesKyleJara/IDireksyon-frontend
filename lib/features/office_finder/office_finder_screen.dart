@@ -2,6 +2,8 @@ import '../../core/widgets/page_skeleton.dart';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
 import 'package:latlong2/latlong.dart';
@@ -281,19 +283,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
                           _header(),
                           const SizedBox(height: 10),
                           _searchField(),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                PinnedHeaderSliver(
-                  child: ColoredBox(
-                    color: _pageColor,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                          const SizedBox(height: 10),
                           _filters(),
                           const SizedBox(height: 10),
                           _viewPicker(),
@@ -426,6 +416,11 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
         target: google.LatLng(14.82, 120.96),
         zoom: 12,
       ),
+      // The map sits inside a scroll view; it must claim gestures that start
+      // on it so panning and pinch-to-zoom reach the native map.
+      gestureRecognizers: {
+        Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+      },
       zoomControlsEnabled: false,
       myLocationButtonEnabled: false,
       mapToolbarEnabled: false,

@@ -1,4 +1,6 @@
+import '../../core/widgets/id_placeholder_icon.dart';
 import '../../core/widgets/app_error_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
 import 'package:share_plus/share_plus.dart';
@@ -882,13 +884,18 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                         color: Colors.white.withValues(alpha: .12),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Icon(
-                        record.recordType == 'document'
-                            ? Icons.description_outlined
-                            : Icons.badge_outlined,
-                        color: Colors.white,
-                        size: 28,
-                      ),
+                      child: record.recordType == 'document'
+                          ? Icon(
+                              Icons.description_outlined,
+                              color: Colors.white,
+                              size: 28,
+                            )
+                          : Center(
+                              child: IdPlaceholderIcon(
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
                     ),
                   ),
                 ),

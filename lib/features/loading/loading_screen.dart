@@ -42,14 +42,15 @@ class _LoadingScreenState extends State<LoadingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: AppTheme.lightStatusBar,
+      value: AppTheme.statusBarFor(Theme.of(context).brightness),
       child: Scaffold(
-        // Match the background embedded in the Lottie animation.
-        backgroundColor: Colors.white,
+        // Match the background embedded in each Lottie animation.
+        backgroundColor: dark ? const Color(0xFF111B28) : Colors.white,
         body: Center(
           child: Lottie.asset(
-            'assets/loading.json.json',
+            dark ? 'assets/loading_dark.json' : 'assets/loading.json.json',
             animate: !MediaQuery.disableAnimationsOf(context),
             repeat: true,
             fit: BoxFit.contain,

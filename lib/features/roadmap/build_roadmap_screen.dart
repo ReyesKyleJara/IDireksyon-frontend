@@ -334,17 +334,29 @@ class _FilterChips extends StatelessWidget {
             label: Text(
               filter,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: value == filter ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
             selected: value == filter,
             showCheckmark: false,
-            selectedColor: AppTheme.accentGold,
-            backgroundColor: colors.surface,
+            selectedColor: colors.primary,
+            backgroundColor: colors.brightness == Brightness.dark
+                ? colors.surfaceContainer
+                : Colors.white,
             labelStyle: TextStyle(
-              color: value == filter ? AppTheme.navy : colors.onSurfaceVariant,
+              color: value == filter
+                  ? colors.onPrimary
+                  : colors.onSurfaceVariant,
             ),
+            side: BorderSide(
+              color: value == filter
+                  ? colors.primary
+                  : colors.brightness == Brightness.dark
+                  ? colors.outlineVariant.withValues(alpha: .35)
+                  : const Color(0xFFE3ECF7),
+            ),
+            shape: const StadiumBorder(),
             onSelected: (_) => onChanged(filter),
           ),
       ],

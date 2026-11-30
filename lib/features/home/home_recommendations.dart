@@ -1,3 +1,5 @@
+import '../../core/widgets/id_placeholder_icon.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,7 +30,7 @@ class HomeRecommendations extends StatefulWidget {
   final Future<GovernmentIdDetails> Function(GovernmentIdDetails)? loadDetail;
   final Future<Map<String, dynamic>> Function()? loadInventory;
 
-  static const maxCards = 2;
+  static const maxCards = 3;
 
   @override
   State<HomeRecommendations> createState() => _HomeRecommendationsState();
@@ -271,13 +273,15 @@ class _HomeRecommendationsState extends State<HomeRecommendations>
                     color: accent.withValues(alpha: .09),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(
-                    document
-                        ? Icons.description_outlined
-                        : Icons.badge_outlined,
-                    color: accent,
-                    size: 34,
-                  ),
+                  child: document
+                      ? Icon(
+                          Icons.description_outlined,
+                          color: accent,
+                          size: 34,
+                        )
+                      : Center(
+                          child: IdPlaceholderIcon(color: accent, size: 34),
+                        ),
                 ),
               ),
               const SizedBox(width: 14),

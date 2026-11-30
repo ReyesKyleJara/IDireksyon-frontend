@@ -1,3 +1,5 @@
+import '../../core/widgets/id_placeholder_icon.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/api_config.dart';
@@ -720,13 +722,18 @@ class _AddOptionDialog extends StatelessWidget {
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
-                          child: Icon(
-                            document
-                                ? Icons.description_outlined
-                                : Icons.badge_outlined,
-                            size: 38,
-                            color: colors.primary,
-                          ),
+                          child: document
+                              ? Icon(
+                                  Icons.description_outlined,
+                                  color: colors.primary,
+                                  size: 38,
+                                )
+                              : Center(
+                                  child: IdPlaceholderIcon(
+                                    color: colors.primary,
+                                    size: 38,
+                                  ),
+                                ),
                         ),
                         if (!path && !owned && !planned)
                           Positioned(
