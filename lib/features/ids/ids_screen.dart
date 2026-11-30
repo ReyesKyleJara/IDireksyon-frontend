@@ -388,16 +388,6 @@ class _IdsScreenState extends State<IdsScreen> {
     );
   }
 
-  String _shortName(GovernmentIdDetails record) {
-    if (record.acronym != null) return record.name;
-    final name = record.name.toLowerCase();
-    if (name.contains('national id')) return 'National ID';
-    if (name.contains('passport')) return 'Passport';
-    if (name.contains('nbi')) return 'NBI Clearance';
-    if (name.contains('birth certificate')) return 'Birth Certificate';
-    return record.name;
-  }
-
   Widget _searchField(ColorScheme colors) {
     OutlineInputBorder border(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
@@ -547,8 +537,9 @@ class _IdsScreenState extends State<IdsScreen> {
               widget.documents;
           final visible =
               records.where((record) {
-                if (widget.documents && record.recordType != 'document')
+                if (widget.documents && record.recordType != 'document') {
                   return false;
+                }
                 if (_filter == 'IDs' && record.recordType != 'government_id') {
                   return false;
                 }

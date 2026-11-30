@@ -57,9 +57,7 @@ void main() {
     expect(find.byType(IdsScreen), findsOneWidget);
   });
 
-  testWidgets('several targets can be selected and deselected', (
-    tester,
-  ) async {
+  testWidgets('several targets can be selected and deselected', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: BuildRoadmapScreen(
@@ -208,8 +206,12 @@ void main() {
       expect(suggested.targetCatalogIds, [55]);
       expect(find.text('Birth Certificate'), findsNothing);
       expect(find.text('PhilSys National ID Registration'), findsNothing);
-      await tester.ensureVisible(find.text('View Guide'));
-      await tester.tap(find.text('View Guide'));
+      final target = find.byKey(
+        const ValueKey('suggested-step-government_id-55'),
+      );
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
       await tester.pumpAndSettle();
       expect(
         tester

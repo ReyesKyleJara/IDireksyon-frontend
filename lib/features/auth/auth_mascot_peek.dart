@@ -253,7 +253,6 @@ class _AuthMascotPeekState extends State<AuthMascotPeek>
         .where(
           (spot) =>
               _previous == null ||
-              spot.edge != _previous!.edge ||
               (spot.position - _previous!.position).distance > 70,
         )
         .toList();

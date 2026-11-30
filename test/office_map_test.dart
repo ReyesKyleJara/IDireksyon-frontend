@@ -74,6 +74,7 @@ void main() {
     );
 
     await tester.ensureVisible(find.text('Start Route'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Start Route'));
     await tester.pumpAndSettle();
 
@@ -95,6 +96,7 @@ void main() {
       await open(tester, _TestServices(), launch: failure.value);
       await showDirections(tester);
       await tester.ensureVisible(find.text('Start Route'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Start Route'));
       await tester.pumpAndSettle();
       expect(find.text(_openFailed), findsOneWidget);

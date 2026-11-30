@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idireksyon_frontend/core/theme/app_theme.dart';
 import 'package:idireksyon_frontend/features/ids/ids_screen.dart';
-import 'package:idireksyon_frontend/features/ids/id_details_screen.dart';
 import 'package:idireksyon_frontend/models/government_id.dart';
 
 void main() {
@@ -145,7 +144,9 @@ void main() {
         expect(find.text('Browse IDs'), findsNothing);
         expect(find.byType(CustomScrollView), findsOneWidget);
         if (dark) {
-          final title = tester.widget<Text>(find.text('Philippine Passport').first);
+          final title = tester.widget<Text>(
+            find.text('Philippine Passport').first,
+          );
           expect(title.style!.color!.computeLuminance(), greaterThan(0.5));
           final cards = tester
               .widgetList<Material>(

@@ -37,6 +37,10 @@ void main() {
           );
           expect(find.text('Current step'), findsOneWidget);
           expect(find.text('0%'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Add another ID journey'),
+            300,
+          );
           await tester.tap(find.text('Add another ID journey'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('PhilSys National ID'));
@@ -112,6 +116,7 @@ void main() {
         home: ResidentAppShell(initialIndex: 1, journeys: [original]),
       ),
     );
+    await tester.scrollUntilVisible(find.text('Add another ID journey'), 300);
     await tester.tap(find.text('Add another ID journey'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));

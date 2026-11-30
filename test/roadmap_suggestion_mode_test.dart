@@ -226,10 +226,10 @@ void main() {
 
   testWidgets('clears a saved choice only after confirmation', (tester) async {
     await open(tester);
-    expect(
-      find.text('Application requirements for Target ID: Adult • Renewal'),
-      findsOneWidget,
-    );
+    await tester.tap(find.text('Edit choices (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Application requirements for Target ID'), findsOneWidget);
+    expect(find.text('Adult • Renewal'), findsOneWidget);
     await tester.tap(find.text('Change'));
     await tester.pumpAndSettle();
     await tapLast(tester, 'Change');
@@ -300,6 +300,8 @@ void main() {
     expect(find.text(notice), findsOneWidget);
     expect(find.text('PLEASE CONFIRM'), findsOneWidget);
     expect(find.text('• Appear in person'), findsOneWidget);
+    await tester.tap(find.text('Edit choices (1)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Change'));
     expect(changed?['key'], 'government_id:3:path');
   });

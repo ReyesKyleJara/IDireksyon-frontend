@@ -79,6 +79,9 @@ class SuggestedJourneyView extends StatelessWidget {
         .toList();
     final timeline = actionableSteps;
     final target = plan.steps.where(_isGoal).firstOrNull;
+    final pathChoices = plan.savedChoices
+        .where((choice) => choice['kind'] == 'path')
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -100,6 +103,10 @@ class SuggestedJourneyView extends StatelessWidget {
         const SizedBox(height: 10),
         const RoadmapSuggestionNotice(),
         const SizedBox(height: 12),
+        if (pathChoices.isNotEmpty) ...[
+          RoadmapSavedChoices(choices: pathChoices, onChange: onChangeChoice),
+          const SizedBox(height: 12),
+        ],
         if (owned.isNotEmpty) ...[
           _OwnedTargets(names: [for (final step in owned) step.name]),
           const SizedBox(height: 12),
@@ -790,7 +797,10 @@ class SuggestedJourneyStep extends StatelessWidget {
                                 color: colors.onSurface,
                               ),
                             ),
-                            if (!isGoal || needsAttention || informational) ...[
+                            if (!isGoal ||
+                                needsAttention ||
+                                informational ||
+                                relationship != null) ...[
                               const SizedBox(height: 3),
                               Text(
                                 requestableDocument
@@ -801,9 +811,7 @@ class SuggestedJourneyStep extends StatelessWidget {
                                 style: muted,
                               ),
                             ],
-                            if (!isGoal &&
-                                !requestableDocument &&
-                                processingTime != null)
+                            if (!requestableDocument && processingTime != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
@@ -821,9 +829,7 @@ class SuggestedJourneyStep extends StatelessWidget {
                                   style: muted,
                                 ),
                               ),
-                            if (!isGoal &&
-                                !requestableDocument &&
-                                planStep != null)
+                            if (!requestableDocument && planStep != null)
                               RoadmapRequirementNotes(step: planStep!),
                           ],
                         ),

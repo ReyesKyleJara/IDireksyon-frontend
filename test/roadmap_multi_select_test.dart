@@ -159,7 +159,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('YOUR TARGETS'), findsOneWidget);
+    expect(find.text('Targets'), findsOneWidget);
     // Once in the goal card and once as a step.
     expect(find.text('Postal ID'), findsNWidgets(2));
     expect(find.textContaining(' + '), findsNothing);
@@ -303,10 +303,7 @@ void main() {
     await tester.pumpWidget(suggested());
     await tester.pumpAndSettle();
     expect(confirmAction(tester), isNotNull);
-    expect(
-      find.textContaining('yourself'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('yourself'), findsOneWidget);
     expect(find.text('See Suggested Options'), findsNothing);
   });
 
@@ -340,10 +337,7 @@ void main() {
       await show({});
       expect(find.text('0 of 3 completed'), findsOneWidget);
       expect(find.text('Suggested after Valid IDs.'), findsOneWidget);
-      expect(
-        find.textContaining('yourself'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('yourself'), findsOneWidget);
       expect(find.text('Mark as Completed'), findsNWidgets(3));
       await tester.tap(find.text('Mark as Completed').first);
       expect(tapped, [plan.steps.first.identity]);
@@ -451,34 +445,35 @@ void main() {
     },
   );
 
-  testWidgets('unrelated goals can finish in any order, dependents show the suggested order', (
-    tester,
-  ) async {
-    final plan = RoadmapPlan.fromJson(threeGoals());
-    final tapped = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ActiveJourneyView(
-              title: 'PhilSys National ID + Philippine Passport + Postal ID',
-              steps: plan.steps,
-              onComplete: (step) => tapped.add(step.identity),
+  testWidgets(
+    'unrelated goals can finish in any order, dependents show the suggested order',
+    (tester) async {
+      final plan = RoadmapPlan.fromJson(threeGoals());
+      final tapped = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ActiveJourneyView(
+                title: 'PhilSys National ID + Philippine Passport + Postal ID',
+                steps: plan.steps,
+                onComplete: (step) => tapped.add(step.identity),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    expect(find.text('3 targets'), findsOneWidget);
-    expect(find.text('Current step'), findsOneWidget);
-    expect(find.text('Ready to start'), findsOneWidget);
-    expect(find.text('Upcoming'), findsOneWidget);
-    expect(find.text('Suggested after PhilSys National ID.'), findsOneWidget);
-    expect(find.text('Mark as Completed'), findsNWidgets(3));
+      );
+      expect(find.text('3 targets'), findsOneWidget);
+      expect(find.text('Current step'), findsOneWidget);
+      expect(find.text('Ready to start'), findsOneWidget);
+      expect(find.text('Upcoming'), findsOneWidget);
+      expect(find.text('Suggested after PhilSys National ID.'), findsOneWidget);
+      expect(find.text('Mark as Completed'), findsNWidgets(3));
 
-    await tester.tap(find.text('Mark as Completed').at(1));
-    expect(tapped, ['government_id:55']);
-  });
+      await tester.tap(find.text('Mark as Completed').at(1));
+      expect(tapped, ['government_id:55']);
+    },
+  );
 
   testWidgets('a dependent opens once what it needs is complete', (
     tester,

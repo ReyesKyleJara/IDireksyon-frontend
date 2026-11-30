@@ -129,7 +129,7 @@ void main() {
     expect(second.minimized, isFalse);
     expect(
       find.text('0%'),
-      findsNWidgets(2),
+      findsOneWidget,
     ); // Readiness is not journey completion.
     await tester.tap(find.text('Home').last);
     await tester.pumpAndSettle();

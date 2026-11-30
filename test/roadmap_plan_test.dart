@@ -226,7 +226,7 @@ void main() {
             .onPressed,
         isNull,
       );
-      expect(find.text('0%'), findsNothing);
+      expect(find.text('0%'), findsOneWidget);
     },
   );
 

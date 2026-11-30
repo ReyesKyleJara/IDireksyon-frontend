@@ -411,10 +411,11 @@ void main() {
         ]),
         now: _manila(9, 41),
       );
-      expect(find.text('Open Now'), findsNWidgets(2), reason: 'card and chip');
+      expect(find.text('Open Now'), findsOneWidget, reason: 'filter chip');
+      expect(find.text('Open'), findsOneWidget, reason: 'office card');
       expect(find.text('Closed'), findsNothing);
       await _tapText(tester, 'Weekday Office');
-      expect(find.text('Open Now'), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget);
       expect(find.text('Available Today'), findsOneWidget);
       expect(find.text('8:00 AM - 5:00 PM'), findsWidgets);
       expect(find.text('(ends in 7h 19m)'), findsOneWidget);
