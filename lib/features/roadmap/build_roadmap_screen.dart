@@ -26,7 +26,7 @@ class BuildRoadmapScreen extends StatefulWidget {
 }
 
 class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
-  // A new journey has one target; its requirements can still add other steps.
+  // Keeps the order they were picked in; the server decides the final sequence.
   final _selected = <(String, int)>{};
   late Future<List<GovernmentIdDetails>> _catalog;
   final _searchController = TextEditingController();
@@ -207,11 +207,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
         selected: _selected.contains((record.recordType, record.id)),
         onTap: () => setState(() {
           final key = (record.recordType, record.id);
-          if (!_selected.remove(key)) {
-            _selected
-              ..clear()
-              ..add(key);
-          }
+          if (!_selected.remove(key)) _selected.add(key);
         }),
       ),
     );
@@ -286,7 +282,7 @@ class _SearchHeader extends StatelessWidget {
     return RoadmapStepHeader(
       step: 'STEP 1 OF 3',
       title: 'Build My Roadmap',
-      subtitle: 'Choose one ID or document you want to get.',
+      subtitle: 'Choose the IDs or documents you want to get. You can pick more than one.',
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -405,11 +401,15 @@ class _ContinueBar extends StatelessWidget {
               child: Text.rich(
                 selected.isEmpty
                     ? const TextSpan(
-                        text: 'Select one ID or document to continue',
+                        text: 'Select one or more IDs or documents to continue',
                       )
                     : TextSpan(
                         children: [
-                          TextSpan(text: 'Selected: '),
+                          TextSpan(
+                            text: selected.length == 1
+                                ? 'Selected: '
+                                : '${selected.length} selected: ',
+                          ),
                           TextSpan(
                             text: names,
                             style: TextStyle(
@@ -530,8 +530,8 @@ class _TargetRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 Icon(
                   selected
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_unchecked_rounded,
+                      ? Icons.check_box_rounded
+                      : Icons.check_box_outline_blank_rounded,
                   color: selected ? colors.primary : colors.onSurfaceVariant,
                   size: 22,
                 ),

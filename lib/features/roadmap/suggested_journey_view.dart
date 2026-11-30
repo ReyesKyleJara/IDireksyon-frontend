@@ -14,12 +14,10 @@ class SuggestedJourneyView extends StatelessWidget {
     required this.plan,
     this.onResolve,
     this.onChangeChoice,
-    this.onInventoryDecision,
   });
   final RoadmapPlan plan;
   final ValueChanged<RoadmapPlanStep>? onResolve;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
-  final void Function(RoadmapPlanStep, bool)? onInventoryDecision;
 
   bool _isGoal(RoadmapPlanStep step) => step.type == 'government_id'
       ? plan.targetIds.contains(step.id)
@@ -63,8 +61,9 @@ class SuggestedJourneyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final owned = plan.steps.where((step) => step.alreadyOwned).toList();
     final goalNames = plan.steps
-        .where(_isGoal)
+        .where((step) => _isGoal(step) && !step.alreadyOwned)
         .map((step) => step.name)
         .toList();
     final goals = goalNames.join(' + ');
@@ -72,26 +71,13 @@ class SuggestedJourneyView extends StatelessWidget {
         .where((step) => step.isUnresolved && step.resolutionKind == 'path')
         .toList();
     final actionableSteps = plan.steps
-        .where((step) => !(step.isUnresolved && step.resolutionKind == 'path'))
+        .where(
+          (step) =>
+              !step.alreadyOwned &&
+              !(step.isUnresolved && step.resolutionKind == 'path'),
+        )
         .toList();
     final timeline = actionableSteps;
-    final totalSteps = plan.steps
-        .where((step) => step.countsForProgress)
-        .length;
-    final completedSteps = plan.steps
-        .where((step) => step.isActionable && step.inventoryDecision == true)
-        .length;
-    // Supporting choices already have an edit action on their matching card.
-    // Keep other saved choices accessible, including application paths.
-    final otherChoices = plan.savedChoices.where((choice) {
-      final hasOwner = plan.steps.any(
-        (step) => step.identity == choice['owner_key'],
-      );
-      return !hasOwner ||
-          !timeline.any(
-            (step) => !step.isUnresolved && _choiceFor(step) == choice,
-          );
-    }).toList();
     final target = plan.steps.where(_isGoal).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,7 +88,9 @@ class SuggestedJourneyView extends StatelessWidget {
           stepCount: timeline.length,
           imageUrl: target?.imageUrl,
           showImage: plan.targetIds.length + plan.targetDocumentIds.length == 1,
-          readiness: target?.readiness['percentage'] as int?,
+          readiness: target?.alreadyOwned == true
+              ? 100
+              : (target?.readiness['percentage'] as int? ?? 0),
           targetLabel: goalNames.length > 1
               ? 'TARGETS'
               : target?.type == 'document'
@@ -111,16 +99,11 @@ class SuggestedJourneyView extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const RoadmapSuggestionNotice(),
-        if (plan.steps.any((step) => step.inventoryAvailable)) ...[
-          const SizedBox(height: 10),
-          Text('$completedSteps of $totalSteps steps completed'),
-          const SizedBox(height: 5),
-          LinearProgressIndicator(
-            value: totalSteps == 0 ? 0 : completedSteps / totalSteps,
-            semanticsLabel: 'Roadmap progress',
-          ),
-        ],
         const SizedBox(height: 12),
+        if (owned.isNotEmpty) ...[
+          _OwnedTargets(names: [for (final step in owned) step.name]),
+          const SizedBox(height: 12),
+        ],
         const SizedBox(height: 6),
         for (final step in setupCards) ...[
           JourneyResolutionCard(
@@ -185,9 +168,6 @@ class SuggestedJourneyView extends StatelessWidget {
                 processingTime: timeline[i].processingTime,
                 relationship: _relationship(timeline[i]),
                 planStep: timeline[i],
-                onInventoryDecision: onInventoryDecision == null
-                    ? null
-                    : (value) => onInventoryDecision!(timeline[i], value),
                 chosenFor: _choiceFor(timeline[i]) == null
                     ? null
                     : plan.steps
@@ -222,10 +202,6 @@ class SuggestedJourneyView extends StatelessWidget {
                     : null,
               ),
             ),
-        if (otherChoices.isNotEmpty && onChangeChoice != null) ...[
-          const SizedBox(height: 4),
-          RoadmapSavedChoices(choices: otherChoices, onChange: onChangeChoice),
-        ],
       ],
     );
   }
@@ -300,6 +276,45 @@ class _ExpandableJourneyStepState extends State<_ExpandableJourneyStep> {
         ),
     ],
   );
+}
+
+/// Selected items the resident already holds: no steps are planned for them.
+class _OwnedTargets extends StatelessWidget {
+  const _OwnedTargets({required this.names});
+  final List<String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return RoadmapCard(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.check_circle_rounded,
+              size: 20,
+              color: colors.brightness == Brightness.dark
+                  ? const Color(0xFF81C784)
+                  : AppTheme.completedGreen,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Already in your Inventory, so no steps needed: ${names.join(', ')}',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.4,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Temporary step with no catalog identity and no Inventory ownership action.
@@ -433,7 +448,7 @@ class RoadmapGoalCard extends StatelessWidget {
   final List<String> goals;
   final String? imageUrl;
   final bool showImage;
-  final int? readiness;
+  final int readiness;
   final String targetLabel;
 
   @override
@@ -557,7 +572,7 @@ class RoadmapGoalCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          readiness == null ? '—' : '$readiness%',
+                          '$readiness%',
                           style: TextStyle(
                             fontSize: compact ? 19 : 25,
                             fontWeight: FontWeight.w700,
@@ -565,18 +580,17 @@ class RoadmapGoalCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        if (readiness != null)
-                          LinearProgressIndicator(
-                            value: readiness! / 100,
-                            minHeight: 4,
-                            borderRadius: BorderRadius.circular(4),
-                            color: dark
-                                ? const Color(0xFF8CBDF5)
-                                : const Color(0xFF164C8D),
-                            backgroundColor: dark
-                                ? const Color(0xFF365574)
-                                : const Color(0xFFC7D9F0),
-                          ),
+                        LinearProgressIndicator(
+                          value: readiness / 100,
+                          minHeight: 4,
+                          borderRadius: BorderRadius.circular(4),
+                          color: dark
+                              ? const Color(0xFF8CBDF5)
+                              : const Color(0xFF164C8D),
+                          backgroundColor: dark
+                              ? const Color(0xFF365574)
+                              : const Color(0xFFC7D9F0),
+                        ),
                       ],
                     ),
                   ),
@@ -672,7 +686,6 @@ class SuggestedJourneyStep extends StatelessWidget {
     this.onChangeChoice,
     this.onTap,
     this.expanded,
-    this.onInventoryDecision,
   });
   final int number, earlierSteps;
   final int? recordId;
@@ -682,7 +695,6 @@ class SuggestedJourneyStep extends StatelessWidget {
   final String? chosenFor;
   final VoidCallback? onChangeChoice;
   final VoidCallback? onTap;
-  final ValueChanged<bool>? onInventoryDecision;
   final bool? expanded;
   final bool isGoal, isLast, needsAttention, informational;
 
@@ -718,7 +730,6 @@ class SuggestedJourneyStep extends StatelessWidget {
       number: number,
       isGoal: isGoal,
       isLast: isLast,
-      completed: planStep?.inventoryDecision == true,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: RoadmapCard(
@@ -779,49 +790,7 @@ class SuggestedJourneyStep extends StatelessWidget {
                                 color: colors.onSurface,
                               ),
                             ),
-                            if (planStep?.inventoryAvailable == true) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                planStep?.inventoryDecision == true
-                                    ? 'Completed — using this item from Inventory.'
-                                    : 'Available in Inventory',
-                                style: muted,
-                              ),
-                              if (onInventoryDecision != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  'You already have $name in your Inventory. Would you like to use this ${recordType == 'document' ? 'document' : 'ID'} for this Roadmap?',
-                                  style: muted,
-                                ),
-                                Wrap(
-                                  spacing: 8,
-                                  children: [
-                                    TextButton(
-                                      onPressed:
-                                          planStep?.inventoryDecision == true
-                                          ? null
-                                          : () => onInventoryDecision!(true),
-                                      child: Text(
-                                        'Yes, use this ${recordType == 'document' ? 'document' : 'ID'}',
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed:
-                                          planStep?.inventoryDecision == false
-                                          ? null
-                                          : () => onInventoryDecision!(false),
-                                      child: Text(
-                                        'No, do not use this ${recordType == 'document' ? 'document' : 'ID'}',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                            if (!isGoal ||
-                                needsAttention ||
-                                informational ||
-                                relationship != null) ...[
+                            if (!isGoal || needsAttention || informational) ...[
                               const SizedBox(height: 3),
                               Text(
                                 requestableDocument
@@ -832,7 +801,9 @@ class SuggestedJourneyStep extends StatelessWidget {
                                 style: muted,
                               ),
                             ],
-                            if (!requestableDocument && processingTime != null)
+                            if (!isGoal &&
+                                !requestableDocument &&
+                                processingTime != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
@@ -840,7 +811,8 @@ class SuggestedJourneyStep extends StatelessWidget {
                                   style: muted,
                                 ),
                               ),
-                            if (!requestableDocument &&
+                            if (!isGoal &&
+                                !requestableDocument &&
                                 planStep?.guidanceIncomplete == true)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
@@ -849,7 +821,9 @@ class SuggestedJourneyStep extends StatelessWidget {
                                   style: muted,
                                 ),
                               ),
-                            if (!requestableDocument && planStep != null)
+                            if (!isGoal &&
+                                !requestableDocument &&
+                                planStep != null)
                               RoadmapRequirementNotes(step: planStep!),
                           ],
                         ),
@@ -897,10 +871,9 @@ class _JourneyTimelineRow extends StatelessWidget {
     required this.isGoal,
     required this.isLast,
     required this.child,
-    this.completed = false,
   });
   final int number;
-  final bool isGoal, isLast, completed;
+  final bool isGoal, isLast;
   final Widget child;
 
   @override
@@ -919,28 +892,18 @@ class _JourneyTimelineRow extends StatelessWidget {
                   height: 26,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: completed
-                        ? AppTheme.completedGreen
-                        : isGoal
-                        ? AppTheme.accentGold
-                        : AppTheme.primaryBlue,
+                    color: isGoal ? AppTheme.accentGold : AppTheme.primaryBlue,
                     shape: BoxShape.circle,
                   ),
-                  child: completed
-                      ? const Icon(
-                          Icons.check_rounded,
-                          size: 18,
-                          color: Colors.white,
-                        )
-                      : Text(
-                          '$number',
-                          textScaler: TextScaler.noScaling,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isGoal ? AppTheme.navy : Colors.white,
-                          ),
-                        ),
+                  child: Text(
+                    '$number',
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isGoal ? AppTheme.navy : Colors.white,
+                    ),
+                  ),
                 ),
                 if (!isLast)
                   Expanded(

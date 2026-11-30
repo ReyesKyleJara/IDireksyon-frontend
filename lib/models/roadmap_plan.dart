@@ -13,9 +13,6 @@ class RoadmapPlan {
       savedChoices = (json['saved_choices'] as List? ?? const [])
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList(),
-      inventoryDecisions = json['inventory_decisions'] is Map
-          ? Map<String, bool>.from(json['inventory_decisions'] as Map)
-          : <String, bool>{},
       steps = (json['steps'] as List)
           .map(
             (row) => RoadmapPlanStep.fromJson(Map<String, dynamic>.from(row)),
@@ -42,7 +39,6 @@ class RoadmapPlan {
 
   /// Explicit choices the resident can review and change.
   final List<Map<String, dynamic>> savedChoices;
-  final Map<String, bool> inventoryDecisions;
   bool get blocked => steps.any((step) => step.blocked);
 }
 
@@ -79,9 +75,6 @@ class RoadmapPlanStep {
           )
           .toList(),
       alreadyOwned = json['already_owned'] == true,
-      inventoryAvailable = json['inventory_available'] == true,
-      optionalInventory = json['optional_inventory'] == true,
-      inventoryDecision = json['inventory_decision'] as bool?,
       blocked = json['blocked'] as bool,
       selected = json['selected'] as bool,
       issues = List<String>.from(json['issues'] as List),
@@ -172,11 +165,9 @@ class RoadmapPlanStep {
   bool get countsForProgress => isUnresolved || isActionable;
   bool get isActionable =>
       (!isUnresolved || isManualPreparation) &&
-      (!isInformational || inventoryAvailable) &&
-      !optionalInventory &&
-      !blocked;
-  final bool inventoryAvailable, optionalInventory;
-  final bool? inventoryDecision;
+      !isInformational &&
+      !blocked &&
+      !alreadyOwned;
   final int id, remainingCount;
   final bool blocked,
       selected,
@@ -197,7 +188,6 @@ List<RoadmapPlanStep> waitingOnSteps(
   List<RoadmapPlanStep> steps,
   Set<String> completed,
 ) {
-  if (step.inventoryAvailable && step.inventoryDecision != false) return [];
   final waiting = <RoadmapPlanStep>[];
   waiting.addAll(
     steps.where(
@@ -209,8 +199,7 @@ List<RoadmapPlanStep> waitingOnSteps(
   );
   for (final row in step.prerequisites) {
     if (row['status'] != 'missing' ||
-        (row['resolution'] == 'reference_only' &&
-            row['inventory_evidence'] != true) ||
+        row['resolution'] == 'reference_only' ||
         !['government_id', 'document'].contains(row['type'])) {
       continue;
     }

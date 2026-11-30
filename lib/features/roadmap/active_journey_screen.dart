@@ -1,5 +1,4 @@
 import '../../core/widgets/app_error_dialog.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/page_header.dart';
@@ -94,14 +93,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
 
   /// Shows a journey in its new tab right after its last step is finished.
   void _applySaved(IdJourney journey, IdJourney saved) {
-    final wasCompleted = journey.isCompleted;
+    final finishedNow = !journey.isCompleted;
     setState(() {
       journey.applyCompletion(saved);
-      if (!wasCompleted && journey.isCompleted) {
+      if (finishedNow && journey.isCompleted) {
         _showCompleted = true;
-        _openJourney = journey;
-      } else if (wasCompleted && !journey.isCompleted) {
-        _showCompleted = false;
         _openJourney = journey;
       }
     });
@@ -111,18 +107,24 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     if (_saving || _confirming || journey.id == null) return;
     _confirming = true;
     final session = AuthService.instance.token;
+    final waiting = waitingOnSteps(
+      step,
+      journey.confirmedPlan?.steps ?? const [],
+      journey.completedStepIdentities,
+    );
+    final outOfOrder = waiting.isEmpty
+        ? ''
+        : 'The suggested order is to finish ${waiting.map((item) => item.name).join(', ')} first. If this already happened, you can still record it.\n\n';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          step.needsConfirmation
-              ? 'Confirm ${step.name}?'
-              : 'Complete ${step.name}?',
+          step.needsConfirmation ? 'Confirm ${step.name}?' : 'Complete ${step.name}?',
         ),
         content: Text(
           step.needsConfirmation
-              ? '${step.message} This is saved to this Roadmap only. It does not change your Inventory or checklist, and it is not an official verification.'
-              : 'Mark this journey step as completed? This updates your journey progress only and does not add anything to Inventory. It does not confirm that an agency accepted or issued anything.',
+              ? '$outOfOrder${step.message} This is saved to this Roadmap only. It does not change your Inventory or checklist, and it is not an official verification.'
+              : '${outOfOrder}Mark this journey step as completed? This updates your journey progress only and does not add anything to Inventory. It does not confirm that an agency accepted or issued anything.',
         ),
         actions: [
           TextButton(
@@ -152,6 +154,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         await AuthService.instance.completeJourneyStep(
           journey.id!,
           step.identity,
+          acknowledgeOrder: waiting.isNotEmpty,
         ),
       );
       if (!mounted) return;
@@ -163,10 +166,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       }
     } on FormatException {
       if (mounted) {
-        showAppError(
-          context,
-          'Unable to read saved progress. Please reload your journeys.',
-        );
+        showAppError(context, 'Unable to read saved progress. Please reload your journeys.');
       }
     } finally {
       if (mounted) {
@@ -221,10 +221,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       }
     } on FormatException {
       if (mounted) {
-        showAppError(
-          context,
-          'Unable to read the updated journey. Please reload your journeys.',
-        );
+        showAppError(context, 'Unable to read the updated journey. Please reload your journeys.');
       }
     } finally {
       _confirming = false;
@@ -247,7 +244,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     try {
       final saved = IdJourney.fromJson(await request());
       if (!mounted) return;
-      _applySaved(journey, saved);
+      setState(() => journey.applyCompletion(saved));
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
@@ -294,22 +291,6 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     await _save(
       journey,
       () => AuthService.instance.undoJourneyStep(journey.id!, step.identity),
-    );
-  }
-
-  Future<void> _inventoryDecision(
-    IdJourney journey,
-    RoadmapPlanStep step,
-    bool useInventory,
-  ) async {
-    if (journey.id == null) return;
-    await _save(
-      journey,
-      () => AuthService.instance.decideJourneyInventory(
-        journey.id!,
-        step.identity,
-        useInventory,
-      ),
     );
   }
 
@@ -458,14 +439,13 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                 onUndo: journey.id == null
                     ? null
                     : (step) => _undo(journey, step),
-                onInventoryDecision: journey.id == null
-                    ? null
-                    : (step, value) => _inventoryDecision(journey, step, value),
                 savedChoices: journey.confirmedPlan?.savedChoices ?? const [],
                 onChangeChoice: journey.id == null
                     ? null
                     : (choice) => _changeChoice(journey, choice),
-                onRefresh: journey.id == null ? null : () => _refresh(journey),
+                onRefresh: journey.id == null
+                    ? null
+                    : () => _refresh(journey),
                 onRemove: journey.id == null ? null : () => _remove(journey),
               )
             else if (journey == open)

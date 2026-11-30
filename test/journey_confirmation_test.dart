@@ -59,7 +59,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Roadmap').last);
         await tester.pumpAndSettle();
-        expect(find.text('Pending'), findsOneWidget);
+        expect(find.text('Current step'), findsOneWidget);
         expect(find.text('Overall Progress'), findsOneWidget);
         expect(find.text('0 of 1 completed'), findsOneWidget);
         expect(find.text('Minimize progress'), findsNothing);

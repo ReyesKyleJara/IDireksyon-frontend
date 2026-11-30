@@ -19,7 +19,6 @@ class ActiveJourneyView extends StatelessWidget {
     this.onResolve,
     this.onComplete,
     this.onUndo,
-    this.onInventoryDecision,
     this.savedChoices = const [],
     this.onChangeChoice,
     this.onRefresh,
@@ -37,7 +36,6 @@ class ActiveJourneyView extends StatelessWidget {
   final ValueChanged<RoadmapPlanStep>? onResolve;
   final ValueChanged<RoadmapPlanStep>? onComplete;
   final ValueChanged<RoadmapPlanStep>? onUndo;
-  final void Function(RoadmapPlanStep, bool)? onInventoryDecision;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
   final VoidCallback? onRefresh;
@@ -57,10 +55,7 @@ class ActiveJourneyView extends StatelessWidget {
 
   /// The order is a suggestion, so any unfinished step can be recorded.
   bool _canComplete(RoadmapPlanStep step) =>
-      step.isActionable &&
-      !completedStepIdentities.contains(step.identity) &&
-      _waitingOn(step).isEmpty &&
-      (!step.inventoryAvailable || step.inventoryDecision != null);
+      step.isActionable && !completedStepIdentities.contains(step.identity);
 
   String? _detail(int index, int current) {
     if (steps.isEmpty) return index == current ? _currentDetail : null;
@@ -74,7 +69,7 @@ class ActiveJourneyView extends StatelessWidget {
     }
     final waiting = _waitingOn(step);
     if (waiting.isNotEmpty) {
-      return 'Complete ${waiting.map((item) => item.name).join(', ')} first.';
+      return 'Suggested after ${waiting.map((item) => item.name).join(', ')}.';
     }
     if (index == current) return _currentDetail;
     return null;
@@ -174,10 +169,16 @@ class ActiveJourneyView extends StatelessWidget {
               key: ValueKey(
                 'active-step-${steps.isEmpty ? 'legacy:$i' : steps[i].identity}',
               ),
-              number: i + 1,
+              // Owned items show a check, so they don't use up a step number.
+              number: steps.isEmpty
+                  ? i + 1
+                  : steps
+                        .take(i + 1)
+                        .where((step) => !step.alreadyOwned)
+                        .length,
               name: steps.isEmpty ? fallbackTitles[i] : steps[i].name,
               processingTime: steps.isEmpty ? null : steps[i].processingTime,
-              owned: steps.isNotEmpty && steps[i].inventoryAvailable,
+              owned: steps.isNotEmpty && steps[i].alreadyOwned,
               completed:
                   steps.isNotEmpty &&
                   completedStepIdentities.contains(steps[i].identity),
@@ -196,17 +197,10 @@ class ActiveJourneyView extends StatelessWidget {
                   steps.isNotEmpty &&
                       steps[i].isActionable &&
                       completedStepIdentities.contains(steps[i].identity) &&
-                      onUndo != null &&
-                      steps[i].inventoryDecision != true
+                      onUndo != null
                   ? () => onUndo!(steps[i])
                   : null,
               planStep: steps.isEmpty ? null : steps[i],
-              onInventoryDecision:
-                  steps.isNotEmpty &&
-                      steps[i].inventoryAvailable &&
-                      onInventoryDecision != null
-                  ? (value) => onInventoryDecision!(steps[i], value)
-                  : null,
               detail: _detail(i, current),
               resolveLabel:
                   steps.isNotEmpty && steps[i].resolutionKind == 'path'
@@ -511,7 +505,6 @@ class _ActiveStep extends StatelessWidget {
     this.onUndo,
     this.planStep,
     this.onResolve,
-    this.onInventoryDecision,
     this.resolveLabel = 'See Suggested Options',
     this.saving = false,
     this.savingThis = false,
@@ -521,7 +514,6 @@ class _ActiveStep extends StatelessWidget {
   final bool completed, current, ready, last, owned;
   final String? processingTime, detail;
   final VoidCallback? onTap, onComplete, onUndo, onResolve;
-  final ValueChanged<bool>? onInventoryDecision;
   final RoadmapPlanStep? planStep;
   final String resolveLabel;
   final bool saving, savingThis;
@@ -531,23 +523,21 @@ class _ActiveStep extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final dark = colors.brightness == Brightness.dark;
     final active = (current || ready) && !completed;
-    final done = completed;
+    final done = completed || owned;
     final nodeColor = done
         ? AppTheme.completedGreen
         : active
         ? colors.primary
         : colors.outlineVariant;
-    final status = completed
+    final status = owned
+        ? 'Already in your Inventory'
+        : completed
         ? 'Completed'
-        : owned && planStep?.inventoryDecision == null
-        ? 'Available in Inventory'
-        : planStep?.optionalInventory == true
-        ? 'Not using this Inventory item'
         : current
-        ? 'Pending'
+        ? 'Current step'
         : ready
-        ? 'Pending'
-        : 'Locked';
+        ? 'Ready to start'
+        : 'Upcoming';
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -646,44 +636,6 @@ class _ActiveStep extends StatelessWidget {
                                       : colors.onSurfaceVariant,
                                 ),
                               ),
-                              if (owned && onInventoryDecision != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  'You already have $name in your Inventory. Would you like to use this ${planStep?.type == 'document' ? 'document' : 'ID'} for this Roadmap?',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.4,
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ),
-                                Wrap(
-                                  spacing: 8,
-                                  children: [
-                                    TextButton(
-                                      onPressed:
-                                          saving ||
-                                              planStep?.inventoryDecision ==
-                                                  true
-                                          ? null
-                                          : () => onInventoryDecision!(true),
-                                      child: Text(
-                                        'Yes, use this ${planStep?.type == 'document' ? 'document' : 'ID'}',
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed:
-                                          saving ||
-                                              planStep?.inventoryDecision ==
-                                                  false
-                                          ? null
-                                          : () => onInventoryDecision!(false),
-                                      child: Text(
-                                        'No, do not use this ${planStep?.type == 'document' ? 'document' : 'ID'}',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
                               if (detail != null && !done) ...[
                                 const SizedBox(height: 6),
                                 Text(

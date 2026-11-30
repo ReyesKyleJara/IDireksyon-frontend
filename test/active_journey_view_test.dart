@@ -78,11 +78,11 @@ void main() {
         expect(find.text('$completed of 4 completed'), findsOneWidget);
         expect(find.text('Completed'), findsNWidgets(completed));
         expect(
-          find.text('Pending'),
+          find.text('Current step'),
           completed == 4 ? findsNothing : findsOneWidget,
         );
         expect(
-          find.text('Locked'),
+          find.text('Upcoming'),
           findsNWidgets(completed == 4 ? 0 : 3 - completed),
         );
         for (final step in plan.steps) {
@@ -127,8 +127,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('0 of 4 completed'), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
-      expect(find.text('Locked'), findsNWidgets(3));
+      expect(find.text('Current step'), findsOneWidget);
+      expect(find.text('Upcoming'), findsNWidgets(3));
       expect(find.text('Manage Inventory'), findsNothing);
       expect(find.text('Your next steps'), findsNothing);
       expect(journey.completedStepIdentities, isEmpty);
@@ -204,7 +204,7 @@ void main() {
       find.textContaining('yourself'),
       findsOneWidget,
     );
-    expect(find.text('Pending'), findsNWidgets(2));
-    expect(find.text('Locked'), findsOneWidget);
+    expect(find.text('Ready to start'), findsOneWidget);
+    expect(find.text('Upcoming'), findsOneWidget);
   });
 }

@@ -43,7 +43,6 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
   int _generation = 0;
   late final AuthService _auth = AuthService.instance;
   late int _revision;
-  Map<String, bool> _inventoryDecisions = {};
 
   @override
   void initState() {
@@ -92,7 +91,6 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
         documentTargets: widget.targetDocumentIds,
         resolution: resolution,
         startFresh: startFresh,
-        inventoryDecisions: _inventoryDecisions,
       );
       if (!mounted || generation != _generation) return;
       // Older deployed APIs ignore start_fresh. Clear their saved draft choices
@@ -108,7 +106,6 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
             widget.targetIds,
             documentTargets: widget.targetDocumentIds,
             resolution: {'key': key, 'reset': true},
-            inventoryDecisions: _inventoryDecisions,
           );
           if (!mounted || generation != _generation) return;
         }
@@ -169,7 +166,6 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
       }
       setState(() {
         _plan = plan;
-        _inventoryDecisions = Map.of(plan.inventoryDecisions);
         _loading = false;
       });
       widget.onPlan?.call(plan);
@@ -201,11 +197,6 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
   Future<void> _changeChoice(Map<String, dynamic> choice) async {
     if (!await confirmChangeChoice(context) || !mounted) return;
     await _reload(resolution: {'key': choice['key'], 'reset': true});
-  }
-
-  Future<void> _decideInventory(RoadmapPlanStep step, bool useInventory) async {
-    _inventoryDecisions = {..._inventoryDecisions, step.identity: useInventory};
-    await _reload();
   }
 
   @override
@@ -243,7 +234,6 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
             plan: _plan!,
             onResolve: _showOptions,
             onChangeChoice: _changeChoice,
-            onInventoryDecision: _decideInventory,
           )
         else
           RoadmapPlanView(plan: _plan!, onResolve: _showOptions),

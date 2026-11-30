@@ -181,7 +181,7 @@ void main() {
   Finder step(String type, int id) =>
       find.byKey(ValueKey('suggested-step-$type-$id'));
 
-  void noTechnicalText(WidgetTester tester, {bool readinessKnown = true}) {
+  void noTechnicalText(WidgetTester tester) {
     final text = tester
         .widgetList<Text>(find.byType(Text))
         .map((widget) => widget.data ?? '')
@@ -194,12 +194,12 @@ void main() {
       isFalse,
     );
     expect(find.text('Preview Guide'), findsNothing);
-    final progress = find.byType(LinearProgressIndicator);
-    if (readinessKnown) {
-      expect(tester.widget<LinearProgressIndicator>(progress).value, isNotNull);
-    } else {
-      expect(progress, findsNothing);
-    }
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      isNotNull,
+    );
   }
 
   testWidgets(
@@ -227,7 +227,7 @@ void main() {
             .isGoal,
         isTrue,
       );
-      noTechnicalText(tester, readinessKnown: false);
+      noTechnicalText(tester);
     },
   );
 

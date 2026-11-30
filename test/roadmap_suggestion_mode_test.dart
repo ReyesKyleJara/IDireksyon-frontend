@@ -164,31 +164,26 @@ void main() {
     );
   });
 
-  testWidgets('locks the target and records an available completed step', (
+  testWidgets('warns about the suggested order and records what is confirmed', (
     tester,
   ) async {
     await open(tester);
-    final target = find.byKey(const ValueKey('active-step-government_id:3'));
+    await tester.tap(find.text('Mark as Completed').last);
+    await tester.pumpAndSettle();
     expect(
-      find.descendant(of: target, matching: find.text('Locked')),
+      find.textContaining('The suggested order is to finish'),
       findsOneWidget,
     );
-    expect(
-      find.descendant(of: target, matching: find.text('Mark as Completed')),
-      findsNothing,
-    );
-    await tester.tap(find.text('Mark as Completed').first);
-    await tester.pumpAndSettle();
     expect(find.textContaining('issued anything'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(requests.where((r) => r.method == 'PUT'), isEmpty);
 
-    await tester.tap(find.text('Mark as Completed').first);
+    await tester.tap(find.text('Mark as Completed').last);
     await tester.pumpAndSettle();
     await tapLast(tester, 'Mark as Completed');
-    expect(body(requests.single)['step_identity'], 'document:1');
-    expect(body(requests.single).containsKey('acknowledge_order'), isFalse);
+    expect(body(requests.single)['step_identity'], 'government_id:3');
+    expect(body(requests.single)['acknowledge_order'], isTrue);
   });
 
   testWidgets('does not send an order acknowledgement when none is needed', (
@@ -231,19 +226,10 @@ void main() {
 
   testWidgets('clears a saved choice only after confirmation', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Edit choices (1)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Application requirements for Target ID'), findsOneWidget);
-    expect(find.text('Adult • Renewal'), findsOneWidget);
-    await tester.tap(find.text('Change'));
-    await tester.pumpAndSettle();
-    expect(requests, isEmpty);
-    expect(find.text('Change this choice?'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(requests, isEmpty);
-    await tester.tap(find.text('Edit choices (1)'));
-    await tester.pumpAndSettle();
+    expect(
+      find.text('Application requirements for Target ID: Adult • Renewal'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Change'));
     await tester.pumpAndSettle();
     await tapLast(tester, 'Change');
@@ -314,10 +300,6 @@ void main() {
     expect(find.text(notice), findsOneWidget);
     expect(find.text('PLEASE CONFIRM'), findsOneWidget);
     expect(find.text('• Appear in person'), findsOneWidget);
-    await tester.tap(find.text('Edit choices (1)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Application requirements for Target ID'), findsOneWidget);
-    expect(find.text('Adult • Renewal'), findsOneWidget);
     await tester.tap(find.text('Change'));
     expect(changed?['key'], 'government_id:3:path');
   });

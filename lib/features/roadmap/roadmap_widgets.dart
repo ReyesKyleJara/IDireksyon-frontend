@@ -47,12 +47,6 @@ class RoadmapRequirementNotes extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (step.prerequisites.any((row) => row['submission_note'] is String))
-          section('Evidence details', [
-            for (final row in step.prerequisites)
-              if (row['submission_note'] is String)
-                row['submission_note'] as String,
-          ]),
         if (step.alsoNeeded.isNotEmpty)
           section('Also needed for this application', step.alsoNeeded),
         if (step.mayApply.isNotEmpty)

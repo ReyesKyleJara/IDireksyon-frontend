@@ -35,7 +35,7 @@ void main() {
               home: ResidentAppShell(initialIndex: 1, journeys: [original]),
             ),
           );
-          expect(find.text('Pending'), findsOneWidget);
+          expect(find.text('Current step'), findsOneWidget);
           expect(find.text('0%'), findsOneWidget);
           await tester.tap(find.text('Add another ID journey'));
           await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
-    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Current step'), findsOneWidget);
     expect(
       tester
           .widget<ActiveJourneyScreen>(find.byType(ActiveJourneyScreen))
@@ -150,8 +150,8 @@ void main() {
         ),
       ),
     );
-    await tester.scrollUntilVisible(find.text('Pending'), 200);
-    expect(find.text('Pending'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Current step'), 200);
+    expect(find.text('Current step'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

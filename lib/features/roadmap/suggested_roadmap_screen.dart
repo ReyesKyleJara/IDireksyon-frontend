@@ -1,5 +1,4 @@
 import '../../core/widgets/app_error_dialog.dart';
-
 import 'package:flutter/material.dart';
 
 import 'active_journey_screen.dart';
@@ -51,6 +50,10 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
           .length ??
       0;
 
+  /// True once the plan shows there is nothing left to obtain.
+  bool get _nothingToDo =>
+      _plan != null && _plan!.steps.every((step) => step.alreadyOwned);
+
   Future<void> _confirm() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -59,7 +62,6 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
         await AuthService.instance.saveJourney(
           targetCatalogIds,
           widget.targetDocumentIds,
-          inventoryDecisions: _plan?.inventoryDecisions ?? const {},
         ),
       );
       if (!mounted) return;
@@ -79,10 +81,7 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
       }
     } on FormatException {
       if (mounted) {
-        showAppError(
-          context,
-          'The server returned unexpected journey data. Please try again.',
-        );
+        showAppError(context, 'The server returned unexpected journey data. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -196,10 +195,12 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
               ),
             ),
             RoadmapBottomBar(
-              note: choices == 0
+              note: choices == 0 && !_nothingToDo
                   ? null
                   : Text(
-                      choices == 1
+                      _nothingToDo
+                          ? 'You already have everything in this roadmap.'
+                          : choices == 1
                           ? 'Make the 1 choice above to continue'
                           : 'Make the $choices choices above to continue',
                       style: TextStyle(
@@ -211,7 +212,10 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
                 onPressed:
                     _saving ||
                         (_usesPlan &&
-                            (_plan == null || _plan!.blocked || choices > 0))
+                            (_plan == null ||
+                                _plan!.blocked ||
+                                choices > 0 ||
+                                _nothingToDo))
                     ? null
                     : _confirm,
                 style: roadmapPrimaryButtonStyle(context),

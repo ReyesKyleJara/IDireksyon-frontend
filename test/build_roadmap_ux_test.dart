@@ -78,7 +78,7 @@ void main() {
   ) async {
     await open(tester);
     expect(
-      find.text('Select one ID or document to continue'),
+      find.text('Select one or more IDs or documents to continue'),
       findsOneWidget,
     );
     expect(continueAction(tester), isNull);
@@ -100,7 +100,7 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '');
   });
 
-  testWidgets('a new selection replaces the previous one and Clear removes it', (
+  testWidgets('several selections are listed and Clear removes them all', (
     tester,
   ) async {
     await open(tester);
@@ -108,12 +108,12 @@ void main() {
     await tester.tap(find.text('Government ID 2'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Selected: Government ID 2'),
+      find.text('2 selected: Government ID 1, Government ID 2'),
       findsOneWidget,
     );
     await tester.tap(find.text('Government ID 1'));
     await tester.pumpAndSettle();
-    expect(find.text('Selected: Government ID 1'), findsOneWidget);
+    expect(find.text('Selected: Government ID 2'), findsOneWidget);
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
     expect(continueAction(tester), isNull);

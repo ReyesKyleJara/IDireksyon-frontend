@@ -156,14 +156,14 @@ void main() {
       AuthService.instance = account();
       await open(tester);
       expect(find.text('0%'), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
-      expect(find.text('Locked'), findsNWidgets(2));
+      expect(find.text('Current step'), findsOneWidget);
+      expect(find.text('Upcoming'), findsNWidgets(2));
       for (final percentage in [33, 67, 100]) {
         await complete(tester);
         expect(find.text('$percentage%'), findsOneWidget);
       }
       expect(find.text('Completed'), findsNWidgets(3));
-      expect(find.text('Pending'), findsNothing);
+      expect(find.text('Current step'), findsNothing);
       expect(find.text('Mark as Completed'), findsNothing);
       await open(tester); // A new shell reloads entirely from the API.
       expect(find.text('3 of 3 completed'), findsOneWidget);
@@ -204,7 +204,7 @@ void main() {
       expect(completed, isEmpty);
       expect(find.text('0%'), findsOneWidget);
       expect(find.text('Completed'), findsNothing);
-      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Current step'), findsOneWidget);
       expect(
         find.text('Unable to save or load your journey. Please try again.'),
         findsOneWidget,
@@ -281,7 +281,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('active-step-government_id:2')),
-          matching: find.text('Pending'),
+          matching: find.text('Current step'),
         ),
         findsOneWidget,
       );
