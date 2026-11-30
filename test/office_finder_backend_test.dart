@@ -353,7 +353,9 @@ void main() {
     expect(top('DFA Marilao'), lessThan(top('DFA Malolos')));
     expect(top('DFA Malolos'), lessThan(top('DFA Annex')));
     expect(
-      find.text('3 offices · nearest first · straight-line distances'),
+      find.text(
+        '3 offices · nearest first (your barangay prioritized) · straight-line distances',
+      ),
       findsOneWidget,
     );
     expect(services.locates, 1);
