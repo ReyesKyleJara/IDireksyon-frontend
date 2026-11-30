@@ -4,6 +4,7 @@ import '../../core/api_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/catalog_image.dart';
 import '../../models/roadmap_plan.dart';
+import '../profile/manage_inventory_screen.dart';
 import 'roadmap_widgets.dart';
 
 /// Full-page chooser for one unresolved requirement, such as the accepted ID a
@@ -149,6 +150,28 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  if (!_path && manualIdOption == null) ...[
+                    Text(
+                      'Already have an accepted ID or document? Check your Inventory first.',
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          final changed = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
+                          );
+                          if (changed == true && context.mounted) {
+                            Navigator.pop(context, <String, dynamic>{'refresh_inventory': true});
+                          }
+                        },
+                        icon: const Icon(Icons.inventory_2_outlined),
+                        label: const Text('Check my Inventory'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (step.suggestions.isEmpty)
                     const Text(
                       'No guided options are currently available. Check the target’s guide or issuing office.',

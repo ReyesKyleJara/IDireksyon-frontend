@@ -205,6 +205,15 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         step: step,
       );
       if (resolution == null || !mounted || auth.token != session) return;
+      if (resolution['refresh_inventory'] == true) {
+        final rows = await auth.getJourneys();
+        final row = rows.where((item) => item['id'] == journey.id).firstOrNull;
+        if (row == null) throw const AuthException('Please reload your journeys.');
+        if (!mounted || auth.token != session) return;
+        _applySaved(journey, IdJourney.fromJson(row));
+        widget.onJourneyChanged?.call();
+        return;
+      }
       setState(() {
         _saving = true;
         _savingStep = step.identity;
@@ -295,6 +304,35 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       journey,
       () => AuthService.instance.undoJourneyStep(journey.id!, step.identity),
     );
+  }
+
+  Future<bool> _saveGuideStep(
+    IdJourney journey,
+    String identity,
+    bool completed,
+  ) async {
+    if (_saving || journey.id == null) return false;
+    setState(() => _saving = true);
+    try {
+      final auth = AuthService.instance;
+      final data = completed
+          ? await auth.completeJourneyStep(journey.id!, identity)
+          : await auth.undoJourneyStep(journey.id!, identity);
+      if (!mounted) return false;
+      _applySaved(journey, IdJourney.fromJson(data));
+      widget.onJourneyChanged?.call();
+      return true;
+    } on AuthException catch (error) {
+      if (mounted) showAppError(context, error.message);
+      return false;
+    } on FormatException {
+      if (mounted) {
+        showAppError(context, 'Unable to read your Roadmap. Please reload it.');
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _inventoryDecision(
@@ -458,6 +496,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                 onUndo: journey.id == null
                     ? null
                     : (step) => _undo(journey, step),
+                onGuideCompletion: journey.id == null
+                    ? null
+                    : (identity, completed) =>
+                          _saveGuideStep(journey, identity, completed),
                 onInventoryDecision: journey.id == null
                     ? null
                     : (step, value) => _inventoryDecision(journey, step, value),

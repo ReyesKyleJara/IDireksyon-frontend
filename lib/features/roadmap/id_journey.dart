@@ -82,18 +82,17 @@ class IdJourney {
     _completedStepIdentities = Set.unmodifiable(saved.completedStepIdentities);
   }
 
+  List<String> get _progressIdentities => [
+    for (final step in confirmedPlan?.steps ?? <RoadmapPlanStep>[])
+      if (step.countsForProgress)
+        ...step.selected && step.isActionable && step.applicationSteps.any((guide) => guide['id'] is int)
+            ? step.applicationSteps.where((guide) => guide['id'] is int).map((guide) => '${step.identity}:guide:${guide['id']}')
+            : [step.identity],
+  ];
   int get totalSteps =>
-      confirmedPlan?.steps.where((step) => step.countsForProgress).length ??
-      targetIds.length;
+      confirmedPlan == null ? targetIds.length : _progressIdentities.length;
   int get completedSteps =>
-      confirmedPlan?.steps
-          .where(
-            (step) =>
-                step.isActionable &&
-                completedStepIdentities.contains(step.identity),
-          )
-          .length ??
-      0;
+      _progressIdentities.where(completedStepIdentities.contains).length;
   double get completionProgress =>
       totalSteps == 0 ? 0 : completedSteps / totalSteps;
   String get completionLabel =>

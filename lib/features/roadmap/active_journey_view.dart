@@ -3,8 +3,143 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_motion.dart';
 import '../../models/roadmap_plan.dart';
+import '../../services/api_service.dart';
 import '../ids/id_details_screen.dart';
+import '../ids/guide_steps.dart';
 import 'roadmap_widgets.dart';
+
+class _GuideJourneyStep extends StatelessWidget {
+  const _GuideJourneyStep({
+    required this.number,
+    required this.guide,
+    required this.identity,
+    required this.completed,
+    required this.onCompletion,
+    required this.owner,
+  });
+  final int number;
+  final Map<String, dynamic> guide;
+  final String identity;
+  final bool completed;
+  final Future<bool> Function(String, bool)? onCompletion;
+  final RoadmapPlanStep owner;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        child: ListTile(
+          leading: CircleAvatar(child: Text('$number')),
+          title: Text(
+            '${guide['title']}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(completed ? 'Completed' : 'Tap to view step'),
+          trailing: Icon(
+            completed
+                ? Icons.check_circle_rounded
+                : Icons.chevron_right_rounded,
+            color: colors.primary,
+          ),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => _JourneyGuideDetail(
+                number: number,
+                guide: guide,
+                identity: identity,
+                completed: completed,
+                onCompletion: onCompletion,
+                owner: owner,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _JourneyGuideDetail extends StatefulWidget {
+  const _JourneyGuideDetail({
+    required this.number,
+    required this.guide,
+    required this.identity,
+    required this.completed,
+    required this.onCompletion,
+    required this.owner,
+  });
+  final int number;
+  final Map<String, dynamic> guide;
+  final String identity;
+  final bool completed;
+  final Future<bool> Function(String, bool)? onCompletion;
+  final RoadmapPlanStep owner;
+
+  @override
+  State<_JourneyGuideDetail> createState() => _JourneyGuideDetailState();
+}
+
+class _JourneyGuideDetailState extends State<_JourneyGuideDetail> {
+  bool saving = false;
+  late final Future<Map<String, dynamic>?> path = _loadPath();
+
+  Future<Map<String, dynamic>?> _loadPath() async {
+    final blocks = (widget.guide['blocks'] as List? ?? const []).whereType<Map>();
+    if (!blocks.any((block) => ['requirements', 'fees', 'offices', 'processing_time'].contains(block['type']))) return {};
+    try {
+      final detail = widget.owner.type == 'document'
+          ? await ApiService.getDocument(widget.owner.id)
+          : await ApiService.getGovernmentId(widget.owner.id);
+      return detail.requestPaths.where((candidate) =>
+          (candidate['guide'] as List? ?? const []).whereType<Map>().any((step) => step['id'] == widget.guide['id'])).firstOrNull;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Step ${widget.number}')),
+    body: FutureBuilder<Map<String, dynamic>?>(
+      future: path,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        return Column(children: [
+          if (snapshot.data == null)
+            const Padding(padding: EdgeInsets.all(16), child: Text('Some linked details could not be loaded. Check the ID or document details for the latest information.')),
+          Expanded(child: GuideSteps(steps: [widget.guide], path: snapshot.data ?? const {}, initiallyOpen: true, startingNumber: widget.number)),
+        ]);
+      },
+    ),
+    bottomNavigationBar: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: FilledButton(
+          onPressed: widget.onCompletion == null || saving
+              ? null
+              : () async {
+                  setState(() => saving = true);
+                  final saved = await widget.onCompletion!(
+                    widget.identity,
+                    !widget.completed,
+                  );
+                  if (!context.mounted) return;
+                  if (saved) {
+                    Navigator.pop(context);
+                  } else {
+                    setState(() => saving = false);
+                  }
+                },
+          child: Text(
+            widget.completed ? 'Mark as not completed' : 'Mark as Completed',
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 /// Active progress is explicit completion, never Inventory or prerequisite readiness.
 class ActiveJourneyView extends StatelessWidget {
@@ -19,6 +154,7 @@ class ActiveJourneyView extends StatelessWidget {
     this.onResolve,
     this.onComplete,
     this.onUndo,
+    this.onGuideCompletion,
     this.onInventoryDecision,
     this.savedChoices = const [],
     this.onChangeChoice,
@@ -37,6 +173,8 @@ class ActiveJourneyView extends StatelessWidget {
   final ValueChanged<RoadmapPlanStep>? onResolve;
   final ValueChanged<RoadmapPlanStep>? onComplete;
   final ValueChanged<RoadmapPlanStep>? onUndo;
+  final Future<bool> Function(String identity, bool completed)?
+  onGuideCompletion;
   final void Function(RoadmapPlanStep, bool)? onInventoryDecision;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
@@ -85,13 +223,17 @@ class ActiveJourneyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final actionable = steps.where((step) => step.isActionable).toList();
-    final count = steps.isEmpty
-        ? fallbackTitles.length
-        : steps.where((step) => step.countsForProgress).length;
+    final progressIds = <String>[
+      for (final step in steps)
+        if (step.countsForProgress)
+          ...step.selected && step.isActionable && step.applicationSteps.any((guide) => guide['id'] is int)
+              ? step.applicationSteps.where((guide) => guide['id'] is int).map((guide) => '${step.identity}:guide:${guide['id']}')
+              : [step.identity],
+    ];
+    final count = steps.isEmpty ? fallbackTitles.length : progressIds.length;
     final rowCount = steps.isEmpty ? fallbackTitles.length : steps.length;
-    final completed = actionable
-        .where((step) => completedStepIdentities.contains(step.identity))
+    final completed = progressIds
+        .where(completedStepIdentities.contains)
         .length;
     final progress = count == 0 ? 0.0 : completed / count;
     final current = steps.isEmpty ? 0 : steps.indexWhere(_isOpen);
@@ -169,70 +311,89 @@ class ActiveJourneyView extends StatelessWidget {
         ),
         if (expanded) ...[
           const SizedBox(height: 20),
-          for (var i = 0; i < rowCount; i++)
-            _ActiveStep(
-              key: ValueKey(
-                'active-step-${steps.isEmpty ? 'legacy:$i' : steps[i].identity}',
-              ),
-              number: i + 1,
-              name: steps.isEmpty ? fallbackTitles[i] : steps[i].name,
-              processingTime: steps.isEmpty ? null : steps[i].processingTime,
-              owned: steps.isNotEmpty && steps[i].inventoryAvailable,
-              completed:
-                  steps.isNotEmpty &&
-                  completedStepIdentities.contains(steps[i].identity),
-              current: i == current,
-              ready: steps.isNotEmpty && _isOpen(steps[i]),
-              last: i == rowCount - 1,
-              saving: saving,
-              savingThis: steps.isNotEmpty && savingStep == steps[i].identity,
-              onComplete:
-                  steps.isNotEmpty &&
-                      _canComplete(steps[i]) &&
-                      onComplete != null
-                  ? () => onComplete!(steps[i])
-                  : null,
-              onUndo:
-                  steps.isNotEmpty &&
-                      steps[i].isActionable &&
-                      completedStepIdentities.contains(steps[i].identity) &&
-                      onUndo != null &&
-                      steps[i].inventoryDecision != true
-                  ? () => onUndo!(steps[i])
-                  : null,
-              planStep: steps.isEmpty ? null : steps[i],
-              onInventoryDecision:
-                  steps.isNotEmpty &&
-                      steps[i].inventoryAvailable &&
-                      onInventoryDecision != null
-                  ? (value) => onInventoryDecision!(steps[i], value)
-                  : null,
-              detail: _detail(i, current),
-              resolveLabel:
-                  steps.isNotEmpty && steps[i].resolutionKind == 'path'
-                  ? 'Choose Application Requirements'
-                  : 'See Suggested Options',
-              onResolve:
-                  steps.isNotEmpty &&
-                      steps[i].isUnresolved &&
-                      !steps[i].isManualPreparation &&
-                      onResolve != null
-                  ? () => onResolve!(steps[i])
-                  : null,
-              onTap: steps.isEmpty
-                  ? null
-                  : steps[i].isUnresolved
-                  ? (onResolve == null ? null : () => onResolve!(steps[i]))
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => IdDetailsScreen(
-                          governmentId: steps[i].id,
-                          recordType: steps[i].type,
-                          idName: steps[i].name,
+          for (var i = 0; i < rowCount; i++) ...[
+            if (steps.isEmpty ||
+                !steps[i].selected ||
+                !steps[i].isActionable ||
+                steps[i].applicationSteps.every((guide) => guide['id'] is! int))
+              _ActiveStep(
+                key: ValueKey(
+                  'active-step-${steps.isEmpty ? 'legacy:$i' : steps[i].identity}',
+                ),
+                number: i + 1,
+                name: steps.isEmpty ? fallbackTitles[i] : steps[i].name,
+                processingTime: steps.isEmpty ? null : steps[i].processingTime,
+                owned: steps.isNotEmpty && steps[i].inventoryAvailable,
+                completed:
+                    steps.isNotEmpty &&
+                    completedStepIdentities.contains(steps[i].identity),
+                current: i == current,
+                ready: steps.isNotEmpty && _isOpen(steps[i]),
+                last: i == rowCount - 1,
+                saving: saving,
+                savingThis: steps.isNotEmpty && savingStep == steps[i].identity,
+                onComplete:
+                    steps.isNotEmpty &&
+                        _canComplete(steps[i]) &&
+                        onComplete != null
+                    ? () => onComplete!(steps[i])
+                    : null,
+                onUndo:
+                    steps.isNotEmpty &&
+                        steps[i].isActionable &&
+                        completedStepIdentities.contains(steps[i].identity) &&
+                        onUndo != null &&
+                        steps[i].inventoryDecision != true
+                    ? () => onUndo!(steps[i])
+                    : null,
+                planStep: steps.isEmpty ? null : steps[i],
+                onInventoryDecision:
+                    steps.isNotEmpty &&
+                        steps[i].inventoryAvailable &&
+                        onInventoryDecision != null
+                    ? (value) => onInventoryDecision!(steps[i], value)
+                    : null,
+                detail: _detail(i, current),
+                resolveLabel:
+                    steps.isNotEmpty && steps[i].resolutionKind == 'path'
+                    ? 'Choose Application Requirements'
+                    : 'See Suggested Options',
+                onResolve:
+                    steps.isNotEmpty &&
+                        steps[i].isUnresolved &&
+                        !steps[i].isManualPreparation &&
+                        onResolve != null
+                    ? () => onResolve!(steps[i])
+                    : null,
+                onTap: steps.isEmpty
+                    ? null
+                    : steps[i].isUnresolved
+                    ? (onResolve == null ? null : () => onResolve!(steps[i]))
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => IdDetailsScreen(
+                            governmentId: steps[i].id,
+                            recordType: steps[i].type,
+                            idName: steps[i].name,
+                          ),
                         ),
                       ),
+              ),
+            if (steps.isNotEmpty && steps[i].selected && steps[i].isActionable)
+              for (var j = 0; j < steps[i].applicationSteps.length; j++)
+                if (steps[i].applicationSteps[j]['id'] is int)
+                  _GuideJourneyStep(
+                    number: j + 1,
+                    owner: steps[i],
+                    guide: steps[i].applicationSteps[j],
+                    identity:
+                        '${steps[i].identity}:guide:${steps[i].applicationSteps[j]['id']}',
+                    completed: completedStepIdentities.contains(
+                      '${steps[i].identity}:guide:${steps[i].applicationSteps[j]['id']}',
                     ),
-            ),
+                    onCompletion: onGuideCompletion,
+                  ),
+          ],
           if (savedChoices.isNotEmpty) ...[
             const SizedBox(height: 4),
             RoadmapSavedChoices(
