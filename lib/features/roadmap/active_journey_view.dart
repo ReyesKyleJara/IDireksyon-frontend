@@ -45,7 +45,7 @@ class _GuideJourneyStep extends StatelessWidget {
           ),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => _JourneyGuideDetail(
+              builder: (_) => JourneyGuideDetail(
                 number: number,
                 guide: guide,
                 identity: identity,
@@ -61,8 +61,9 @@ class _GuideJourneyStep extends StatelessWidget {
   }
 }
 
-class _JourneyGuideDetail extends StatefulWidget {
-  const _JourneyGuideDetail({
+class JourneyGuideDetail extends StatefulWidget {
+  const JourneyGuideDetail({
+    super.key,
     required this.number,
     required this.guide,
     required this.identity,
@@ -78,10 +79,10 @@ class _JourneyGuideDetail extends StatefulWidget {
   final RoadmapPlanStep owner;
 
   @override
-  State<_JourneyGuideDetail> createState() => _JourneyGuideDetailState();
+  State<JourneyGuideDetail> createState() => _JourneyGuideDetailState();
 }
 
-class _JourneyGuideDetailState extends State<_JourneyGuideDetail> {
+class _JourneyGuideDetailState extends State<JourneyGuideDetail> {
   bool saving = false;
   late final Future<Map<String, dynamic>?> path = _loadPath();
 
@@ -113,7 +114,7 @@ class _JourneyGuideDetailState extends State<_JourneyGuideDetail> {
         ]);
       },
     ),
-    bottomNavigationBar: SafeArea(
+    bottomNavigationBar: widget.onCompletion == null ? null : SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: FilledButton(
@@ -226,7 +227,7 @@ class ActiveJourneyView extends StatelessWidget {
     final progressIds = <String>[
       for (final step in steps)
         if (step.countsForProgress)
-          ...step.selected && step.isActionable && step.applicationSteps.any((guide) => guide['id'] is int)
+          ...step.tracksGuide && step.applicationSteps.any((guide) => guide['id'] is int)
               ? step.applicationSteps.where((guide) => guide['id'] is int).map((guide) => '${step.identity}:guide:${guide['id']}')
               : [step.identity],
     ];
@@ -240,6 +241,12 @@ class ActiveJourneyView extends StatelessWidget {
     final goals = steps
         .where((step) => step.selected && !step.isUnresolved)
         .toList();
+    final singleTarget = goals.length == 1;
+    String stageLabel(RoadmapPlanStep step) {
+      if (step.selected) return 'Apply for ${step.name}';
+      if (step.type == 'government_id' && !step.inventoryAvailable) return 'Get ${step.name}';
+      return 'Check your requirements';
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -311,7 +318,17 @@ class ActiveJourneyView extends StatelessWidget {
         ),
         if (expanded) ...[
           const SizedBox(height: 20),
+          if (singleTarget)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Semantics(header: true, child: Text('Check your requirements', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+            ),
           for (var i = 0; i < rowCount; i++) ...[
+            if (singleTarget && steps.isNotEmpty && (i == 0 ? stageLabel(steps[i]) != 'Check your requirements' : stageLabel(steps[i]) != stageLabel(steps[i - 1])))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
+                child: Semantics(header: true, child: Text(stageLabel(steps[i]), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+              ),
             if (steps.isEmpty ||
                 !steps[i].selected ||
                 !steps[i].isActionable ||
@@ -334,6 +351,7 @@ class ActiveJourneyView extends StatelessWidget {
                 savingThis: steps.isNotEmpty && savingStep == steps[i].identity,
                 onComplete:
                     steps.isNotEmpty &&
+                        !(steps[i].tracksGuide && steps[i].applicationSteps.any((guide) => guide['id'] is int)) &&
                         _canComplete(steps[i]) &&
                         onComplete != null
                     ? () => onComplete!(steps[i])
@@ -341,6 +359,7 @@ class ActiveJourneyView extends StatelessWidget {
                 onUndo:
                     steps.isNotEmpty &&
                         steps[i].isActionable &&
+                        !(steps[i].tracksGuide && steps[i].applicationSteps.any((guide) => guide['id'] is int)) &&
                         completedStepIdentities.contains(steps[i].identity) &&
                         onUndo != null &&
                         steps[i].inventoryDecision != true
@@ -379,7 +398,30 @@ class ActiveJourneyView extends StatelessWidget {
                         ),
                       ),
               ),
-            if (steps.isNotEmpty && steps[i].selected && steps[i].isActionable)
+            if (steps.isNotEmpty && steps[i].requestMethodGuides.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+                child: Text('Ways to request — complete the steps for any one method, or mark the item completed above.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ),
+              for (final method in steps[i].requestMethodGuides)
+                if (method['id'] is int)
+                  ExpansionTile(
+                    title: Text('${method['label'] ?? 'Request method'}'),
+                    children: [
+                      for (final entry in (method['steps'] as List? ?? const []).whereType<Map>().toList().asMap().entries)
+                        if (entry.value['id'] is int)
+                          _GuideJourneyStep(
+                            number: entry.key + 1,
+                            owner: steps[i],
+                            guide: Map<String, dynamic>.from(entry.value),
+                            identity: '${steps[i].identity}:method:${method['id']}:guide:${entry.value['id']}',
+                            completed: completedStepIdentities.contains('${steps[i].identity}:method:${method['id']}:guide:${entry.value['id']}'),
+                            onCompletion: onGuideCompletion,
+                          ),
+                    ],
+                  ),
+            ],
+            if (steps.isNotEmpty && steps[i].tracksGuide)
               for (var j = 0; j < steps[i].applicationSteps.length; j++)
                 if (steps[i].applicationSteps[j]['id'] is int)
                   _GuideJourneyStep(

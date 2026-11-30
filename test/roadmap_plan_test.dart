@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:idireksyon_frontend/core/auth/auth_service.dart';
 import 'package:idireksyon_frontend/models/roadmap_plan.dart';
+import 'package:idireksyon_frontend/models/government_id.dart';
 import 'package:idireksyon_frontend/features/roadmap/confirm_documents_screen.dart';
 import 'package:idireksyon_frontend/features/roadmap/roadmap_plan_panel.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_roadmap_screen.dart';
@@ -19,6 +20,80 @@ void main() {
   tearDown(() {
     AuthService.instance.dispose();
     AuthService.instance = previous;
+  });
+
+  testWidgets('requirement check displays alternatives and conditional wording', (tester) async {
+    AuthService.instance = AuthService(client: MockClient((_) async => http.Response(jsonEncode({'data': {'government_ids': [], 'documents': []}}), 200)))..token = 'resident';
+    final target = GovernmentIdDetails.fromJson({
+      'id': 55, 'name': 'Passport',
+      'requirement_sets': [
+        {'id': 1, 'groups': [
+          {'title': 'Proof of identity', 'condition_type': 'always', 'ways': [
+            {'required_count': 1, 'items': [{'name': 'Passport card', 'type': 'government_id', 'government_id_id': 7}]},
+            {'required_count': 1, 'items': [{'name': 'Birth certificate', 'type': 'document'}]},
+          ]},
+          {'title': 'Marriage certificate', 'condition_type': 'custom', 'condition_label': 'If married', 'ways': [
+            {'required_count': 1, 'items': [{'name': 'Marriage certificate', 'type': 'document'}]},
+          ]},
+        ]},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(home: ConfirmDocumentsScreen(targetCatalogIds: const [55], loadTarget: () async => target)));
+    await tester.pumpAndSettle();
+    expect(find.text('Proof of identity'), findsOneWidget);
+    expect(find.text('OR'), findsOneWidget);
+    expect(find.textContaining('If applicable: If married'), findsOneWidget);
+    expect(find.text('Do you have this item?'), findsOneWidget);
+    expect(find.text('Yes'), findsOneWidget);
+  });
+
+  testWidgets('request methods are shown as optional information', (tester) async {
+    AuthService.instance = AuthService(client: MockClient((_) async => http.Response(jsonEncode({'data': {'government_ids': [], 'documents': []}}), 200)))..token = 'resident';
+    final target = GovernmentIdDetails.fromJson({
+      'id': 55, 'name': 'Birth Certificate',
+      'request_paths': [
+        {'id': 1, 'label': 'Online', 'is_request_method': true, 'guide': [{'title': 'Order a copy'}]},
+        {'id': 2, 'label': 'Walk-in', 'is_request_method': true, 'guide': [{'title': 'Visit an outlet'}]},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(home: ConfirmDocumentsScreen(targetDocumentIds: const [55], loadTarget: () async => target)));
+    await tester.pumpAndSettle();
+    expect(find.text('Ways to request'), findsOneWidget);
+    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Walk-in'), findsOneWidget);
+    expect(find.text('Available options for reference. You do not need to choose one now.'), findsOneWidget);
+    await tester.tap(find.text('Online'));
+    await tester.pumpAndSettle();
+    expect(find.text('Order a copy'), findsOneWidget);
+  });
+
+  testWidgets('an explicit yes is saved to Inventory when continuing', (tester) async {
+    Map<String, dynamic>? sent;
+    AuthService.instance = AuthService(client: MockClient((request) async {
+      if (request.method == 'PUT') {
+        sent = Map<String, dynamic>.from(jsonDecode(request.body));
+        return http.Response(jsonEncode({'data': {}}), 200);
+      }
+      if (request.url.path.endsWith('/inventory')) {
+        return http.Response(jsonEncode({'data': {'government_ids': [], 'documents': []}}), 200);
+      }
+      return http.Response('{}', 500);
+    }))..token = 'resident';
+    final target = GovernmentIdDetails.fromJson({
+      'id': 55, 'name': 'Passport', 'requirement_sets': [
+        {'id': 1, 'groups': [
+          {'title': 'Birth certificate', 'condition_type': 'always', 'ways': [
+            {'required_count': 1, 'items': [{'name': 'Birth certificate', 'type': 'document', 'document_id': 7}]},
+          ]},
+        ]},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(home: ConfirmDocumentsScreen(targetCatalogIds: const [55], loadTarget: () async => target)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yes'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(sent, {'government_id_ids': <int>[], 'document_ids': [7]});
   });
 
   testWidgets(
@@ -53,6 +128,8 @@ void main() {
       expect(find.text('Not owned'), findsNothing);
       expect(find.text('Birth Certificate'), findsNothing);
       expect(find.byType(Checkbox), findsNothing);
+      await tester.ensureVisible(find.text('Saved document'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Saved document'));
       expect(writes, 0);
     },

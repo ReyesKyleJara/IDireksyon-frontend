@@ -52,6 +52,49 @@ RoadmapPlan samplePlan() => RoadmapPlan.fromJson(
 );
 
 void main() {
+  testWidgets('optional request methods expose separately trackable steps', (tester) async {
+    final target = {
+      ...planStep(4, 'Certificate', type: 'document'),
+      'request_method_guides': [
+        {'id': 8, 'label': 'Online', 'steps': [{'id': 20, 'title': 'Order online'}]},
+        {'id': 9, 'label': 'Walk-in', 'steps': [{'id': 21, 'title': 'Visit office'}]},
+      ],
+    };
+    final plan = RoadmapPlan.fromJson({...planData([], [target]), 'target_document_ids': [4]});
+    String? saved;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: ActiveJourneyView(
+      title: 'Certificate', steps: plan.steps,
+      onGuideCompletion: (identity, completed) async { saved = identity; return true; },
+    )))));
+    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Walk-in'), findsOneWidget);
+    await tester.ensureVisible(find.text('Online'));
+    await tester.tap(find.text('Online'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Order online'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark as Completed'));
+    await tester.pumpAndSettle();
+    expect(saved, 'document:4:method:8:guide:20');
+  });
+  testWidgets('shows tracked supporting ID steps and counts their progress', (tester) async {
+    final support = {
+      ...planStep(2, 'Supporting ID', selected: false),
+      'track_supporting_guide': true,
+      'application_steps': [
+        {'id': 20, 'title': 'Prepare supporting ID'},
+        {'id': 21, 'title': 'Visit supporting ID office'},
+      ],
+    };
+    final plan = RoadmapPlan.fromJson(planData([4], [support, planStep(4, 'Target ID')]));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: ActiveJourneyView(
+      title: 'Target ID', steps: plan.steps, completedStepIdentities: const {'government_id:2:guide:20'},
+    )))));
+    expect(find.text('Get Supporting ID'), findsOneWidget);
+    expect(find.text('Prepare supporting ID'), findsOneWidget);
+    expect(find.text('Visit supporting ID office'), findsOneWidget);
+    expect(find.text('1 of 3 completed'), findsOneWidget);
+  });
   testWidgets('shows individual target guide steps and opens their details', (
     tester,
   ) async {
@@ -85,6 +128,8 @@ void main() {
     );
     expect(find.text('Book appointment'), findsOneWidget);
     expect(find.text('Visit the office'), findsOneWidget);
+    expect(find.text('Check your requirements'), findsOneWidget);
+    expect(find.text('Apply for Target ID'), findsOneWidget);
     await tester.tap(find.text('Book appointment'));
     await tester.pumpAndSettle();
     expect(find.text('Use the official site.'), findsOneWidget);
