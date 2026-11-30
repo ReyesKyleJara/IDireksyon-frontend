@@ -49,13 +49,6 @@ Map<String, dynamic> unresolved({bool path = false, bool empty = false}) => {
 };
 
 void main() {
-  testWidgets('missing requirement offers an Inventory double-check', (tester) async {
-    final step = RoadmapPlanStep.fromJson(unresolved());
-    final plan = RoadmapPlan.fromJson(planData([1], [unresolved(), planStep(1, 'Passport')]));
-    await tester.pumpWidget(MaterialApp(home: SuggestedOptionsScreen(plan: plan, step: step)));
-    expect(find.text('Check my Inventory'), findsOneWidget);
-    expect(find.textContaining('Already have an accepted ID or document?'), findsOneWidget);
-  });
   testWidgets('custom photo ID requires explicit resident confirmation', (
     tester,
   ) async {

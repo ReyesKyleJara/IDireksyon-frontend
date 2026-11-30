@@ -195,10 +195,6 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
       step: step,
     );
     if (resolution == null || !mounted) return;
-    if (resolution['refresh_inventory'] == true) {
-      await _reload();
-      return;
-    }
     await _reload(resolution: resolution);
   }
 

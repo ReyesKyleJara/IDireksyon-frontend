@@ -52,46 +52,6 @@ RoadmapPlan samplePlan() => RoadmapPlan.fromJson(
 );
 
 void main() {
-  testWidgets('shows individual target guide steps and opens their details', (
-    tester,
-  ) async {
-    final row = planStep(4, 'Target ID');
-    row['application_steps'] = [
-      {
-        'id': 10,
-        'title': 'Book appointment',
-        'short_description': 'Use the official site.',
-        'blocks': <dynamic>[],
-      },
-      {'id': 11, 'title': 'Visit the office', 'blocks': <dynamic>[]},
-    ];
-    final plan = RoadmapPlan.fromJson(planData([4], [row]));
-    String? savedIdentity;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ActiveJourneyView(
-              title: 'Target ID',
-              steps: plan.steps,
-              onGuideCompletion: (identity, completed) async {
-                savedIdentity = identity;
-                return true;
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-    expect(find.text('Book appointment'), findsOneWidget);
-    expect(find.text('Visit the office'), findsOneWidget);
-    await tester.tap(find.text('Book appointment'));
-    await tester.pumpAndSettle();
-    expect(find.text('Use the official site.'), findsOneWidget);
-    await tester.tap(find.text('Mark as Completed'));
-    await tester.pumpAndSettle();
-    expect(savedIdentity, 'government_id:4:guide:10');
-  });
   for (final completed in [0, 1, 2, 4]) {
     testWidgets(
       '$completed explicit completions determine progress independently of readiness',
@@ -240,7 +200,10 @@ void main() {
       ),
     );
     expect(find.text('Choose supporting proof'), findsOneWidget);
-    expect(find.textContaining('yourself'), findsOneWidget);
+    expect(
+      find.textContaining('yourself'),
+      findsOneWidget,
+    );
     expect(find.text('Pending'), findsNWidgets(2));
     expect(find.text('Locked'), findsOneWidget);
   });

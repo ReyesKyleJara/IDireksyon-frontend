@@ -16,8 +16,6 @@ class GuideSteps extends StatefulWidget {
     required this.steps,
     required this.path,
     this.tabIndex,
-    this.initiallyOpen = false,
-    this.startingNumber = 1,
   });
 
   final List<Map<String, dynamic>> steps;
@@ -27,8 +25,6 @@ class GuideSteps extends StatefulWidget {
 
   /// Position of a tab by its label, or -1. Lets a step jump to that tab.
   final int Function(String label)? tabIndex;
-  final bool initiallyOpen;
-  final int startingNumber;
 
   @override
   State<GuideSteps> createState() => _GuideStepsState();
@@ -36,14 +32,6 @@ class GuideSteps extends StatefulWidget {
 
 class _GuideStepsState extends State<GuideSteps> {
   final _open = <int>{};
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initiallyOpen) {
-      _open.addAll(List.generate(widget.steps.length, (i) => i));
-    }
-  }
 
   static List<Map<String, dynamic>> _maps(dynamic value) => value is List
       ? value
@@ -161,7 +149,7 @@ class _GuideStepsState extends State<GuideSteps> {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          '${index + widget.startingNumber}',
+                          '${index + 1}',
                           style: TextStyle(
                             color: dark ? AppTheme.navy : Colors.white,
                             fontSize: 13,

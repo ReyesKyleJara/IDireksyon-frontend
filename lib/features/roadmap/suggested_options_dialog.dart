@@ -43,7 +43,6 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
     ),
   );
   if (option == null || !context.mounted) return null;
-  if (option['refresh_inventory'] == true) return option;
   return {
     'key': step.resolutionKey,
     if (path)
