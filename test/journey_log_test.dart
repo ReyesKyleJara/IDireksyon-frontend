@@ -37,6 +37,51 @@ void main() {
   setUp(() => previousAuth = AuthService.instance);
   tearDown(() => AuthService.instance = previousAuth);
 
+  for (final acquired in [true, false]) {
+    testWidgets('old completed journey inventory review acquired=$acquired', (
+      tester,
+    ) async {
+      final old = {
+        ...journeyJson(1, 'Passport', completedAt: '2026-01-05T04:00:00Z'),
+        'inventory_review_pending': ['government_id:1'],
+      };
+      Map<String, dynamic>? sent;
+      AuthService.instance = AuthService(
+        baseUrl: 'http://localhost/api',
+        client: MockClient((request) async {
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'data': {
+                ...journeyJson(
+                  1,
+                  'Passport',
+                  completedAt: acquired ? '2026-01-05T04:00:00Z' : null,
+                ),
+                'inventory_review_pending': [],
+              },
+              'inventory_updated': acquired,
+            }),
+            200,
+          );
+        }),
+      )..token = 'resident';
+      final saved = IdJourney.fromJson(old);
+      await tester.pumpWidget(screen([saved]));
+      await tester.pumpAndSettle();
+      expect(find.text('Have you received Passport?'), findsOneWidget);
+      await tester.tap(
+        find.text(acquired ? 'Yes, add to Inventory' : 'Not yet'),
+      );
+      await tester.pumpAndSettle();
+      expect(sent, {'step_identity': 'government_id:1', 'acquired': acquired});
+      expect(saved.inventoryReviewPending, isEmpty);
+      expect(saved.isCompleted, acquired);
+      expect(find.text('Have you received Passport?'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   test('a journey is completed only when every step is done', () {
     final done = journey(1, 'Passport', completedAt: '2026-11-09T04:00:00Z');
     expect(done.isCompleted, isTrue);

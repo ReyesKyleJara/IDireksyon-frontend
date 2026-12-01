@@ -11,6 +11,7 @@ class IdJourney {
     this.id,
     this.confirmedPlan,
     this.completedAt,
+    this.inventoryReviewPending = const [],
     this._savedTotalSteps,
     this._savedCompletedSteps,
     Set<String> completedStepIdentities = const {},
@@ -30,6 +31,7 @@ class IdJourney {
 
   /// When the last step was finished, as reported by the account API.
   DateTime? completedAt;
+  List<String> inventoryReviewPending;
 
   /// Explicit journey completion only. Confirmation and Inventory never add here.
   /// Restored from the account API; never inferred from Inventory.
@@ -60,6 +62,9 @@ class IdJourney {
           .toList();
       return IdJourney(
         id: id,
+        inventoryReviewPending: List<String>.from(
+          json['inventory_review_pending'] as List? ?? const [],
+        ),
         targetIds: names,
         targetCatalogIds: plan.targetIds,
         targetDocumentIds: plan.targetDocumentIds,
@@ -88,6 +93,7 @@ class IdJourney {
     }
     confirmedPlan = saved.confirmedPlan;
     completedAt = saved.completedAt;
+    inventoryReviewPending = saved.inventoryReviewPending;
     _savedTotalSteps = saved._savedTotalSteps;
     _savedCompletedSteps = saved._savedCompletedSteps;
     _completedStepIdentities = Set.unmodifiable(saved.completedStepIdentities);

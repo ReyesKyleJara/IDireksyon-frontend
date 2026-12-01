@@ -644,6 +644,24 @@ class AuthService extends ChangeNotifier {
     return data;
   }
 
+  Future<Map<String, dynamic>> reviewJourneyInventory(
+    int journeyId,
+    String identity, {
+    required bool acquired,
+  }) async {
+    final response = await _journeyRequest(
+      'PUT',
+      'journeys/$journeyId/inventory-review',
+      {'step_identity': identity, 'acquired': acquired},
+    );
+    final data = _journeyData(response);
+    if (response['inventory_updated'] == true) {
+      inventoryRevision++;
+      notifyListeners();
+    }
+    return data;
+  }
+
   Future<Map<String, dynamic>> undoJourneyStep(
     int journeyId,
     String identity,

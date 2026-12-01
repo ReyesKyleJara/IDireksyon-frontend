@@ -107,6 +107,37 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     });
   }
 
+  Future<void> _reviewInventoryItem(
+    IdJourney journey,
+    String identity,
+    bool acquired,
+  ) async {
+    if (_saving || journey.id == null) return;
+    setState(() => _saving = true);
+    try {
+      final saved = IdJourney.fromJson(
+        await AuthService.instance.reviewJourneyInventory(
+          journey.id!,
+          identity,
+          acquired: acquired,
+        ),
+      );
+      if (!mounted) return;
+      _applySaved(journey, saved);
+      widget.onJourneyChanged?.call();
+    } on AuthException catch (error) {
+      if (mounted) showAppError(context, error.message);
+    } on FormatException {
+      if (mounted)
+        showAppError(
+          context,
+          'Unable to update this journey. Please try again.',
+        );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _openStep(
     IdJourney journey,
     RoadmapPlanStep step, {
@@ -508,6 +539,59 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                       const SizedBox(height: 18),
                     ],
                     for (final journey in ordered) ...[
+                      if (widget.offlineUpdated == null)
+                        for (final identity in journey.inventoryReviewPending)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Have you received ${journey.confirmedPlan?.steps.where((step) => step.identity == identity).firstOrNull?.name ?? 'this ID or document'}?',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      'Confirm to add it to your Inventory. If not yet, you can continue this journey later.',
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      children: [
+                                        FilledButton(
+                                          onPressed: _saving
+                                              ? null
+                                              : () => _reviewInventoryItem(
+                                                  journey,
+                                                  identity,
+                                                  true,
+                                                ),
+                                          child: const Text(
+                                            'Yes, add to Inventory',
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: _saving
+                                              ? null
+                                              : () => _reviewInventoryItem(
+                                                  journey,
+                                                  identity,
+                                                  false,
+                                                ),
+                                          child: const Text('Not yet'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                       if (_showCompleted && journey.completedDateLabel != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
