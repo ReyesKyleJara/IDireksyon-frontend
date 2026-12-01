@@ -4,6 +4,7 @@ import 'package:idireksyon_frontend/core/theme/app_theme.dart';
 import 'package:idireksyon_frontend/features/home/home_screen.dart';
 import 'package:idireksyon_frontend/features/home/journey_banner.dart';
 import 'package:idireksyon_frontend/features/roadmap/active_journey_screen.dart';
+import 'package:idireksyon_frontend/features/roadmap/active_journey_view.dart';
 import 'package:idireksyon_frontend/features/roadmap/id_journey.dart';
 import 'package:idireksyon_frontend/features/shell/resident_app_shell.dart';
 
@@ -128,7 +129,13 @@ void main() {
     );
     expect(second.minimized, isFalse);
     expect(
-      find.text('0%'),
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is ActiveJourneyView && widget.key == ObjectKey(second),
+        ),
+        matching: find.text('0%'),
+      ),
       findsOneWidget,
     ); // Readiness is not journey completion.
     await tester.tap(find.text('Home').last);
