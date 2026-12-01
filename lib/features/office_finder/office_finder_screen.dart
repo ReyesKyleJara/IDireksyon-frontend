@@ -297,7 +297,19 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
                   sliver: SliverList.list(
                     children: [
                       if (_message != null) _messageBanner(),
-
+                      if (_position == null && !_loadingOffices)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _locating ? null : _locate,
+                            icon: const Icon(Icons.my_location_rounded),
+                            label: Text(
+                              _locating
+                                  ? 'Finding your location?'
+                                  : 'Use my location to show distances',
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 4),
                       _summaryLine(offices.length),
                     ],

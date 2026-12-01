@@ -230,6 +230,7 @@ class RoadmapJourneySections extends StatelessWidget {
     super.key,
     required this.steps,
     required this.targetKeys,
+    this.timeline = false,
     this.completed = const {},
     this.savedChoices = const [],
     this.onResolve,
@@ -243,6 +244,7 @@ class RoadmapJourneySections extends StatelessWidget {
   });
 
   final List<RoadmapPlanStep> steps;
+  final bool timeline;
   final Set<String> targetKeys, completed;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<RoadmapPlanStep>? onResolve, onComplete, onUndo;
@@ -293,6 +295,10 @@ class RoadmapJourneySections extends StatelessWidget {
           step: _requirements(step),
     };
     final preparation = targetRequirements.values.expand((items) => items);
+    final prepFinished = preparation.every(_prepared);
+    final firstPending = applications.indexWhere(
+      (step) => !completed.contains(step.identity),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -302,7 +308,10 @@ class RoadmapJourneySections extends StatelessWidget {
             number: 1,
             title: 'Prepare your requirements',
             subtitle: _preparationProgress(preparation),
-            finished: preparation.every(_prepared),
+            finished: prepFinished,
+            timeline: timeline,
+            current: !prepFinished,
+            last: applications.isEmpty,
             children: [
               for (final entry in targetRequirements.entries) ...[
                 if (targetRequirements.length > 1)
@@ -317,6 +326,21 @@ class RoadmapJourneySections extends StatelessWidget {
             step,
             index + (targetRequirements.isEmpty ? 1 : 2),
             targetKeys.contains(step.identity) ? const [] : _requirements(step),
+            current:
+                (targetRequirements.isEmpty || prepFinished) &&
+                index == firstPending,
+            last: index == applications.length - 1,
+          ),
+        if (timeline && applications.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'The suggested order is flexible.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
+            ),
           ),
       ],
     );
@@ -401,9 +425,7 @@ class RoadmapJourneySections extends StatelessWidget {
       dense: true,
       title: Text(item['name'] as String),
       subtitle: Text(action),
-      leading: prepared
-          ? const Icon(Icons.check_circle_outline, size: 20)
-          : null,
+      leading: prepared ? const _PreparedCheck() : null,
       trailing: canOpen ? const Icon(Icons.chevron_right, size: 20) : null,
       onTap: saving || !canOpen
           ? null
@@ -468,9 +490,7 @@ class RoadmapJourneySections extends StatelessWidget {
             ? '${_preparationAction(item)} · ${item.preparedItemCount} of ${item.requiredItemCount} prepared'
             : _preparationAction(item),
       ),
-      leading: prepared
-          ? const Icon(Icons.check_circle_outline, size: 20)
-          : null,
+      leading: prepared ? const _PreparedCheck() : null,
       trailing:
           choice != null &&
               onChangeChoice != null &&
@@ -509,8 +529,10 @@ class RoadmapJourneySections extends StatelessWidget {
     BuildContext context,
     RoadmapPlanStep step,
     int number,
-    List<RoadmapPlanStep> requirements,
-  ) {
+    List<RoadmapPlanStep> requirements, {
+    required bool current,
+    required bool last,
+  }) {
     final guide = step.applicationSteps;
     final guideDone = guide
         .where(
@@ -532,6 +554,9 @@ class RoadmapJourneySections extends StatelessWidget {
           ? '$guideDone of ${guide.length} guide steps completed'
           : '${guide.length} application ${guide.length == 1 ? 'step' : 'steps'}',
       finished: finished,
+      timeline: timeline,
+      current: current,
+      last: last,
       children: [
         if (requirements.isNotEmpty) ...[
           _sectionLabel(context, 'Requirements'),
@@ -543,7 +568,7 @@ class RoadmapJourneySections extends StatelessWidget {
             dense: true,
             title: Text(row['title'] as String),
             leading: completed.contains('${step.identity}:guide:${row['id']}')
-                ? const Icon(Icons.check_circle_outline, size: 20)
+                ? const _PreparedCheck(label: 'Completed')
                 : null,
             trailing: const Icon(Icons.chevron_right, size: 20),
             onTap: saving
@@ -612,8 +637,12 @@ class _RoadmapSection extends StatelessWidget {
     required this.subtitle,
     required this.finished,
     required this.children,
+    this.timeline = false,
+    this.current = false,
+    this.last = false,
   });
 
+  final bool timeline, current, last;
   final int number;
   final String title;
   final String? subtitle;
@@ -623,31 +652,169 @@ class _RoadmapSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: RoadmapCard(
-        child: ExpansionTile(
-          shape: const Border(),
-          collapsedShape: const Border(),
-          title: Text(title, style: Theme.of(context).textTheme.titleSmall),
-          subtitle: subtitle == null ? null : Text(subtitle!),
-          leading: CircleAvatar(
-            radius: 14,
-            backgroundColor: colors.primaryContainer,
-            foregroundColor: colors.onPrimaryContainer,
-            child: finished
-                ? const Icon(
-                    Icons.check_rounded,
-                    size: 16,
-                    semanticLabel: 'Completed',
-                  )
-                : Text('$number', semanticsLabel: 'Step $number'),
-          ),
-          children: children,
-        ),
+    final tile = RoadmapCard(
+      child: ExpansionTile(
+        initiallyExpanded: timeline && current,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text(title, style: Theme.of(context).textTheme.titleSmall),
+        subtitle: timeline
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    finished
+                        ? 'Completed'
+                        : current
+                        ? 'Current step'
+                        : 'Upcoming',
+                    style: TextStyle(
+                      color: finished
+                          ? Colors.green.shade700
+                          : current
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (subtitle != null && subtitle != 'Completed')
+                    Text(subtitle!),
+                ],
+              )
+            : subtitle == null
+            ? null
+            : Text(subtitle!),
+        leading: timeline
+            ? null
+            : CircleAvatar(
+                radius: 14,
+                backgroundColor: finished
+                    ? (colors.brightness == Brightness.dark
+                          ? const Color(0xFF81C995)
+                          : const Color(0xFF237A3B))
+                    : colors.primaryContainer,
+                foregroundColor: finished
+                    ? (colors.brightness == Brightness.dark
+                          ? Colors.black
+                          : Colors.white)
+                    : colors.onPrimaryContainer,
+                child: finished
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 16,
+                        semanticLabel: 'Completed',
+                      )
+                    : Text('$number', semanticsLabel: 'Step $number'),
+              ),
+        children: timeline
+            ? [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 10, 10),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: colors.outlineVariant,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children,
+                      ),
+                    ),
+                  ),
+                ),
+              ]
+            : children,
       ),
     );
+    if (!timeline)
+      return Padding(padding: const EdgeInsets.only(bottom: 10), child: tile);
+    final markerColor = finished
+        ? Colors.green.shade700
+        : current
+        ? colors.primary
+        : colors.outline;
+    return Stack(
+      children: [
+        if (!last)
+          Positioned(
+            left: 16,
+            top: 26,
+            bottom: 0,
+            child: Container(
+              width: 2,
+              color: markerColor.withValues(alpha: .55),
+            ),
+          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 34,
+              child: Center(
+                child: Container(
+                  margin: const EdgeInsets.only(top: 15),
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: finished || current ? markerColor : colors.surface,
+                    border: Border.all(color: markerColor, width: 2),
+                  ),
+                  child: finished
+                      ? const Icon(
+                          Icons.check,
+                          size: 14,
+                          color: Colors.white,
+                          semanticLabel: 'Completed',
+                        )
+                      : current
+                      ? Center(
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: tile,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
+}
+
+class _PreparedCheck extends StatelessWidget {
+  const _PreparedCheck({this.label = 'Prepared'});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    Icons.check_circle_rounded,
+    size: 22,
+    color: Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF81C995)
+        : const Color(0xFF237A3B),
+    semanticLabel: label,
+  );
 }
 
 /// The "Not sure what to apply for?" link to the ID Directory.
@@ -728,7 +895,9 @@ class _DirectoryBadge extends StatelessWidget {
         ),
         child: const SizedBox.square(
           dimension: 50,
-          child: Center(child: IdPlaceholderIcon(size: 26, color: Colors.white)),
+          child: Center(
+            child: IdPlaceholderIcon(size: 26, color: Colors.white),
+          ),
         ),
       ),
     );

@@ -503,18 +503,19 @@ class RoadmapGoalCard extends StatelessWidget {
     final ink = dark ? const Color(0xFFD9E9FF) : const Color(0xFF122342);
     final mutedInk = dark ? const Color(0xFFBDCADB) : const Color(0xFF465675);
     return Material(
-      color: dark ? const Color(0xFF203146) : const Color(0xFFEAF2FF),
-      borderRadius: BorderRadius.circular(22),
+      color: dark ? const Color(0xFF203146) : Colors.white,
+      elevation: dark ? 2 : 3,
+      shadowColor: dark ? Colors.black54 : const Color(0x33405B7A),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(
+          color: dark ? const Color(0xFF425267) : const Color(0xFFDCE5EF),
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? const [Color(0xFF1B2B3E), Color(0xFF2A4059)]
-                : const [Color(0xFFF7FAFF), Color(0xFFDCEAFF)],
-          ),
+          color: dark ? const Color(0xFF203146) : Colors.white,
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -756,7 +757,7 @@ class SuggestedJourneyStep extends StatelessWidget {
     final instruction = needsAttention
         ? 'Check availability with the issuing office before continuing.'
         : informational
-        ? 'Review the issuing institution’s instructions before continuing.'
+        ? 'Review the issuing institutionâ€™s instructions before continuing.'
         : chosenFor != null
         ? 'Chosen as a supporting option for $chosenFor.'
         : 'Suggested to get this ${recordType == 'document' ? 'document' : 'ID'} first.';

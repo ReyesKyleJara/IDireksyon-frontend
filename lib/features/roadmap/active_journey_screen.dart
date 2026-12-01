@@ -185,7 +185,9 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         content: Text(
           step.needsConfirmation
               ? '$outOfOrder${step.message} This is saved to this Roadmap only. It does not change your Inventory or checklist, and it is not an official verification.'
-              : '${outOfOrder}Mark this journey step as completed? This updates your journey progress only and does not add anything to Inventory. It does not confirm that an agency accepted or issued anything.',
+              : step.isManualPreparation
+              ? '${outOfOrder}Mark ${step.name} as prepared? This updates your journey progress.'
+              : '${outOfOrder}Confirm that you received ${step.name}? It will be added to your Inventory as acquired.',
         ),
         actions: [
           TextButton(
@@ -530,7 +532,9 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                               (journey.confirmedPlan?.journeyVersion ?? 0) >= 2,
                           completedSteps: journey.completedSteps,
                           totalSteps: journey.totalSteps,
-                          onManageInventory: journey.id == null || widget.offlineUpdated != null
+                          onManageInventory:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
                               ? null
                               : () => _manageInventory(journey),
                           title: journey.title,
@@ -547,7 +551,9 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                               ? null
                               : (step, id) =>
                                     _openStep(journey, step, guideId: id),
-                          onResolve: journey.id == null || widget.offlineUpdated != null
+                          onResolve:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
                               ? null
                               : (step) => _resolve(journey, step),
                           onResolveItem: journey.id == null
@@ -556,21 +562,31 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                                     _resolve(journey, step, itemId),
                           saving: _saving,
                           savingStep: _savingStep,
-                          onComplete: journey.id == null || widget.offlineUpdated != null
+                          onComplete:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
                               ? null
                               : (step) => _complete(journey, step),
-                          onUndo: journey.id == null || widget.offlineUpdated != null
+                          onUndo:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
                               ? null
                               : (step) => _undo(journey, step),
                           savedChoices:
                               journey.confirmedPlan?.savedChoices ?? const [],
-                          onChangeChoice: journey.id == null || widget.offlineUpdated != null
+                          onChangeChoice:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
                               ? null
                               : (choice) => _changeChoice(journey, choice),
-                          onRefresh: journey.id == null || widget.offlineUpdated != null
+                          onRefresh:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
                               ? null
                               : () => _refresh(journey),
-                          onRemove: journey.id == null || widget.offlineUpdated != null
+                          onRemove:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
                               ? null
                               : () => _remove(journey),
                         )
@@ -592,9 +608,28 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                       const SizedBox(height: 18),
                     ],
                     if (!_showCompleted && widget.offlineUpdated == null)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .surface,
+                            foregroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary,
+                            side: BorderSide(
+                              color: Theme.of(context).colorScheme.primary
+                                  .withValues(alpha: .45),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => BuildRoadmapScreen(

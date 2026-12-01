@@ -54,6 +54,48 @@ Map<String, dynamic> unresolved({bool path = false, bool empty = false}) => {
 };
 
 void main() {
+  testWidgets('conditional context and missing instructions remain visible', (
+    tester,
+  ) async {
+    final data = {
+      ...unresolved(empty: true),
+      'name': 'Civil registry copy',
+      'condition_label': 'If the original certificate cannot be read',
+      'condition_needs_review': false,
+      'accepted_ways': [
+        {
+          'way_id': 8,
+          'required_count': 1,
+          'items': [
+            {'item_id': 91, 'type': 'custom', 'name': 'Civil registry copy'},
+          ],
+        },
+      ],
+    };
+    final plan = RoadmapPlan.fromJson(
+      planData([1], [data, planStep(1, 'Target')]),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first),
+      ),
+    );
+    expect(find.text('Why this is conditional'), findsOneWidget);
+    expect(
+      find.text(
+        'This requirement applies when: If the original certificate cannot be read',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'No additional instructions are available. Check with the issuing office for details.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Change applicability answer'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   for (final copyFirst in [false, true]) {
     testWidgets(
       'saves with pending decisions and prepares evidence in Active Journey, copy first=$copyFirst',
@@ -350,65 +392,122 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-    testWidgets('linked option opens typed details while actions confirm dark=$dark', (tester) async {
-      final data = {
-        ...unresolved(),
-        'suggestions': [
-          {'type': 'document', 'id': 25, 'name': 'Civil document', 'way_id': 8},
-        ],
-        'accepted_ways': [
-          {'way_id': 8, 'required_count': 1, 'items': [
-            {'item_id': 91, 'type': 'document', 'document_id': 25, 'name': 'Civil document', 'submission_label': 'Original'},
-            {'item_id': 92, 'type': 'custom', 'name': 'School ID', 'can_confirm': true},
-          ]},
-        ],
-      };
-      final plan = RoadmapPlan.fromJson(planData([1], [data, planStep(1, 'Target')]));
-      await tester.pumpWidget(MaterialApp(
-        theme: dark ? ThemeData.dark() : ThemeData.light(),
-        home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first),
-      ));
-      expect(find.text('Choose 1 item to use'), findsOneWidget);
-      expect(find.text('Select one accepted ID or document for this requirement.'), findsOneWidget);
-      expect(find.text('2 accepted options'), findsOneWidget);
-      expect(tester.getTopLeft(find.text('Choose 1 item to use')).dy,
-          lessThan(tester.getTopLeft(find.text('2 accepted options')).dy));
-      expect(find.text('See how to request'), findsNothing);
-      await tester.tap(find.text('Civil document'));
-      await tester.pumpAndSettle();
-      final details = tester.widget<IdDetailsScreen>(find.byType(IdDetailsScreen));
-      expect(details.governmentId, 25);
-      expect(details.recordType, 'document');
-      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-      await tester.pumpAndSettle();
-      expect(find.text('Civil document'), findsOneWidget);
-      await tester.tap(find.text('School ID'));
-      await tester.pump();
-      expect(find.byType(IdDetailsScreen), findsNothing);
-      await tester.tap(find.text('Add to Journey'));
-      await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsOneWidget);
-      expect(find.byType(IdDetailsScreen), findsNothing);
-    });
+    testWidgets(
+      'linked option opens typed details while actions confirm dark=$dark',
+      (tester) async {
+        final data = {
+          ...unresolved(),
+          'suggestions': [
+            {
+              'type': 'document',
+              'id': 25,
+              'name': 'Civil document',
+              'way_id': 8,
+            },
+          ],
+          'accepted_ways': [
+            {
+              'way_id': 8,
+              'required_count': 1,
+              'items': [
+                {
+                  'item_id': 91,
+                  'type': 'document',
+                  'document_id': 25,
+                  'name': 'Civil document',
+                  'submission_label': 'Original',
+                },
+                {
+                  'item_id': 92,
+                  'type': 'custom',
+                  'name': 'School ID',
+                  'can_confirm': true,
+                },
+              ],
+            },
+          ],
+        };
+        final plan = RoadmapPlan.fromJson(
+          planData([1], [data, planStep(1, 'Target')]),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: dark ? ThemeData.dark() : ThemeData.light(),
+            home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first),
+          ),
+        );
+        expect(find.text('Choose 1 item to use'), findsOneWidget);
+        expect(
+          find.text('Select one accepted ID or document for this requirement.'),
+          findsOneWidget,
+        );
+        expect(find.text('2 accepted options'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Choose 1 item to use')).dy,
+          lessThan(tester.getTopLeft(find.text('2 accepted options')).dy),
+        );
+        expect(find.text('See how to request'), findsNothing);
+        await tester.tap(find.text('Civil document'));
+        await tester.pumpAndSettle();
+        final details = tester.widget<IdDetailsScreen>(
+          find.byType(IdDetailsScreen),
+        );
+        expect(details.governmentId, 25);
+        expect(details.recordType, 'document');
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+        expect(find.text('Civil document'), findsOneWidget);
+        await tester.tap(find.text('School ID'));
+        await tester.pump();
+        expect(find.byType(IdDetailsScreen), findsNothing);
+        await tester.tap(find.text('Add to Journey'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.byType(IdDetailsScreen), findsNothing);
+      },
+    );
   }
 
-  testWidgets('accepted items and acquisitions share one list using IDs', (tester) async {
+  testWidgets('accepted items and acquisitions share one list using IDs', (
+    tester,
+  ) async {
     final data = {
       ...unresolved(),
       'suggestions': [
-        {'type': 'government_id', 'id': 1, 'name': 'Guided ID', 'way_id': 8, 'recommended': true},
+        {
+          'type': 'government_id',
+          'id': 1,
+          'name': 'Guided ID',
+          'way_id': 8,
+          'recommended': true,
+        },
       ],
       'accepted_ways': [
-        {'way_id': 8, 'required_count': 1, 'items': [
-          for (var i = 1; i <= 18; i++)
-            {'item_id': i, 'type': 'government_id', 'government_id_id': i,
-             'name': i == 1 ? 'Guided ID' : 'Accepted $i',
-             'already_owned': i == 2, 'can_confirm': i == 2},
-        ]},
+        {
+          'way_id': 8,
+          'required_count': 1,
+          'items': [
+            for (var i = 1; i <= 18; i++)
+              {
+                'item_id': i,
+                'type': 'government_id',
+                'government_id_id': i,
+                'name': i == 1 ? 'Guided ID' : 'Accepted $i',
+                'already_owned': i == 2,
+                'can_confirm': i == 2,
+              },
+          ],
+        },
       ],
     };
-    final plan = RoadmapPlan.fromJson(planData([1], [data, planStep(1, 'Target')]));
-    await tester.pumpWidget(MaterialApp(home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first)));
+    final plan = RoadmapPlan.fromJson(
+      planData([1], [data, planStep(1, 'Target')]),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first),
+      ),
+    );
     expect(find.text('Guided ID'), findsOneWidget);
     expect(find.text('Accepted 18'), findsOneWidget);
     expect(find.text('Suggested acquisitions'), findsNothing);
@@ -422,41 +521,78 @@ void main() {
   });
 
   for (final dark in [false, true]) {
-    testWidgets('single conditional information precedes an unanswered applicability choice dark=$dark', (tester) async {
-      final data = {
-        ...unresolved(),
-        'name': 'Civil document',
-        'condition_needs_review': true,
-        'condition_label': 'The original document cannot be read.',
-        'suggestions': [],
-        'accepted_ways': [
-          {
-            'way_id': 8,
-            'required_count': 1,
-            'items': [
-              {'item_id': 91, 'type': 'custom', 'name': 'Civil document',
-               'submission_label': 'Original', 'instructions': 'Bring the readable copy.', 'can_confirm': false},
-            ],
-          },
-        ],
-      };
-      final plan = RoadmapPlan.fromJson(planData([1], [data, planStep(1, 'Target')]));
-      await tester.pumpWidget(MaterialApp(
-        theme: dark ? ThemeData.dark() : ThemeData.light(),
-        home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first),
-      ));
-      expect(find.text('Choose 1'), findsNothing);
-      expect(find.text('Accepted options'), findsNothing);
-      expect(find.text('No guided acquisitions are currently available.'), findsNothing);
-      expect(find.text('Civil document'), findsOneWidget);
-      expect(tester.getTopLeft(find.text('Bring the readable copy.')).dy,
-          lessThan(tester.getTopLeft(find.text('Does this apply to you?')).dy));
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
-      expect(tester.widgetList<RadioListTile<bool>>(find.byType(RadioListTile<bool>)).every((radio) => radio.groupValue == null), isTrue);
-      await tester.tap(find.text('Yes, this applies to me.'));
-      await tester.pump();
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNotNull);
-    });
+    testWidgets(
+      'single conditional information precedes an unanswered applicability choice dark=$dark',
+      (tester) async {
+        final data = {
+          ...unresolved(),
+          'name': 'Civil document',
+          'condition_needs_review': true,
+          'condition_label': 'The original document cannot be read.',
+          'suggestions': [],
+          'accepted_ways': [
+            {
+              'way_id': 8,
+              'required_count': 1,
+              'items': [
+                {
+                  'item_id': 91,
+                  'type': 'custom',
+                  'name': 'Civil document',
+                  'submission_label': 'Original',
+                  'instructions': 'Bring the readable copy.',
+                  'can_confirm': false,
+                },
+              ],
+            },
+          ],
+        };
+        final plan = RoadmapPlan.fromJson(
+          planData([1], [data, planStep(1, 'Target')]),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: dark ? ThemeData.dark() : ThemeData.light(),
+            home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first),
+          ),
+        );
+        expect(find.text('Choose 1'), findsNothing);
+        expect(find.text('Accepted options'), findsNothing);
+        expect(
+          find.text('No guided acquisitions are currently available.'),
+          findsNothing,
+        );
+        expect(find.text('Civil document'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Bring the readable copy.')).dy,
+          lessThan(tester.getTopLeft(find.text('Does this apply to you?')).dy),
+        );
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Continue'),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(
+          tester
+              .widgetList<RadioListTile<bool>>(find.byType(RadioListTile<bool>))
+              .every((radio) => radio.groupValue == null),
+          isTrue,
+        );
+        await tester.tap(find.text('Yes, this applies to me.'));
+        await tester.pump();
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Continue'),
+              )
+              .onPressed,
+          isNotNull,
+        );
+      },
+    );
   }
 
   for (final active in [false, true]) {
@@ -593,13 +729,15 @@ void main() {
         expect(find.text('Prepare your requirements'), findsOneWidget);
         expect(find.text('Apply for Philippine Passport'), findsOneWidget);
         expect(find.text('1 of 5 prepared'), findsOneWidget);
-        expect(appointmentRow, findsNothing);
+        expect(appointmentRow, active ? findsOneWidget : findsNothing);
         expect(find.byType(ExpansionTile), findsNWidgets(2));
         expect(find.text('Apply for Postal ID'), findsNothing);
 
-        await tester.ensureVisible(find.text('Prepare your requirements'));
-        await tester.tap(find.text('Prepare your requirements'));
-        await tester.pumpAndSettle();
+        if (!active) {
+          await tester.ensureVisible(find.text('Prepare your requirements'));
+          await tester.tap(find.text('Prepare your requirements'));
+          await tester.pumpAndSettle();
+        }
         for (final title in [
           'Confirmed Online Appointment',
           'Valid ID / Supporting Document',

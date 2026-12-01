@@ -149,7 +149,7 @@ class ActiveJourneyView extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  heroLayout ? 'Your next steps' : 'Your Roadmap',
+                  heroLayout ? 'Your roadmap' : 'Your Roadmap',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -223,6 +223,7 @@ class ActiveJourneyView extends StatelessWidget {
           ),
         if (expanded && structured) ...[
           RoadmapJourneySections(
+            timeline: true,
             steps: steps,
             targetKeys: {for (final goal in goals) goal.identity},
             completed: completedStepIdentities,

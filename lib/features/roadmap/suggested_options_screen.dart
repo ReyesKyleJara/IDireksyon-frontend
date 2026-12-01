@@ -282,6 +282,22 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
+                  if (step.conditionLabel?.trim().isNotEmpty == true) ...[
+                    Text(
+                      'Why this is conditional',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'This requirement applies when: ${step.conditionLabel!.trim()}',
+                    ),
+                    const SizedBox(height: 16),
+                  ] else if (conditional) ...[
+                    const Text(
+                      'This requirement applies only in certain circumstances. The specific condition is not available; check with the issuing office before answering.',
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (!conditional && _chooseAlternative) ...[
                     Text(
                       'Choose one way to meet this requirement.',
@@ -326,10 +342,6 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                       'Does this apply to you?',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    if (step.conditionLabel != null) ...[
-                      const SizedBox(height: 6),
-                      Text(step.conditionLabel!),
-                    ],
                     RadioListTile<bool>(
                       title: const Text('Yes, this applies to me.'),
                       value: true,
@@ -618,6 +630,17 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final id = item['document_id'];
     final requestGuide = item['request_guide'];
     final copy = item['requestable_copy'] == true;
+    final hasDetails =
+        (item['submission_label'] is String &&
+            (item['submission_label'] as String).trim().isNotEmpty) ||
+        (item['instructions'] is String &&
+            (item['instructions'] as String).trim().isNotEmpty) ||
+        owned ||
+        acquired ||
+        confirmed ||
+        option != null ||
+        time != null ||
+        cost != null;
     final showGuide =
         single &&
         document &&
@@ -736,6 +759,27 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                     ),
                   ],
                 ),
+                if (!hasDetails) ...[
+                  Text(
+                    linked
+                        ? 'Open the record details to learn more about this requirement.'
+                        : 'No additional instructions are available. Check with the issuing office for details.',
+                  ),
+                ],
+                if (linked)
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => IdDetailsScreen(
+                          governmentId: recordId,
+                          recordType: item['type'] as String,
+                          idName: item['name'] as String,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.info_outline_rounded, size: 18),
+                    label: const Text('View details'),
+                  ),
                 const SizedBox(height: 6),
                 if (!_conditional && copy && !confirmed) ...[
                   Text(

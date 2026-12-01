@@ -121,7 +121,9 @@ class OfficeMapServices {
 
   Future<LatLng> locate() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
-      throw StateError('Turn on location services, then try again.');
+      throw StateError(
+        "Turn on Location in your phone's quick settings, then try again.",
+      );
     }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -129,7 +131,7 @@ class OfficeMapServices {
     }
     if (permission == LocationPermission.deniedForever) {
       throw StateError(
-        'Allow location access in your device settings to show offices near you.',
+        'Location access is blocked. Open your phone Settings > Apps > IDireksyon > Permissions > Location, allow access while using the app, then try again.',
       );
     }
     if (permission != LocationPermission.always &&

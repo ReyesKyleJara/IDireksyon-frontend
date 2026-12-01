@@ -33,6 +33,17 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
     final onSave = widget.onSave;
     if (_saving || onSave == null) return;
     final parent = identity == widget.step.identity;
+    final guide = widget.step.applicationSteps;
+    final finishesLegacy =
+        !parent &&
+        completed &&
+        !widget.step.explicitMilestone &&
+        guide.isNotEmpty &&
+        guide.every(
+          (row) =>
+              '${widget.step.identity}:guide:${row['id']}' == identity ||
+              _completed.contains('${widget.step.identity}:guide:${row['id']}'),
+        );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -40,11 +51,13 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
         content: Text(
           parent && completed
               ? (widget.step.explicitMilestone
-                    ? 'Confirm that you finished this application milestone.'
-                    : 'Confirm that you have finished this milestone. This records its guide steps as completed too.')
+                    ? 'Confirm that you received this ID or document. It will be added to your Inventory.'
+                    : 'Confirm that you received this ID or document. It will be added to your Inventory and its guide steps will be marked completed.')
+              : finishesLegacy
+              ? 'Completing this last step will add ${widget.step.name} to your Inventory as acquired. Confirm that you received it.'
               : completed
               ? 'Record this step as done?'
-              : 'This reopens the milestone so you can continue later.',
+              : 'This reopens the milestone. Any item already added to Inventory stays there; you can update Inventory separately.',
         ),
         actions: [
           TextButton(
@@ -109,6 +122,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
   Widget _bottomAction({
     required String label,
     required VoidCallback? onPressed,
+    required bool completed,
   }) => SafeArea(
     top: false,
     child: Padding(
@@ -122,6 +136,12 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
             child: FilledButton(
               onPressed: onPressed,
               style: FilledButton.styleFrom(
+                backgroundColor: completed
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : const Color(0xFF124680),
+                foregroundColor: completed
+                    ? Theme.of(context).colorScheme.onPrimaryContainer
+                    : Colors.white,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppTheme.controlRadius),
@@ -174,6 +194,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
         ),
         bottomNavigationBar: canSave
             ? _bottomAction(
+                completed: finished,
                 label: finished ? 'Undo completion' : 'Mark as Completed',
                 onPressed: _saving ? null : () => _save(identity, !finished),
               )
@@ -262,6 +283,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
       bottomNavigationBar: !canSave || guideId != null
           ? null
           : _bottomAction(
+              completed: finished,
               label: finished
                   ? 'Undo milestone completion'
                   : 'Mark milestone completed',
