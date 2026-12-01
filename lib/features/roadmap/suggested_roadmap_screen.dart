@@ -44,19 +44,9 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
   bool get _usesPlan =>
       targetCatalogIds.isNotEmpty || widget.targetDocumentIds.isNotEmpty;
 
-  bool get _planningReady {
-    final plan = _plan;
-    return plan != null &&
-        plan.planningReady &&
-        (plan.journeyVersion >= 2 ||
-            !plan.steps.any(
-              (step) => step.isUnresolved && step.suggestions.isNotEmpty,
-            ));
-  }
-
   bool get _canConfirm =>
       !_saving &&
-      (!_usesPlan || (_planningReady && !_plan!.blocked && !_nothingToDo));
+      (!_usesPlan || (_plan?.blocked == false && !_nothingToDo));
 
   /// True once the plan shows there is nothing left to obtain.
   bool get _nothingToDo =>
@@ -205,17 +195,15 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
               ),
             ),
             RoadmapBottomBar(
-              note: (_plan == null || _planningReady) && !_nothingToDo
-                  ? null
-                  : Text(
-                      _nothingToDo
-                          ? 'You already have everything in this roadmap.'
-                          : 'Review the remaining decisions to continue.',
+              note: _nothingToDo
+                  ? Text(
+                      'You already have everything in this roadmap.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: colors.onSurfaceVariant,
                       ),
-                    ),
+                    )
+                  : null,
               action: ElevatedButton(
                 onPressed: _canConfirm ? _confirm : null,
                 style: roadmapPrimaryButtonStyle(context),
