@@ -198,6 +198,31 @@ class RoadmapCard extends StatelessWidget {
   }
 }
 
+({int prepared, int required}) roadmapPreparationCounts(
+  Iterable<RoadmapPlanStep> groups, {
+  Set<String> completed = const {},
+}) {
+  var prepared = 0;
+  var required = 0;
+  for (final group in groups) {
+    if (group.resolutionKind == 'path' ||
+        group.preparationStatus == 'not_applicable') {
+      continue;
+    }
+    if (group.preparationItems.isEmpty || group.conditionNeedsReview) {
+      required++;
+      if (group.preparationFinished ||
+          (group.isManualPreparation && completed.contains(group.identity))) {
+        prepared++;
+      }
+    } else {
+      required += group.requiredItemCount;
+      prepared += group.preparedItemCount;
+    }
+  }
+  return (prepared: prepared, required: required);
+}
+
 /// Displays the server's plan in dependency order, with preparation inside
 /// the target section or the application that needs it.
 class RoadmapJourneySections extends StatelessWidget {
@@ -208,6 +233,7 @@ class RoadmapJourneySections extends StatelessWidget {
     this.completed = const {},
     this.savedChoices = const [],
     this.onResolve,
+    this.onResolveItem,
     this.onChangeChoice,
     this.onComplete,
     this.onUndo,
@@ -220,6 +246,7 @@ class RoadmapJourneySections extends StatelessWidget {
   final Set<String> targetKeys, completed;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<RoadmapPlanStep>? onResolve, onComplete, onUndo;
+  final void Function(RoadmapPlanStep, int)? onResolveItem;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
   final ValueChanged<RoadmapPlanStep>? onOpenApplication;
   final void Function(RoadmapPlanStep, int)? onOpenGuide;
@@ -250,7 +277,8 @@ class RoadmapJourneySections extends StatelessWidget {
           item.preparationStatus != 'not_applicable',
     );
     if (applicable.isEmpty) return null;
-    return '${applicable.where(_prepared).length} of ${applicable.length} prepared';
+    final counts = roadmapPreparationCounts(applicable, completed: completed);
+    return '${counts.prepared} of ${counts.required} prepared';
   }
 
   @override
@@ -307,17 +335,93 @@ class RoadmapJourneySections extends StatelessWidget {
     List<RoadmapPlanStep> items,
   ) => [
     for (final item in items.where((item) => !_conditional(item)))
-      _requirementRow(item),
+      ..._requirementRows(item),
     if (items.any(_conditional)) ...[
       _sectionLabel(context, 'Conditional requirements'),
-      for (final item in items.where(_conditional)) _requirementRow(item),
+      for (final item in items.where(_conditional)) ..._requirementRows(item),
     ],
   ];
+
+  List<Widget> _requirementRows(RoadmapPlanStep group) {
+    if (group.conditionNeedsReview ||
+        group.preparationStatus == 'not_applicable' ||
+        group.preparationItems.isEmpty) {
+      return [_requirementRow(group)];
+    }
+
+    final items = group.preparationItems;
+    final chooseItems =
+        items.length > 1 &&
+        !items.every((item) => item['required_in_combination'] == true);
+    return [
+      if (chooseItems) _requirementRow(group),
+      for (final item in items)
+        if (!chooseItems ||
+            item['confirmed'] == true ||
+            item['copy_answer'] is bool ||
+            item['planned_identity'] != null)
+          _preparationItemRow(group, item),
+      if (!chooseItems && group.acceptedWays.length > 1 && onResolve != null)
+        ListTile(
+          dense: true,
+          title: Text('Review alternative for ${group.name}'),
+          trailing: const Icon(Icons.chevron_right, size: 20),
+          onTap: saving ? null : () => onResolve!(group),
+        ),
+    ];
+  }
+
+  Widget _preparationItemRow(RoadmapPlanStep group, Map<String, dynamic> item) {
+    final itemId = item['item_id'] as int;
+    final prepared = item['confirmed'] == true;
+    final type = item['type'];
+    final id = item['${type}_id'];
+    final hasAcquisition = group.suggestions.any(
+      (option) =>
+          option['way_id'] == group.selectedWayId &&
+          (type == 'any_valid_id' && option['type'] == 'government_id' ||
+              type == option['type'] && id == option['id']),
+    );
+    final action = prepared
+        ? 'Prepared'
+        : item['requestable_copy'] == true
+        ? (item['copy_answer'] == false
+              ? 'Required copy pending'
+              : 'Confirm if you have the required copy')
+        : item['acquisition_completed'] == true || item['can_confirm'] == true
+        ? 'Confirm item to use'
+        : item['planned_identity'] != null
+        ? 'Acquisition planned'
+        : hasAcquisition
+        ? 'See Suggested Options'
+        : 'View accepted evidence';
+    final canOpen = onResolveItem != null || onResolve != null;
+    return ListTile(
+      key: ValueKey('roadmap-preparation-${group.identity}-$itemId'),
+      dense: true,
+      title: Text(item['name'] as String),
+      subtitle: Text(action),
+      leading: prepared
+          ? const Icon(Icons.check_circle_outline, size: 20)
+          : null,
+      trailing: canOpen ? const Icon(Icons.chevron_right, size: 20) : null,
+      onTap: saving || !canOpen
+          ? null
+          : () {
+              if (onResolveItem case final open?) {
+                open(group, itemId);
+              } else {
+                onResolve!(group);
+              }
+            },
+    );
+  }
 
   String _preparationAction(RoadmapPlanStep item) {
     if (item.preparationStatus == 'not_applicable') return 'Does not apply';
     if (_prepared(item)) return 'Prepared';
     if (item.conditionNeedsReview) return 'Check if this applies';
+    if (item.decisionReason == 'alternative') return 'Choose an alternative';
     if (item.resolutionKind == 'path') return 'Choose application requirements';
     if (item.isManualPreparation && onComplete != null)
       return 'Mark as prepared';
@@ -354,18 +458,23 @@ class RoadmapJourneySections extends StatelessWidget {
         .firstOrNull;
     final action = item.isManualPreparation
         ? (prepared ? onUndo : onComplete)
-        : item.preparationStatus == 'not_applicable' && choice != null && onChangeChoice != null
-        ? (_) => onChangeChoice!(choice)
         : onResolve;
     return ListTile(
       key: ValueKey('roadmap-requirement-${item.identity}'),
       dense: true,
       title: Text(item.name),
-      subtitle: Text(_preparationAction(item)),
+      subtitle: Text(
+        item.preparationItems.length > 1
+            ? '${_preparationAction(item)} · ${item.preparedItemCount} of ${item.requiredItemCount} prepared'
+            : _preparationAction(item),
+      ),
       leading: prepared
           ? const Icon(Icons.check_circle_outline, size: 20)
           : null,
-      trailing: choice != null && onChangeChoice != null
+      trailing:
+          choice != null &&
+              onChangeChoice != null &&
+              item.preparationStatus != 'not_applicable'
           ? PopupMenuButton<void>(
               enabled: !saving,
               tooltip: 'Options for ${item.name}',

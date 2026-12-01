@@ -44,19 +44,26 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
   bool get _usesPlan =>
       targetCatalogIds.isNotEmpty || widget.targetDocumentIds.isNotEmpty;
 
-  /// A saved roadmap can't be changed later, so choices are made before saving.
-  int get _openChoices =>
-      _plan?.steps
-          .where((step) => step.isUnresolved && step.suggestions.isNotEmpty)
-          .length ??
-      0;
+  bool get _planningReady {
+    final plan = _plan;
+    return plan != null &&
+        plan.planningReady &&
+        (plan.journeyVersion >= 2 ||
+            !plan.steps.any(
+              (step) => step.isUnresolved && step.suggestions.isNotEmpty,
+            ));
+  }
+
+  bool get _canConfirm =>
+      !_saving &&
+      (!_usesPlan || (_planningReady && !_plan!.blocked && !_nothingToDo));
 
   /// True once the plan shows there is nothing left to obtain.
   bool get _nothingToDo =>
       _plan != null && _plan!.steps.every((step) => step.alreadyOwned);
 
   Future<void> _confirm() async {
-    if (_saving) return;
+    if (!_canConfirm) return;
     setState(() => _saving = true);
     try {
       final journey = IdJourney.fromJson(
@@ -95,7 +102,6 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final choices = _openChoices;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -199,31 +205,19 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
               ),
             ),
             RoadmapBottomBar(
-              note:
-                  (choices == 0 || (_plan?.journeyVersion ?? 0) >= 2) &&
-                      !_nothingToDo
+              note: (_plan == null || _planningReady) && !_nothingToDo
                   ? null
                   : Text(
                       _nothingToDo
                           ? 'You already have everything in this roadmap.'
-                          : choices == 1
-                          ? 'Make the 1 choice above to continue'
-                          : 'Make the $choices choices above to continue',
+                          : 'Review the remaining decisions to continue.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: colors.onSurfaceVariant,
                       ),
                     ),
               action: ElevatedButton(
-                onPressed:
-                    _saving ||
-                        (_usesPlan &&
-                            (_plan == null ||
-                                _plan!.blocked ||
-                                (choices > 0 && _plan!.journeyVersion < 2) ||
-                                _nothingToDo))
-                    ? null
-                    : _confirm,
+                onPressed: _canConfirm ? _confirm : null,
                 style: roadmapPrimaryButtonStyle(context),
                 child: const Text('Confirm Suggested Journey'),
               ),

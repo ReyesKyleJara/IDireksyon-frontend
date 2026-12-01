@@ -18,6 +18,7 @@ class ActiveJourneyView extends StatelessWidget {
     this.expanded = true,
     this.onOpen,
     this.onResolve,
+    this.onResolveItem,
     this.onComplete,
     this.onOpenStep,
     this.onOpenGuide,
@@ -45,6 +46,7 @@ class ActiveJourneyView extends StatelessWidget {
   final bool expanded;
   final VoidCallback? onOpen;
   final ValueChanged<RoadmapPlanStep>? onResolve;
+  final void Function(RoadmapPlanStep, int)? onResolveItem;
   final ValueChanged<RoadmapPlanStep>? onComplete;
   final ValueChanged<RoadmapPlanStep>? onOpenStep;
   final void Function(RoadmapPlanStep, int)? onOpenGuide;
@@ -226,6 +228,7 @@ class ActiveJourneyView extends StatelessWidget {
             completed: completedStepIdentities,
             savedChoices: savedChoices,
             onResolve: onResolve,
+            onResolveItem: onResolveItem,
             onChangeChoice: onChangeChoice,
             onComplete: onComplete,
             onUndo: onUndo,

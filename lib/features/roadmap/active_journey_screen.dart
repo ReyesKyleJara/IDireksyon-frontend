@@ -97,11 +97,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
 
   /// Shows a journey in its new tab right after its last step is finished.
   void _applySaved(IdJourney journey, IdJourney saved) {
-    final finishedNow = !journey.isCompleted;
+    final wasCompleted = journey.isCompleted;
     setState(() {
       journey.applyCompletion(saved);
-      if (finishedNow && journey.isCompleted) {
-        _showCompleted = true;
+      if (wasCompleted != journey.isCompleted) {
+        _showCompleted = journey.isCompleted;
         _openJourney = journey;
       }
     });
@@ -242,7 +242,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     }
   }
 
-  Future<void> _resolve(IdJourney journey, RoadmapPlanStep requested) async {
+  Future<void> _resolve(
+    IdJourney journey,
+    RoadmapPlanStep requested, [
+    int? itemId,
+  ]) async {
     if (_saving || _confirming || journey.id == null) return;
     _confirming = true;
     final auth = AuthService.instance;
@@ -268,6 +272,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         context,
         plan: plan,
         step: step,
+        preparationItemId: itemId,
       );
       if (resolution == null || !mounted || auth.token != session) return;
       setState(() {
@@ -314,7 +319,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     try {
       final saved = IdJourney.fromJson(await request());
       if (!mounted) return;
-      setState(() => journey.applyCompletion(saved));
+      _applySaved(journey, saved);
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
@@ -545,6 +550,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                           onResolve: journey.id == null || widget.offlineUpdated != null
                               ? null
                               : (step) => _resolve(journey, step),
+                          onResolveItem: journey.id == null
+                              ? null
+                              : (step, itemId) =>
+                                    _resolve(journey, step, itemId),
                           saving: _saving,
                           savingStep: _savingStep,
                           onComplete: journey.id == null || widget.offlineUpdated != null

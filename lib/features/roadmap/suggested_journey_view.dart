@@ -13,10 +13,12 @@ class SuggestedJourneyView extends StatelessWidget {
     super.key,
     required this.plan,
     this.onResolve,
+    this.onResolveItem,
     this.onChangeChoice,
   });
   final RoadmapPlan plan;
   final ValueChanged<RoadmapPlanStep>? onResolve;
+  final void Function(RoadmapPlanStep, int)? onResolveItem;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
 
   bool _isGoal(RoadmapPlanStep step) => step.type == 'government_id'
@@ -81,6 +83,17 @@ class SuggestedJourneyView extends StatelessWidget {
     final timeline = actionableSteps;
     final applications = timeline.where((step) => !step.isUnresolved).length;
     final target = plan.steps.where(_isGoal).firstOrNull;
+    final goalKeys = plan.steps
+        .where(_isGoal)
+        .map((step) => step.identity)
+        .toSet();
+    final preparation = roadmapPreparationCounts([
+      for (final step in plan.steps)
+        if (step.isUnresolved && goalKeys.contains(step.ownerKey))
+          step
+        else if (goalKeys.contains(step.identity))
+          ...step.confirmedPreparation,
+    ]);
     final pathChoices = plan.savedChoices
         .where((choice) => choice['kind'] == 'path')
         .toList();
@@ -98,7 +111,12 @@ class SuggestedJourneyView extends StatelessWidget {
           showImage: plan.targetIds.length + plan.targetDocumentIds.length == 1,
           readiness: target?.alreadyOwned == true
               ? 100
+              : plan.journeyVersion >= 3 && preparation.required > 0
+              ? (100 * preparation.prepared / preparation.required).round()
               : (target?.readiness['percentage'] as int? ?? 0),
+          progressLabel: plan.journeyVersion >= 3
+              ? 'Preparation readiness'
+              : 'Overall readiness',
           targetLabel: goalNames.length > 1
               ? 'TARGETS'
               : target?.type == 'document'
@@ -160,6 +178,7 @@ class SuggestedJourneyView extends StatelessWidget {
             },
             savedChoices: plan.savedChoices,
             onResolve: onResolve,
+            onResolveItem: onResolveItem,
             onChangeChoice: onChangeChoice,
           )
         else
