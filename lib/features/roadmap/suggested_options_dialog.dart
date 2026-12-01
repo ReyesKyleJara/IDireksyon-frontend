@@ -43,11 +43,21 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
     ),
   );
   if (option == null || !context.mounted) return null;
+  if (option['refresh_inventory'] == true) return {'refresh_inventory': true};
   return {
     'key': step.resolutionKey,
     if (path)
       'set_id': option['set_id']
-    else ...{
+    else if (option.containsKey('applies'))
+      'applies': option['applies']
+    else if (option.containsKey('item_id')) ...{
+      'item_id': option['item_id'],
+      'way_id': option['way_id'],
+      if (option.containsKey('qualifies')) 'qualifies': option['qualifies'],
+      if (option.containsKey('evidence_id'))
+        'evidence_id': option['evidence_id'],
+      if (option['unconfirm'] == true) 'unconfirm': true,
+    } else ...{
       'type': option['type'],
       'id': option['id'],
       'way_id': option['way_id'],

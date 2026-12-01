@@ -61,6 +61,7 @@ class SuggestedJourneyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final structured = plan.journeyVersion >= 2;
     final owned = plan.steps.where((step) => step.alreadyOwned).toList();
     final goalNames = plan.steps
         .where((step) => _isGoal(step) && !step.alreadyOwned)
@@ -78,6 +79,7 @@ class SuggestedJourneyView extends StatelessWidget {
         )
         .toList();
     final timeline = actionableSteps;
+    final applications = timeline.where((step) => !step.isUnresolved).length;
     final target = plan.steps.where(_isGoal).firstOrNull;
     final pathChoices = plan.savedChoices
         .where((choice) => choice['kind'] == 'path')
@@ -88,7 +90,10 @@ class SuggestedJourneyView extends StatelessWidget {
         RoadmapGoalCard(
           title: goals,
           goals: goalNames,
-          stepCount: timeline.length,
+          stepCount: structured ? applications : timeline.length,
+          stepLabel: structured
+              ? '$applications ${applications == 1 ? 'application' : 'applications'}'
+              : null,
           imageUrl: target?.imageUrl,
           showImage: plan.targetIds.length + plan.targetDocumentIds.length == 1,
           readiness: target?.alreadyOwned == true
@@ -112,22 +117,24 @@ class SuggestedJourneyView extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         const SizedBox(height: 6),
-        for (final step in setupCards) ...[
-          JourneyResolutionCard(
-            key: ValueKey(step.identity),
-            step: step,
-            onOptions: onResolve == null ? null : () => onResolve!(step),
+        if (!structured) ...[
+          for (final step in setupCards) ...[
+            JourneyResolutionCard(
+              key: ValueKey(step.identity),
+              step: step,
+              onOptions: onResolve == null ? null : () => onResolve!(step),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Semantics(
+            header: true,
+            child: const Text(
+              'Your next steps',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
         ],
-        Semantics(
-          header: true,
-          child: const Text(
-            'Your next steps',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-          ),
-        ),
-        const SizedBox(height: 14),
         if (plan.blocked)
           Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -145,70 +152,79 @@ class SuggestedJourneyView extends StatelessWidget {
               ),
             ),
           ),
-        for (var i = 0; i < timeline.length; i++)
-          if (timeline[i].isUnresolved)
-            JourneyResolutionCard(
-              key: ValueKey(timeline[i].identity),
-              step: timeline[i],
-              number: i + 1,
-              isLast: i == timeline.length - 1,
-              neededFor: _neededFor(timeline[i], goalNames),
-              onOptions: onResolve == null
-                  ? null
-                  : () => onResolve!(timeline[i]),
-            )
-          else
-            _ExpandableJourneyStep(
-              key: ValueKey('journey-group-${timeline[i].identity}'),
-              step: timeline[i],
-              expandable:
-                  _isGoal(timeline[i]) &&
-                  timeline[i].applicationSteps.isNotEmpty,
-              targetBuilder: (expanded, toggle) => SuggestedJourneyStep(
-                key: ValueKey(
-                  'suggested-step-${timeline[i].type}-${timeline[i].id}',
-                ),
+        if (structured)
+          RoadmapJourneySections(
+            steps: plan.steps,
+            targetKeys: {
+              for (final step in plan.steps.where(_isGoal)) step.identity,
+            },
+            savedChoices: plan.savedChoices,
+            onResolve: onResolve,
+            onChangeChoice: onChangeChoice,
+          )
+        else
+          for (var i = 0; i < timeline.length; i++)
+            if (timeline[i].isUnresolved)
+              JourneyResolutionCard(
+                key: ValueKey(timeline[i].identity),
+                step: timeline[i],
                 number: i + 1,
-                name: timeline[i].name,
-                recordId: timeline[i].id,
-                recordType: timeline[i].type,
-                processingTime: timeline[i].processingTime,
-                relationship: _relationship(timeline[i]),
-                planStep: timeline[i],
-                chosenFor: _choiceFor(timeline[i]) == null
-                    ? null
-                    : plan.steps
-                          .where(
-                            (step) =>
-                                step.identity ==
-                                _choiceFor(timeline[i])!['owner_key'],
-                          )
-                          .firstOrNull
-                          ?.name,
-                onChangeChoice:
-                    _choiceFor(timeline[i]) == null || onChangeChoice == null
-                    ? null
-                    : () => onChangeChoice!(_choiceFor(timeline[i])!),
-                isGoal: _isGoal(timeline[i]),
                 isLast: i == timeline.length - 1,
-                needsAttention: timeline[i].blocked,
-                informational: timeline[i].isInformational,
-                earlierSteps: actionableSteps
-                    .takeWhile((step) => step.identity != timeline[i].identity)
-                    .where((step) => !_isGoal(step))
-                    .length,
-                onTap:
-                    _isGoal(timeline[i]) &&
-                        timeline[i].applicationSteps.isNotEmpty
-                    ? toggle
-                    : null,
-                expanded:
-                    _isGoal(timeline[i]) &&
-                        timeline[i].applicationSteps.isNotEmpty
-                    ? expanded
-                    : null,
+                neededFor: _neededFor(timeline[i], goalNames),
+                onOptions: onResolve == null
+                    ? null
+                    : () => onResolve!(timeline[i]),
+              )
+            else
+              _ExpandableJourneyStep(
+                key: ValueKey('journey-group-${timeline[i].identity}'),
+                step: timeline[i],
+                expandable: timeline[i].applicationSteps.isNotEmpty,
+                targetBuilder: (expanded, toggle) => SuggestedJourneyStep(
+                  key: ValueKey(
+                    'suggested-step-${timeline[i].type}-${timeline[i].id}',
+                  ),
+                  number: i + 1,
+                  name: timeline[i].applicationSteps.isNotEmpty
+                      ? 'Apply for ${timeline[i].name}'
+                      : timeline[i].name,
+                  recordId: timeline[i].id,
+                  recordType: timeline[i].type,
+                  processingTime: timeline[i].processingTime,
+                  relationship: _relationship(timeline[i]),
+                  planStep: timeline[i],
+                  chosenFor: _choiceFor(timeline[i]) == null
+                      ? null
+                      : plan.steps
+                            .where(
+                              (step) =>
+                                  step.identity ==
+                                  _choiceFor(timeline[i])!['owner_key'],
+                            )
+                            .firstOrNull
+                            ?.name,
+                  onChangeChoice:
+                      _choiceFor(timeline[i]) == null || onChangeChoice == null
+                      ? null
+                      : () => onChangeChoice!(_choiceFor(timeline[i])!),
+                  isGoal: _isGoal(timeline[i]),
+                  isLast: i == timeline.length - 1,
+                  needsAttention: timeline[i].blocked,
+                  informational: timeline[i].isInformational,
+                  earlierSteps: actionableSteps
+                      .takeWhile(
+                        (step) => step.identity != timeline[i].identity,
+                      )
+                      .where((step) => !_isGoal(step))
+                      .length,
+                  onTap: timeline[i].applicationSteps.isNotEmpty
+                      ? toggle
+                      : null,
+                  expanded: timeline[i].applicationSteps.isNotEmpty
+                      ? expanded
+                      : null,
+                ),
               ),
-            ),
       ],
     );
   }
@@ -349,20 +365,20 @@ class JourneyResolutionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              step.needsConfirmation
-                  ? 'PLEASE CONFIRM'
-                  : step.isManualPreparation
-                  ? 'MANUAL PREPARATION'
-                  : 'YOUR CHOICE',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: .7,
-                color: colors.primary,
+            if (step.needsConfirmation || step.isManualPreparation) ...[
+              Text(
+                step.needsConfirmation
+                    ? 'PLEASE CONFIRM'
+                    : 'MANUAL PREPARATION',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: .7,
+                  color: colors.primary,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
+              const SizedBox(height: 4),
+            ],
             Text(
               step.name,
               style: const TextStyle(
@@ -449,6 +465,8 @@ class RoadmapGoalCard extends StatelessWidget {
     this.showImage = true,
     this.readiness = 0,
     this.targetLabel = 'TARGET ID',
+    this.progressLabel = 'Overall readiness',
+    this.stepLabel,
   });
   final String title;
   final int stepCount;
@@ -457,6 +475,8 @@ class RoadmapGoalCard extends StatelessWidget {
   final bool showImage;
   final int readiness;
   final String targetLabel;
+  final String progressLabel;
+  final String? stepLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -545,7 +565,8 @@ class RoadmapGoalCard extends StatelessWidget {
                           Text(title, style: nameStyle),
                         const SizedBox(height: 6),
                         Text(
-                          '$stepCount ${stepCount == 1 ? 'step' : 'steps'} to complete',
+                          stepLabel ??
+                              '$stepCount ${stepCount == 1 ? 'step' : 'steps'} to complete',
                           style: TextStyle(
                             fontSize: compact ? 10.5 : 12,
                             height: 1.3,
@@ -570,7 +591,7 @@ class RoadmapGoalCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Overall readiness',
+                          progressLabel,
                           style: TextStyle(
                             fontSize: compact ? 10.5 : 13,
                             height: 1.2,
@@ -834,7 +855,7 @@ class SuggestedJourneyStep extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (isGoal && (recordId != null || expanded != null))
+                      if ((isGoal && recordId != null) || expanded != null)
                         Icon(
                           expanded == null
                               ? Icons.chevron_right_rounded

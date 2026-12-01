@@ -6,7 +6,8 @@ String? displayProcessingTime(String? text) {
 
 class RoadmapPlan {
   RoadmapPlan.fromJson(Map<String, dynamic> json)
-    : targetIds = List<int>.from(json['target_government_id_ids'] as List),
+    : journeyVersion = json['journey_version'] as int? ?? 0,
+      targetIds = List<int>.from(json['target_government_id_ids'] as List),
       targetDocumentIds = List<int>.from(
         json['target_document_ids'] as List? ?? const [],
       ),
@@ -33,6 +34,7 @@ class RoadmapPlan {
     }
   }
 
+  final int journeyVersion;
   final List<int> targetIds;
   final List<int> targetDocumentIds;
   final List<RoadmapPlanStep> steps;
@@ -48,7 +50,33 @@ class RoadmapPlanStep {
       id = json['id'] as int,
       name = json['name'] as String,
       hasJourneyContent =
-          json['journey_version'] == 1 || json['journey_path'] is Map,
+          json['journey_version'] is int || json['journey_path'] is Map,
+      explicitMilestone = (json['journey_version'] as int? ?? 0) >= 2,
+      preparationStatus = json['preparation_status'] as String?,
+      conditionLabel = json['condition_label'] as String?,
+      conditionNeedsReview = json['condition_needs_review'] == true,
+      confirmedPreparation =
+          (json['confirmed_preparation'] as List? ?? const [])
+              .whereType<Map>()
+              .map(
+                (row) => RoadmapPlanStep.fromJson({
+                  'type': 'unresolved_requirement',
+                  'id': row['group_id'],
+                  'resolution_key': row['key'],
+                  'message': '',
+                  'blocked': false,
+                  'selected': false,
+                  'issues': const [],
+                  'prerequisites': const [],
+                  'prerequisite_readiness': const {
+                    'satisfied': 0,
+                    'total': 0,
+                    'manual': 0,
+                  },
+                  ...Map<String, dynamic>.from(row),
+                }),
+              )
+              .toList(),
       journeyPath = json['journey_path'] is Map
           ? Map<String, dynamic>.from(json['journey_path'])
           : const {},
@@ -68,6 +96,10 @@ class RoadmapPlanStep {
       message = json['message'] as String?,
       suggestions = (json['suggestions'] as List? ?? const [])
           .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+      acceptedWays = (json['accepted_ways'] as List? ?? const [])
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
           .toList(),
       guidanceMode = json['guidance_mode'] as String? ?? 'guided',
       _applicationSteps = (json['application_steps'] as List? ?? const [])
@@ -124,7 +156,11 @@ class RoadmapPlanStep {
     }
   }
 
-  final bool hasJourneyContent;
+  final bool hasJourneyContent, explicitMilestone, conditionNeedsReview;
+  final String? preparationStatus, conditionLabel;
+  final List<RoadmapPlanStep> confirmedPreparation;
+  bool get preparationFinished =>
+      preparationStatus == 'satisfied' || preparationStatus == 'not_applicable';
   final Map<String, dynamic> journeyPath;
   final String type, name, guidanceMode;
   final String? imageUrl;
@@ -135,6 +171,7 @@ class RoadmapPlanStep {
       ownerKey,
       catalogNotice;
   final List<Map<String, dynamic>> suggestions;
+  final List<Map<String, dynamic>> acceptedWays;
   final List<Map<String, dynamic>>? _applicationSteps;
   List<Map<String, dynamic>>? previewApplicationSteps;
   bool hasRequestMethods = false;
@@ -201,6 +238,7 @@ List<RoadmapPlanStep> waitingOnSteps(
       (item) =>
           item.isUnresolved &&
           item.ownerKey == step.identity &&
+          !item.preparationFinished &&
           (!item.isManualPreparation || !completed.contains(item.identity)),
     ),
   );

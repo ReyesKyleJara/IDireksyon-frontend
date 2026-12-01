@@ -9,6 +9,7 @@ import '../../models/roadmap_plan.dart';
 import '../shell/resident_app_shell.dart';
 import 'build_roadmap_screen.dart';
 import 'id_journey.dart';
+import '../profile/manage_inventory_screen.dart';
 import 'journey_step_screen.dart';
 import 'roadmap_plan_panel.dart';
 import 'roadmap_widgets.dart';
@@ -106,13 +107,18 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     });
   }
 
-  Future<void> _openStep(IdJourney journey, RoadmapPlanStep step) async {
+  Future<void> _openStep(
+    IdJourney journey,
+    RoadmapPlanStep step, {
+    int? guideId,
+  }) async {
     if (_saving || journey.id == null) return;
     final session = AuthService.instance.token;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => JourneyStepScreen(
           step: step,
+          guideId: guideId,
           completedIdentities: journey.completedStepIdentities,
           onSave: widget.offlineUpdated != null
               ? null
@@ -253,6 +259,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       setState(() => journey.applyCompletion(IdJourney.fromJson(row)));
       final plan = journey.confirmedPlan;
       final step = plan?.steps
+          .expand((item) => [item, ...item.confirmedPreparation])
           .where((item) => item.identity == requested.identity)
           .firstOrNull;
       if (step == null || step.isManualPreparation || plan == null) return;
@@ -268,7 +275,9 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         _savingStep = step.identity;
       });
       final saved = IdJourney.fromJson(
-        await auth.resolveJourneyStep(journey.id!, resolution),
+        resolution['refresh_inventory'] == true
+            ? await auth.refreshJourney(journey.id!)
+            : await auth.resolveJourneyStep(journey.id!, resolution),
       );
       if (!mounted || auth.token != session) return;
       _applySaved(journey, saved);
@@ -369,6 +378,18 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     );
   }
 
+  Future<void> _manageInventory(IdJourney journey) async {
+    if (_saving || _confirming || journey.id == null) return;
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
+    );
+    if (updated != true || !mounted) return;
+    await _save(
+      journey,
+      () => AuthService.instance.refreshJourney(journey.id!),
+    );
+  }
+
   Future<void> _refresh(IdJourney journey) async {
     if (!await _ask(
           'Review updated Roadmap?',
@@ -432,7 +453,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         : [open, ...shown.where((item) => item != open)];
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+        padding: EdgeInsets.zero,
         children: [
           if (widget.offlineUpdated != null) ...[
             Text(
@@ -441,105 +462,146 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
             const SizedBox(height: 12),
           ],
           JourneyHeader(
+            edgeToEdge: true,
             showCompleted: _showCompleted,
             inProgress: inProgress.length,
             completed: completed.length,
             onChanged: (value) => setState(() => _showCompleted = value),
           ),
-          const SizedBox(height: 10),
-          const RoadmapSuggestionNotice(),
-          const SizedBox(height: 20),
-          if (shown.isEmpty) ...[
-            JourneyLogEmpty(
-              title: _showCompleted
-                  ? 'No completed journeys yet'
-                  : 'No journeys in progress',
-              message: _showCompleted
-                  ? 'Journeys you finish will be saved here.'
-                  : 'Start a new journey whenever you need another ID or document.',
-            ),
-            const SizedBox(height: 18),
-          ],
-          for (final journey in ordered) ...[
-            if (_showCompleted && journey.completedDateLabel != null)
+          Stack(
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 60,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF1D4F86),
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(18),
+                    ),
+                  ),
+                ),
+              ),
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  'Completed ${journey.completedDateLabel}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (shown.isEmpty) ...[
+                      JourneyLogEmpty(
+                        title: _showCompleted
+                            ? 'No completed journeys yet'
+                            : 'No journeys in progress',
+                        message: _showCompleted
+                            ? 'Journeys you finish will be saved here.'
+                            : 'Start a new journey whenever you need another ID or document.',
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+                    for (final journey in ordered) ...[
+                      if (_showCompleted && journey.completedDateLabel != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            'Completed ${journey.completedDateLabel}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      if (journey.confirmedPlan != null ||
+                          (journey.targetCatalogIds.isEmpty &&
+                              journey.targetDocumentIds.isEmpty))
+                        ActiveJourneyView(
+                          key: ObjectKey(journey),
+                          heroLayout: true,
+                          structured:
+                              (journey.confirmedPlan?.journeyVersion ?? 0) >= 2,
+                          completedSteps: journey.completedSteps,
+                          totalSteps: journey.totalSteps,
+                          onManageInventory: journey.id == null || widget.offlineUpdated != null
+                              ? null
+                              : () => _manageInventory(journey),
+                          title: journey.title,
+                          steps: journey.confirmedPlan?.steps ?? const [],
+                          fallbackTitles: journey.targetIds,
+                          completedStepIdentities:
+                              journey.completedStepIdentities,
+                          expanded: journey == open,
+                          onOpen: () => _open(journey),
+                          onOpenStep: journey.id == null
+                              ? null
+                              : (step) => _openStep(journey, step),
+                          onOpenGuide: journey.id == null
+                              ? null
+                              : (step, id) =>
+                                    _openStep(journey, step, guideId: id),
+                          onResolve: journey.id == null || widget.offlineUpdated != null
+                              ? null
+                              : (step) => _resolve(journey, step),
+                          saving: _saving,
+                          savingStep: _savingStep,
+                          onComplete: journey.id == null || widget.offlineUpdated != null
+                              ? null
+                              : (step) => _complete(journey, step),
+                          onUndo: journey.id == null || widget.offlineUpdated != null
+                              ? null
+                              : (step) => _undo(journey, step),
+                          savedChoices:
+                              journey.confirmedPlan?.savedChoices ?? const [],
+                          onChangeChoice: journey.id == null || widget.offlineUpdated != null
+                              ? null
+                              : (choice) => _changeChoice(journey, choice),
+                          onRefresh: journey.id == null || widget.offlineUpdated != null
+                              ? null
+                              : () => _refresh(journey),
+                          onRemove: journey.id == null || widget.offlineUpdated != null
+                              ? null
+                              : () => _remove(journey),
+                        )
+                      else if (journey == open)
+                        RoadmapPlanPanel(
+                          key: ObjectKey(journey),
+                          targetIds: journey.targetCatalogIds,
+                          targetDocumentIds: journey.targetDocumentIds,
+                          activeJourneyTitle: journey.title,
+                          completedStepIdentities:
+                              journey.completedStepIdentities,
+                        )
+                      else
+                        TextButton.icon(
+                          onPressed: () => _open(journey),
+                          icon: const Icon(Icons.alt_route_rounded, size: 18),
+                          label: Text(journey.title),
+                        ),
+                      const SizedBox(height: 18),
+                    ],
+                    if (!_showCompleted && widget.offlineUpdated == null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => BuildRoadmapScreen(
+                                existingJourneys: _journeys,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('Add another ID journey'),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            if (journey.confirmedPlan != null ||
-                (journey.targetCatalogIds.isEmpty &&
-                    journey.targetDocumentIds.isEmpty))
-              ActiveJourneyView(
-                key: ObjectKey(journey),
-                title: journey.title,
-                steps: journey.confirmedPlan?.steps ?? const [],
-                fallbackTitles: journey.targetIds,
-                completedStepIdentities: journey.completedStepIdentities,
-                expanded: journey == open,
-                onOpen: () => _open(journey),
-                onOpenStep: journey.id == null
-                    ? null
-                    : (step) => _openStep(journey, step),
-                onResolve: journey.id == null || widget.offlineUpdated != null
-                    ? null
-                    : (step) => _resolve(journey, step),
-                saving: _saving,
-                savingStep: _savingStep,
-                onComplete: journey.id == null || widget.offlineUpdated != null
-                    ? null
-                    : (step) => _complete(journey, step),
-                onUndo: journey.id == null || widget.offlineUpdated != null
-                    ? null
-                    : (step) => _undo(journey, step),
-                savedChoices: journey.confirmedPlan?.savedChoices ?? const [],
-                onChangeChoice:
-                    journey.id == null || widget.offlineUpdated != null
-                    ? null
-                    : (choice) => _changeChoice(journey, choice),
-                onRefresh: journey.id == null || widget.offlineUpdated != null
-                    ? null
-                    : () => _refresh(journey),
-                onRemove: journey.id == null || widget.offlineUpdated != null
-                    ? null
-                    : () => _remove(journey),
-              )
-            else if (journey == open)
-              RoadmapPlanPanel(
-                key: ObjectKey(journey),
-                targetIds: journey.targetCatalogIds,
-                targetDocumentIds: journey.targetDocumentIds,
-                activeJourneyTitle: journey.title,
-                completedStepIdentities: journey.completedStepIdentities,
-              )
-            else
-              TextButton.icon(
-                onPressed: () => _open(journey),
-                icon: const Icon(Icons.alt_route_rounded, size: 18),
-                label: Text(journey.title),
-              ),
-            const SizedBox(height: 18),
-          ],
-          if (!_showCompleted && widget.offlineUpdated == null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        BuildRoadmapScreen(existingJourneys: _journeys),
-                  ),
-                ),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add another ID journey'),
-              ),
-            ),
+            ],
+          ),
         ],
       ),
     );

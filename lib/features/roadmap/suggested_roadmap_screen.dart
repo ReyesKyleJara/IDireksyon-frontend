@@ -1,4 +1,5 @@
 import '../../core/widgets/app_error_dialog.dart';
+
 import 'package:flutter/material.dart';
 
 import 'active_journey_screen.dart';
@@ -81,7 +82,10 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
       }
     } on FormatException {
       if (mounted) {
-        showAppError(context, 'The server returned unexpected journey data. Please try again.');
+        showAppError(
+          context,
+          'The server returned unexpected journey data. Please try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -195,7 +199,9 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
               ),
             ),
             RoadmapBottomBar(
-              note: choices == 0 && !_nothingToDo
+              note:
+                  (choices == 0 || (_plan?.journeyVersion ?? 0) >= 2) &&
+                      !_nothingToDo
                   ? null
                   : Text(
                       _nothingToDo
@@ -214,7 +220,7 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
                         (_usesPlan &&
                             (_plan == null ||
                                 _plan!.blocked ||
-                                choices > 0 ||
+                                (choices > 0 && _plan!.journeyVersion < 2) ||
                                 _nothingToDo))
                     ? null
                     : _confirm,

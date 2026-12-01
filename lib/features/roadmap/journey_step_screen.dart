@@ -10,12 +10,14 @@ class JourneyStepScreen extends StatefulWidget {
   const JourneyStepScreen({
     super.key,
     required this.step,
-    required this.completedIdentities,
-    required this.onSave,
+    this.completedIdentities = const {},
+    this.onSave,
+    this.guideId,
   });
 
   final RoadmapPlanStep step;
   final Set<String> completedIdentities;
+  final int? guideId;
   final Future<Set<String>> Function(String identity, bool completed)? onSave;
 
   @override
@@ -27,7 +29,8 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
   bool _saving = false;
 
   Future<void> _save(String identity, bool completed) async {
-    if (_saving) return;
+    final onSave = widget.onSave;
+    if (_saving || onSave == null) return;
     final parent = identity == widget.step.identity;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -35,7 +38,9 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
         title: Text(completed ? 'Mark as completed?' : 'Undo completion?'),
         content: Text(
           parent && completed
-              ? 'Confirm that you have finished this milestone. This records its guide steps as completed too.'
+              ? (widget.step.explicitMilestone
+                    ? 'Confirm that you finished this application milestone.'
+                    : 'Confirm that you have finished this milestone. This records its guide steps as completed too.')
               : completed
               ? 'Record this step as done?'
               : 'This reopens the milestone so you can continue later.',
@@ -55,7 +60,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _saving = true);
     try {
-      final saved = await widget.onSave!(identity, completed);
+      final saved = await onSave(identity, completed);
       if (mounted) setState(() => _completed = {...saved});
     } catch (_) {
       if (mounted) {
@@ -69,11 +74,16 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
   @override
   Widget build(BuildContext context) {
     final step = widget.step;
-    // Preview-only application steps from old APIs are never writable.
-    final guide = (step.journeyPath['guide'] as List? ?? const [])
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList();
+    final canSave = widget.onSave != null;
+    final fullGuide = canSave
+        ? (step.journeyPath['guide'] as List? ?? const [])
+              .whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .toList()
+        : step.applicationSteps;
+    final guide = widget.guideId == null
+        ? fullGuide
+        : fullGuide.where((row) => row['id'] == widget.guideId).toList();
     final done = guide
         .where(
           (row) => _completed.contains('${step.identity}:guide:${row['id']}'),
@@ -97,13 +107,14 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  guide.isEmpty
-                      ? 'Prepare this milestone using the available guide.'
-                      : '$done of ${guide.length} application steps completed',
-                  style: TextStyle(color: colors.onSurfaceVariant),
-                ),
-                if (guide.isNotEmpty) ...[
+                if (canSave && widget.guideId == null)
+                  Text(
+                    guide.isEmpty
+                        ? 'Prepare this milestone using the available guide.'
+                        : '$done of ${guide.length} application steps completed',
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                if (canSave && widget.guideId == null && guide.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   LinearProgressIndicator(
                     value: done / guide.length,
@@ -119,6 +130,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                         governmentId: step.id,
                         recordType: step.type,
                         idName: step.name,
+                        showRequestMethodsFirst: step.type == 'document',
                       ),
                     ),
                   ),
@@ -138,7 +150,9 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        'Open the guide above to review the available information. Mark this milestone complete when you have finished.',
+                        canSave
+                            ? 'Open the guide above to review the available information. Mark this milestone complete when you have finished.'
+                            : 'Open the record details to review the available guidance.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: colors.onSurfaceVariant),
                       ),
@@ -147,6 +161,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                 : GuideSteps(
                     steps: guide,
                     singleExpanded: true,
+                    expandFirst: widget.guideId != null,
                     showHeading: false,
                     path: step.journeyPath,
                     completedIds: {
@@ -158,7 +173,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                           row['id'] as int,
                     },
                     saving: _saving,
-                    onToggleCompleted: widget.onSave == null
+                    onToggleCompleted: !canSave
                         ? null
                         : (id) {
                             final identity = '${step.identity}:guide:$id';
@@ -168,14 +183,18 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: widget.onSave == null
+      bottomNavigationBar: !canSave || widget.guideId != null
           ? null
           : SafeArea(
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 child: FilledButton(
-                  onPressed: _saving
+                  onPressed:
+                      _saving ||
+                          (step.explicitMilestone &&
+                              !finished &&
+                              done < guide.length)
                       ? null
                       : () => _save(step.identity, !finished),
                   child: Text(

@@ -21,13 +21,14 @@ class GuideSteps extends StatefulWidget {
     this.saving = false,
     this.singleExpanded = false,
     this.showHeading = true,
+    this.expandFirst = false,
   });
 
   final List<Map<String, dynamic>> steps;
   final Set<int> completedIds;
   final ValueChanged<int>? onToggleCompleted;
   final bool saving;
-  final bool singleExpanded, showHeading;
+  final bool singleExpanded, showHeading, expandFirst;
 
   /// The selected application type: its requirements, fees, offices, etc.
   final Map<String, dynamic> path;
@@ -40,7 +41,9 @@ class GuideSteps extends StatefulWidget {
 }
 
 class _GuideStepsState extends State<GuideSteps> {
-  final _open = <int>{};
+  late final _open = <int>{
+    if (widget.expandFirst && widget.steps.isNotEmpty) 0,
+  };
 
   static List<Map<String, dynamic>> _maps(dynamic value) => value is List
       ? value

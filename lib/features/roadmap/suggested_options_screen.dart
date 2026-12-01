@@ -6,6 +6,9 @@ import '../../core/api_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/catalog_image.dart';
 import '../../models/roadmap_plan.dart';
+import '../../services/api_service.dart';
+import '../ids/id_details_screen.dart';
+import '../profile/manage_inventory_screen.dart';
 import 'roadmap_widgets.dart';
 
 /// Full-page chooser for one unresolved requirement, such as the accepted ID a
@@ -28,6 +31,55 @@ class SuggestedOptionsScreen extends StatefulWidget {
 class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
   var _showOtherOptions = false;
   var _showPossibleIds = false;
+  bool? _applies;
+  final Map<int, bool> _guides = {};
+  final Map<String, String> _images = {};
+
+  @override
+  void initState() {
+    super.initState();
+    final types = widget.step.acceptedWays
+        .expand((way) => (way['items'] as List? ?? const []).whereType<Map>())
+        .map((item) => item['type'])
+        .toSet();
+    for (final type in ['government_id', 'document']) {
+      if (!types.contains(type)) continue;
+      final request = type == 'document'
+          ? ApiService.getDocuments()
+          : ApiService.getGovernmentIds();
+      request
+          .then((records) {
+            if (!mounted) return;
+            setState(() {
+              for (final record in records) {
+                if (record.imageUrl != null)
+                  _images['$type:${record.raw['id']}'] = record.imageUrl!;
+              }
+            });
+          })
+          .catchError((_) {});
+    }
+    for (final way in widget.step.acceptedWays) {
+      for (final item in (way['items'] as List? ?? const []).whereType<Map>()) {
+        final id = item['document_id'];
+        if (widget.step.acceptedWays.length == 1 &&
+            (way['items'] as List).length == 1 &&
+            item['type'] == 'document' &&
+            id is int &&
+            !_guides.containsKey(id)) {
+          _guides[id] = false;
+          ApiService.getDocument(id)
+              .then((detail) {
+                if (mounted)
+                  setState(
+                    () => _guides[id] = detail.requestMethods.isNotEmpty,
+                  );
+              })
+              .catchError((_) {});
+        }
+      }
+    }
+  }
 
   RoadmapPlanStep get step => widget.step;
   bool get _path => step.resolutionKind == 'path';
@@ -97,16 +149,52 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         ? 'One more ID for ${owner?.name ?? 'this application'}'
         : _path
         ? 'Choose Application Requirements'
+        : step.acceptedWays.isNotEmpty || step.conditionNeedsReview
+        ? step.name
         : 'Suggested ${noun.many} for ${owner?.name ?? 'this target'}';
     final subtitle = manualIdOption != null
         ? 'Your birth certificate needs to be paired with one government-issued ID.'
         : _path
         ? 'Choose the applicant checklist that fits you for $journey.'
+        : step.acceptedWays.isNotEmpty || step.conditionNeedsReview
+        ? (step.preparationFinished
+              ? 'Review what you prepared.'
+              : step.message ?? '')
         : step.remainingCount > 1
         ? 'You still need ${step.remainingCount} accepted ${noun.one == 'ID' ? 'IDs' : '${noun.one}s'} from one accepted combination before continuing $journey.'
         : 'You still need an accepted ${noun.one} before continuing $journey.';
 
+    final conditional = step.conditionNeedsReview;
+    final single =
+        step.acceptedWays.length == 1 &&
+        (step.acceptedWays.first['items'] as List? ?? const []).length == 1;
+    final singleWay = single ? step.acceptedWays.first : null;
+    final singleItem = single
+        ? (singleWay!['items'] as List).first as Map
+        : null;
+    final manual = singleItem != null && _isManualTask(singleWay!, singleItem);
+
     return Scaffold(
+      bottomNavigationBar: conditional || (manual && !step.preparationFinished)
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: conditional
+                        ? (_applies == null
+                              ? null
+                              : () => Navigator.pop(context, {
+                                  'applies': _applies,
+                                }))
+                        : () => _confirmItem(singleWay!, singleItem!),
+                    child: Text(conditional ? 'Continue' : 'Mark as prepared'),
+                  ),
+                ),
+              ),
+            )
+          : null,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         toolbarHeight: 48,
@@ -131,6 +219,13 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (conditional) ...[
+                    Text(
+                      'Conditional Requirement',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Text(
                     title,
                     style: TextStyle(
@@ -141,21 +236,61 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                       color: colors.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.4,
-                      color: colors.onSurface,
+                  if (!single && !conditional && step.acceptedWays.isEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        color: colors.onSurface,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (step.suggestions.isEmpty)
-                    const Text(
-                      'No guided options are currently available. Check the target’s guide or issuing office.',
+                  ],
+                  const SizedBox(height: 16),
+                  if (step.acceptedWays.isNotEmpty) ...[
+                    for (
+                      var index = 0;
+                      index < step.acceptedWays.length;
+                      index++
+                    )
+                      _acceptedWay(step.acceptedWays[index], index),
+                  ],
+                  if (conditional) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      'Does this apply to you?',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                  if (manualIdOption != null) ...[
+                    if (step.conditionLabel != null) ...[
+                      const SizedBox(height: 6),
+                      Text(step.conditionLabel!),
+                    ],
+                    RadioListTile<bool>(
+                      title: const Text('Yes, this applies to me.'),
+                      value: true,
+                      groupValue: _applies,
+                      onChanged: (value) => setState(() => _applies = value),
+                    ),
+                    RadioListTile<bool>(
+                      title: const Text('No, this does not apply.'),
+                      value: false,
+                      groupValue: _applies,
+                      onChanged: (value) => setState(() => _applies = value),
+                    ),
+                  ],
+                  if (!_path &&
+                      step.acceptedWays.isEmpty &&
+                      !conditional &&
+                      step.suggestions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        'Suggested acquisitions',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  if (step.acceptedWays.isEmpty && manualIdOption != null) ...[
                     _manualIdChoice(manualIdOption, exampleNames),
                     if (_showPossibleIds) ...[
                       const SizedBox(height: 16),
@@ -171,10 +306,14 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                       const SizedBox(height: 12),
                     ],
                   ],
-                  if (manualIdOption == null || _showPossibleIds)
+                  if (step.acceptedWays.isEmpty &&
+                      !conditional &&
+                      (manualIdOption == null || _showPossibleIds))
                     for (final option in shortlist)
                       _card(option, possibleId: manualIdOption != null),
-                  if ((manualIdOption == null || _showPossibleIds) &&
+                  if (step.acceptedWays.isEmpty &&
+                      !conditional &&
+                      (manualIdOption == null || _showPossibleIds) &&
                       otherOptions.isNotEmpty) ...[
                     Align(
                       alignment: Alignment.centerLeft,
@@ -190,8 +329,12 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                         ),
                         label: Text(
                           _showOtherOptions
-                              ? 'Hide other accepted options'
-                              : 'View other accepted options',
+                              ? step.acceptedWays.isEmpty
+                                    ? 'Hide other accepted options'
+                                    : 'Hide more acquisitions'
+                              : step.acceptedWays.isEmpty
+                              ? 'View other accepted options'
+                              : 'View more acquisitions',
                           style: const TextStyle(fontSize: 13),
                         ),
                       ),
@@ -201,7 +344,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                         _card(option, possibleId: manualIdOption != null),
                   ],
                   const SizedBox(height: 12),
-                  const RoadmapSuggestionNotice(),
+                  if (!single && !conditional) const RoadmapSuggestionNotice(),
                 ],
               ),
             ),
@@ -209,6 +352,402 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         ),
       ),
     );
+  }
+
+  Widget _acceptedWay(Map<String, dynamic> way, int index) {
+    final multiple = step.acceptedWays.length > 1;
+    final count = way['required_count'] as int;
+    final items = (way['items'] as List? ?? const []);
+    final single = step.acceptedWays.length == 1 && items.length == 1;
+    final label = count >= items.length
+        ? 'Prepare all ${items.length} items'
+        : 'Choose $count ${count == 1 ? 'item' : 'items'} to use';
+    final ordered = items.whereType<Map>().toList();
+    Map<String, dynamic>? suggestion(Map item) {
+      final type = item['type'];
+      final id = type == 'government_id'
+          ? item['government_id_id']
+          : item['document_id'];
+      return step.suggestions
+          .where(
+            (option) =>
+                option['way_id'] == way['way_id'] &&
+                option['type'] == type &&
+                id != null &&
+                option['id'] == id,
+          )
+          .firstOrNull;
+    }
+
+    int rank(Map item) {
+      if (item['already_owned'] == true || item['confirmed'] == true) return 0;
+      if (suggestion(item)?['recommended'] == true) return 1;
+      return 2;
+    }
+
+    final indexed = ordered.indexed.toList()
+      ..sort((a, b) {
+        final order = rank(a.$2).compareTo(rank(b.$2));
+        return order == 0 ? a.$1.compareTo(b.$1) : order;
+      });
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!single)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (multiple) ...[
+                  Text('Option ${index + 1}', style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(count >= items.length
+                    ? 'Use all the items in this combination to meet this requirement.'
+                    : count == 1
+                    ? 'Select one accepted ID or document for this requirement.'
+                    : 'Select $count accepted items from this list for this requirement.'),
+                const SizedBox(height: 12),
+                Text(
+                  '${items.length} accepted options',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (way['qualification_label'] case final String qualification)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(qualification),
+          ),
+        for (final (_, item) in indexed) ...[
+          _unifiedItem(way, item, suggestion(item), single: single),
+          if (item['type'] == 'any_valid_id' && !step.conditionNeedsReview)
+            for (final option in step.suggestions.where(
+              (option) =>
+                  option['way_id'] == way['way_id'] &&
+                  option['type'] == 'government_id',
+            ))
+              _genericAcquisition(option),
+        ],
+      ],
+    );
+  }
+
+  Widget _genericAcquisition(Map<String, dynamic> option) => _unifiedItem(
+    {'way_id': option['way_id']},
+    {
+      'type': 'government_id',
+      'government_id_id': option['id'],
+      'name': option['name'],
+    },
+    option,
+    single: false,
+  );
+
+  Widget _unifiedItem(
+    Map<String, dynamic> way,
+    Map item,
+    Map<String, dynamic>? option, {
+    required bool single,
+  }) {
+    final owned = item['already_owned'] == true;
+    final acquired = item['acquisition_completed'] == true;
+    final confirmed = item['confirmed'] == true;
+    final canConfirm =
+        item['can_confirm'] == true ||
+        (item['type'] == 'custom' && !item.containsKey('can_confirm'));
+    final document = item['type'] == 'document';
+    final recordId = document ? item['document_id'] : item['government_id_id'];
+    final linked =
+        recordId is int && ['government_id', 'document'].contains(item['type']);
+    final imagePath =
+        option?['image_url'] as String? ?? _images['${item['type']}:$recordId'];
+    final time = _meaningfulOptionTime(option?['processing_time'] as String?);
+    final cost = _knownOptionCost(option?['known_cost']);
+    final id = item['document_id'];
+    final showGuide = single && document && id is int && _guides[id] == true;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Theme.of(context).colorScheme.brightness == Brightness.dark
+            ? Theme.of(context).colorScheme.surfaceContainer
+            : const Color(0xFFF9FBFE),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: AppTheme.cardBorder(Theme.of(context).colorScheme),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: !linked
+              ? null
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => IdDetailsScreen(
+                      governmentId: recordId,
+                      recordType: item['type'] as String,
+                      idName: item['name'] as String,
+                    ),
+                  ),
+                ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (imagePath != null && imagePath.trim().isNotEmpty) ...[
+                      SizedBox(
+                        width: 76,
+                        height: 64,
+                        child: Image.network(
+                          Uri.parse(ApiConfig.baseUrl)
+                              .resolve(imagePath)
+                              .toString(),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!single || item['name'] != step.name) Text(
+                            '${item['name']}',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          if (item['submission_label']
+                              case final String format) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              format,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ],
+                          if (owned ||
+                              acquired ||
+                              option != null ||
+                              confirmed) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              owned
+                                  ? 'In your Inventory'
+                                  : confirmed
+                                  ? 'Confirmed'
+                                  : acquired
+                                  ? 'Acquisition completed'
+                                  : option?['in_journey'] == true
+                                  ? 'In your journey'
+                                  : 'Guided acquisition available',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                          if (time != null)
+                            Text(
+                              time,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          if (cost != null)
+                            Text(
+                              cost,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          if (item['instructions']
+                              case final String instructions)
+                            if (instructions.trim().isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                instructions,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                if (!step.conditionNeedsReview && confirmed)
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, {
+                      'item_id': item['item_id'],
+                      'way_id': way['way_id'],
+                      'unconfirm': true,
+                    }),
+                    child: const Text('Undo'),
+                  )
+                else if (!step.conditionNeedsReview &&
+                    canConfirm &&
+                    !step.preparationFinished &&
+                    !(single && _isManualTask(way, item)))
+                  FilledButton(
+                    onPressed: () => _confirmItem(way, item),
+                    child: Text(
+                      owned || acquired
+                          ? (document ? 'Use this document' : 'Use this ID')
+                          : 'I have this',
+                    ),
+                  )
+                else if (!step.conditionNeedsReview && option != null)
+                  FilledButton(
+                    onPressed: () => _confirm(option),
+                    child: Text(
+                      option['in_journey'] == true
+                          ? 'Use this option'
+                          : 'Add to Journey',
+                    ),
+                  ),
+                if (!step.conditionNeedsReview && linked && !confirmed && !canConfirm && !step.preparationFinished)
+                  FilledButton.tonal(
+                    onPressed: _reviewInventory,
+                    child: Text(document ? 'Use this document' : 'Use this ID'),
+                  ),
+                if (showGuide)
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => IdDetailsScreen(
+                          governmentId: id,
+                          recordType: 'document',
+                          idName: item['name'] as String,
+                          showRequestMethodsFirst: true,
+                        ),
+                      ),
+                    ),
+                    child: const Text('See how to request'),
+                  ),
+                if (!step.conditionNeedsReview &&
+                    !confirmed &&
+                    !step.preparationFinished)
+                  for (final candidate
+                      in (item['inventory_candidates'] as List? ?? const [])
+                          .whereType<Map>())
+                    TextButton(
+                      onPressed: () =>
+                          _confirmItem(way, item, evidence: candidate),
+                      child: Text('Use ${candidate['name']}'),
+                    ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _reviewInventory() async {
+    final review = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Review your Inventory'),
+        content: const Text('Record the ID or document you already have in Inventory, then return here to confirm its use for this requirement.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Review Inventory')),
+        ],
+      ),
+    );
+    if (review != true || !mounted) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
+    );
+    if (saved == true && mounted) Navigator.pop(context, <String, dynamic>{'refresh_inventory': true});
+  }
+
+  bool _isManualTask(Map<String, dynamic> way, Map item) =>
+      item['type'] == 'custom' &&
+      item['can_confirm'] == true &&
+      step.suggestions.isEmpty &&
+      step.acceptedWays.length == 1 &&
+      (way['items'] as List?)?.length == 1;
+
+  Future<void> _confirmItem(
+    Map<String, dynamic> way,
+    Map item, {
+    Map? evidence,
+  }) async {
+    final manualTask = _isManualTask(way, item);
+    final qualification = way['qualification_label'] as String?;
+    final validity = item['requires_validity_confirmation'] == true;
+    final mayNotQualify =
+        !validity &&
+        qualification != null &&
+        way['qualification_scope'] == 'at_least_one';
+    final qualifies = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          manualTask
+              ? 'Mark as prepared?'
+              : 'Use ${evidence?['name'] ?? item['name']}?',
+        ),
+        content: Text(
+          [
+            manualTask
+                ? 'Confirm you have prepared ${item['name']}.'
+                : 'Confirm that you have this item and intend to use it for ${step.name}.',
+            if (validity) 'Confirm that this is a valid government-issued ID.',
+            ?qualification,
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          if (mayNotQualify)
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Use without qualification'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              qualification != null || validity
+                  ? 'Confirm it qualifies'
+                  : 'Confirm',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (qualifies == null || !mounted) return;
+    Navigator.pop(context, <String, dynamic>{
+      if (item.containsKey('can_confirm'))
+        'item_id': item['item_id']
+      else ...{
+        'type': 'manual',
+        'id': item['item_id'],
+      },
+      'way_id': way['way_id'],
+      if (evidence != null) 'evidence_id': evidence['id'],
+      if (qualification != null || validity) 'qualifies': qualifies,
+    });
   }
 
   String? get _ownerName {

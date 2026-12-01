@@ -11,6 +11,8 @@ class IdJourney {
     this.id,
     this.confirmedPlan,
     this.completedAt,
+    this._savedTotalSteps,
+    this._savedCompletedSteps,
     Set<String> completedStepIdentities = const {},
   }) : targetIds = List.unmodifiable(targetIds),
        targetCatalogIds = List.unmodifiable(targetCatalogIds),
@@ -32,6 +34,7 @@ class IdJourney {
   /// Explicit journey completion only. Confirmation and Inventory never add here.
   /// Restored from the account API; never inferred from Inventory.
   final int? id;
+  int? _savedTotalSteps, _savedCompletedSteps;
   Set<String> _completedStepIdentities;
   Set<String> get completedStepIdentities => _completedStepIdentities;
 
@@ -61,6 +64,12 @@ class IdJourney {
         targetCatalogIds: plan.targetIds,
         targetDocumentIds: plan.targetDocumentIds,
         confirmedPlan: plan,
+        savedTotalSteps: plan.journeyVersion < 2
+            ? null
+            : json['total_steps'] as int?,
+        savedCompletedSteps: plan.journeyVersion < 2
+            ? null
+            : json['completed_steps'] as int?,
         completedAt: finished is String
             ? DateTime.tryParse(finished)?.toLocal()
             : null,
@@ -79,13 +88,17 @@ class IdJourney {
     }
     confirmedPlan = saved.confirmedPlan;
     completedAt = saved.completedAt;
+    _savedTotalSteps = saved._savedTotalSteps;
+    _savedCompletedSteps = saved._savedCompletedSteps;
     _completedStepIdentities = Set.unmodifiable(saved.completedStepIdentities);
   }
 
   int get totalSteps =>
+      _savedTotalSteps ??
       confirmedPlan?.steps.where((step) => step.countsForProgress).length ??
       targetIds.length;
   int get completedSteps =>
+      _savedCompletedSteps ??
       confirmedPlan?.steps
           .where(
             (step) =>

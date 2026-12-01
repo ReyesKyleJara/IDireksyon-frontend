@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:idireksyon_frontend/core/auth/auth_service.dart';
 import 'package:idireksyon_frontend/core/widgets/catalog_image.dart';
+import 'package:idireksyon_frontend/features/roadmap/active_journey_view.dart';
+import 'package:idireksyon_frontend/features/ids/id_details_screen.dart';
 import 'package:idireksyon_frontend/features/roadmap/roadmap_plan_panel.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_journey_view.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_options_screen.dart';
@@ -49,6 +51,442 @@ Map<String, dynamic> unresolved({bool path = false, bool empty = false}) => {
 };
 
 void main() {
+  for (final dark in [false, true]) {
+    testWidgets('linked option opens typed details while actions confirm dark=$dark', (tester) async {
+      final data = {
+        ...unresolved(),
+        'suggestions': [
+          {'type': 'document', 'id': 25, 'name': 'Civil document', 'way_id': 8},
+        ],
+        'accepted_ways': [
+          {'way_id': 8, 'required_count': 1, 'items': [
+            {'item_id': 91, 'type': 'document', 'document_id': 25, 'name': 'Civil document', 'submission_label': 'Original'},
+            {'item_id': 92, 'type': 'custom', 'name': 'School ID', 'can_confirm': true},
+          ]},
+        ],
+      };
+      final plan = RoadmapPlan.fromJson(planData([1], [data, planStep(1, 'Target')]));
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first),
+      ));
+      expect(find.text('Choose 1 item to use'), findsOneWidget);
+      expect(find.text('Select one accepted ID or document for this requirement.'), findsOneWidget);
+      expect(find.text('2 accepted options'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Choose 1 item to use')).dy,
+          lessThan(tester.getTopLeft(find.text('2 accepted options')).dy));
+      expect(find.text('See how to request'), findsNothing);
+      await tester.tap(find.text('Civil document'));
+      await tester.pumpAndSettle();
+      final details = tester.widget<IdDetailsScreen>(find.byType(IdDetailsScreen));
+      expect(details.governmentId, 25);
+      expect(details.recordType, 'document');
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Civil document'), findsOneWidget);
+      await tester.tap(find.text('School ID'));
+      await tester.pump();
+      expect(find.byType(IdDetailsScreen), findsNothing);
+      await tester.tap(find.text('Add to Journey'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(IdDetailsScreen), findsNothing);
+    });
+  }
+
+  testWidgets('accepted items and acquisitions share one list using IDs', (tester) async {
+    final data = {
+      ...unresolved(),
+      'suggestions': [
+        {'type': 'government_id', 'id': 1, 'name': 'Guided ID', 'way_id': 8, 'recommended': true},
+      ],
+      'accepted_ways': [
+        {'way_id': 8, 'required_count': 1, 'items': [
+          for (var i = 1; i <= 18; i++)
+            {'item_id': i, 'type': 'government_id', 'government_id_id': i,
+             'name': i == 1 ? 'Guided ID' : 'Accepted $i',
+             'already_owned': i == 2, 'can_confirm': i == 2},
+        ]},
+      ],
+    };
+    final plan = RoadmapPlan.fromJson(planData([1], [data, planStep(1, 'Target')]));
+    await tester.pumpWidget(MaterialApp(home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first)));
+    expect(find.text('Guided ID'), findsOneWidget);
+    expect(find.text('Accepted 18'), findsOneWidget);
+    expect(find.text('Suggested acquisitions'), findsNothing);
+    expect(find.text('In your Inventory'), findsOneWidget);
+    expect(find.text('Use this ID'), findsWidgets);
+    expect(find.text('Add to Journey'), findsOneWidget);
+    await tester.ensureVisible(find.text('Add to Journey'));
+    await tester.tap(find.text('Add to Journey'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('single conditional information precedes an unanswered applicability choice dark=$dark', (tester) async {
+      final data = {
+        ...unresolved(),
+        'name': 'Civil document',
+        'condition_needs_review': true,
+        'condition_label': 'The original document cannot be read.',
+        'suggestions': [],
+        'accepted_ways': [
+          {
+            'way_id': 8,
+            'required_count': 1,
+            'items': [
+              {'item_id': 91, 'type': 'custom', 'name': 'Civil document',
+               'submission_label': 'Original', 'instructions': 'Bring the readable copy.', 'can_confirm': false},
+            ],
+          },
+        ],
+      };
+      final plan = RoadmapPlan.fromJson(planData([1], [data, planStep(1, 'Target')]));
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        home: SuggestedOptionsScreen(plan: plan, step: plan.steps.first),
+      ));
+      expect(find.text('Choose 1'), findsNothing);
+      expect(find.text('Accepted options'), findsNothing);
+      expect(find.text('No guided acquisitions are currently available.'), findsNothing);
+      expect(find.text('Civil document'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Bring the readable copy.')).dy,
+          lessThan(tester.getTopLeft(find.text('Does this apply to you?')).dy));
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
+      expect(tester.widgetList<RadioListTile<bool>>(find.byType(RadioListTile<bool>)).every((radio) => radio.groupValue == null), isTrue);
+      await tester.tap(find.text('Yes, this applies to me.'));
+      await tester.pump();
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNotNull);
+    });
+  }
+
+  for (final active in [false, true]) {
+    testWidgets(
+      'structured ${active ? 'active' : 'suggested'} roadmap nests requirements and uses server application order',
+      (tester) async {
+        Map<String, dynamic> requirement(
+          int id,
+          String name,
+          Map<String, dynamic> fields,
+        ) => {
+          ...unresolved(),
+          'id': id,
+          'name': name,
+          'resolution_key': 'government_id:1:set:3:group:$id',
+          'preparation_status': 'pending',
+          'suggestions': [],
+          ...fields,
+        };
+        final appointment = requirement(12, 'Confirmed Online Appointment', {
+          'accepted_ways': [
+            {
+              'items': [
+                {'type': 'custom', 'can_confirm': true},
+              ],
+            },
+          ],
+        });
+        final identity = requirement(13, 'Valid ID / Supporting Document', {
+          'accepted_ways': [
+            {
+              'items': [
+                {
+                  'type': 'government_id',
+                  'already_owned': true,
+                  'can_confirm': true,
+                },
+              ],
+            },
+          ],
+        });
+        final missing = requirement(14, 'Proof of residence', {
+          'suggestions': [
+            {
+              'type': 'government_id',
+              'id': 15,
+              'name': 'Postal ID',
+              'way_id': 8,
+            },
+          ],
+        });
+        final conditional = requirement(16, 'Late registration evidence', {
+          'condition_label': 'If birth was registered late',
+          'condition_needs_review': true,
+        });
+        final target = {
+          ...planStep(1, 'Philippine Passport'),
+          'journey_version': 2,
+          'application_steps': [
+            {'id': 28, 'title': 'Attend passport appointment'},
+            {'id': 29, 'title': 'Collect passport'},
+          ],
+          'confirmed_preparation': [
+            {
+              'kind': 'requirement',
+              'key': 'government_id:1:set:3:group:17',
+              'group_id': 17,
+              'owner_key': 'government_id:1',
+              'name': 'PSA Birth Certificate',
+              'preparation_status': 'satisfied',
+            },
+          ],
+        };
+        final approved = planStep(
+          4,
+          'Supporting document',
+          type: 'document',
+          selected: false,
+        );
+        RoadmapPlan planWith({required bool includeAcquisition}) =>
+            RoadmapPlan.fromJson({
+              ...planData(
+                [1],
+                [
+                  if (includeAcquisition) approved,
+                  appointment,
+                  identity,
+                  missing,
+                  conditional,
+                  target,
+                ],
+              ),
+              'journey_version': 2,
+            });
+        String? openedRequirement;
+        int? openedGuide;
+        Future<void> show({required bool includeAcquisition}) async {
+          final plan = planWith(includeAcquisition: includeAcquisition);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: active ? ThemeData.dark() : ThemeData.light(),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: active
+                      ? ActiveJourneyView(
+                          title: 'Philippine Passport',
+                          structured: true,
+                          steps: plan.steps,
+                          onResolve: (item) =>
+                              openedRequirement = item.identity,
+                          onOpenStep: (_) {},
+                          onOpenGuide: (_, id) => openedGuide = id,
+                        )
+                      : SuggestedJourneyView(
+                          plan: plan,
+                          onResolve: (item) =>
+                              openedRequirement = item.identity,
+                        ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await show(includeAcquisition: false);
+        final prepare = find.byKey(
+          const ValueKey('roadmap-preparation-section'),
+        );
+        final apply = find.byKey(
+          const ValueKey('roadmap-application-government_id:1'),
+        );
+        final appointmentRow = find.text('Confirmed Online Appointment');
+        expect(find.text('Prepare your requirements'), findsOneWidget);
+        expect(find.text('Apply for Philippine Passport'), findsOneWidget);
+        expect(find.text('1 of 5 prepared'), findsOneWidget);
+        expect(appointmentRow, findsNothing);
+        expect(find.byType(ExpansionTile), findsNWidgets(2));
+        expect(find.text('Apply for Postal ID'), findsNothing);
+
+        await tester.ensureVisible(find.text('Prepare your requirements'));
+        await tester.tap(find.text('Prepare your requirements'));
+        await tester.pumpAndSettle();
+        for (final title in [
+          'Confirmed Online Appointment',
+          'Valid ID / Supporting Document',
+          'PSA Birth Certificate',
+          'Proof of residence',
+          'Conditional requirements',
+          'Late registration evidence',
+        ]) {
+          expect(
+            find.descendant(of: prepare, matching: find.text(title)),
+            findsOneWidget,
+          );
+        }
+        expect(find.byType(JourneyResolutionCard), findsNothing);
+        expect(find.text('YOUR CHOICE'), findsNothing);
+        expect(find.text('View instructions'), findsOneWidget);
+        expect(find.text('Confirm item to use'), findsOneWidget);
+        expect(find.text('Check if this applies'), findsOneWidget);
+        expect(find.text('See Suggested Options'), findsOneWidget);
+        await tester.ensureVisible(find.text('Confirm item to use'));
+        await tester.tap(find.text('Confirm item to use'));
+        expect(openedRequirement, identity['resolution_key']);
+        await tester.ensureVisible(find.text('Apply for Philippine Passport'));
+        await tester.tap(find.text('Apply for Philippine Passport'));
+        await tester.pumpAndSettle();
+        final firstGuide = find.text('Attend passport appointment');
+        expect(
+          find.descendant(of: apply, matching: firstGuide),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(firstGuide).dy,
+          lessThan(tester.getTopLeft(find.text('Collect passport')).dy),
+        );
+        await tester.ensureVisible(firstGuide);
+        await tester.tap(firstGuide);
+        await tester.pumpAndSettle();
+        if (active) {
+          expect(openedGuide, 28);
+        } else {
+          expect(find.text('Attend passport appointment'), findsOneWidget);
+          expect(find.text('Mark as Completed'), findsNothing);
+          tester.state<NavigatorState>(find.byType(Navigator)).pop();
+          await tester.pumpAndSettle();
+        }
+
+        await show(includeAcquisition: true);
+        final acquisition = find.byKey(
+          const ValueKey('roadmap-application-document:4'),
+        );
+        expect(find.byType(ExpansionTile), findsNWidgets(3));
+        expect(acquisition, findsOneWidget);
+        expect(
+          tester.getTopLeft(prepare).dy,
+          lessThan(tester.getTopLeft(acquisition).dy),
+        );
+        expect(
+          tester.getTopLeft(acquisition).dy,
+          lessThan(tester.getTopLeft(apply).dy),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'all 18 accepted items are accessible and owned evidence is explicit',
+    (tester) async {
+      final data = {
+        ...unresolved(),
+        'preparation_status': 'pending',
+        'accepted_ways': [
+          {
+            'way_id': 8,
+            'required_count': 1,
+            'items': [
+              for (var i = 1; i <= 18; i++)
+                {
+                  'item_id': i,
+                  'type': 'government_id',
+                  'name': 'Accepted item $i',
+                  'can_confirm': i == 18,
+                  'already_owned': i == 18,
+                },
+            ],
+          },
+        ],
+      };
+      final plan = RoadmapPlan.fromJson(
+        planData([1], [data, planStep(1, 'Travel credential')]),
+      );
+      Map<String, dynamic>? selection;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async =>
+                    selection = await Navigator.of(context)
+                        .push<Map<String, dynamic>>(
+                          MaterialPageRoute(
+                            builder: (_) => SuggestedOptionsScreen(
+                              plan: plan,
+                              step: plan.steps.first,
+                            ),
+                          ),
+                        ),
+                child: const Text('Open requirements'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open requirements'));
+      await tester.pumpAndSettle();
+      expect(find.text('18 accepted options'), findsOneWidget);
+      for (var i = 1; i <= 18; i++) {
+        expect(find.text('Accepted item $i'), findsOneWidget);
+      }
+      expect(selection, isNull);
+      await tester.ensureVisible(find.text('Use this ID').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this ID').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(selection, {'item_id': 18, 'way_id': 8});
+    },
+  );
+
+  testWidgets(
+    'custom accepted item cancels safely and returns its exact combination on confirmation',
+    (tester) async {
+      final data = {
+        ...unresolved(),
+        'accepted_ways': [
+          {
+            'way_id': 8,
+            'required_count': 1,
+            'qualification_label': null,
+            'items': [
+              {'item_id': 91, 'type': 'custom', 'name': 'School ID'},
+            ],
+          },
+        ],
+      };
+      final step = RoadmapPlanStep.fromJson(data);
+      final plan = RoadmapPlan.fromJson(
+        planData([1], [data, planStep(1, 'Passport')]),
+      );
+      Map<String, dynamic>? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async => selected = await Navigator.of(context)
+                    .push<Map<String, dynamic>>(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            SuggestedOptionsScreen(plan: plan, step: step),
+                      ),
+                    ),
+                child: const Text('Open checklist'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open checklist'));
+      await tester.pumpAndSettle();
+      expect(find.text('School ID'), findsOneWidget);
+      await tester.tap(find.text('I have this'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(selected, isNull);
+      expect(find.text('School ID'), findsOneWidget);
+      await tester.tap(find.text('I have this'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(selected, {'type': 'manual', 'id': 91, 'way_id': 8});
+    },
+  );
   testWidgets('custom photo ID requires explicit resident confirmation', (
     tester,
   ) async {

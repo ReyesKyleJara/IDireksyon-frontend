@@ -28,6 +28,7 @@ import 'inventory_readiness_card.dart';
 class IdDetailsScreen extends StatefulWidget {
   final String idName, recordType;
   final int? governmentId;
+  final bool showRequestMethodsFirst;
   final Future<GovernmentIdDetails> Function(int)? loadDetail;
   final Widget Function(google.GoogleMap)? officesMapBuilder;
 
@@ -38,6 +39,7 @@ class IdDetailsScreen extends StatefulWidget {
     required this.idName,
     this.governmentId,
     this.recordType = 'government_id',
+    this.showRequestMethodsFirst = false,
     this.loadDetail,
     this.officesMapBuilder,
     this.shareRecord,
@@ -541,6 +543,12 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
         sections.insert(0, ('Overview', _list(overview)));
       }
       final showTabs = sections.length > 1 || sections.single.$1 != 'Overview';
+      final requestSection = sections.indexWhere(
+        (section) => section.$1 == 'Ways to Request',
+      );
+      final guideSection = sections.indexWhere(
+        (section) => section.$1 == 'Guide',
+      );
       return DefaultTabController(
         key: ValueKey((
           record.recordType,
@@ -549,7 +557,11 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
           sections.map((s) => s.$1).join(','),
         )),
         length: sections.length,
-        initialIndex: 0,
+        initialIndex: widget.showRequestMethodsFirst
+            ? (requestSection >= 0
+                  ? requestSection
+                  : guideSection.clamp(0, sections.length - 1))
+            : 0,
         child: Scaffold(
           // Only the back arrow lives here; the name is in the hero below.
           // The hero's gradient and texture continue behind the back arrow.
