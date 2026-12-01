@@ -56,7 +56,7 @@ Map<String, dynamic> unresolved({bool path = false, bool empty = false}) => {
 void main() {
   for (final copyFirst in [false, true]) {
     testWidgets(
-      'v3 planning and saved preparation flow, copy first=$copyFirst',
+      'saves with pending decisions and prepares evidence in Active Journey, copy first=$copyFirst',
       (tester) async {
         var way = 0;
         bool? copy;
@@ -277,39 +277,42 @@ void main() {
           });
         }
 
-        expect(canSave(), isFalse);
-        await expandPreparation('Proof of identity');
-        await tapText('Proof of identity');
-        expect(
-          find.text('All items in this option are required.'),
-          findsOneWidget,
-        );
-        await tapText('Choose option 1');
-        expect(actions.last, {'key': key, 'choose_way': true, 'way_id': 8});
-        expect(find.text('0 of 2 prepared'), findsOneWidget);
-        expect(canSave(), isFalse);
-
-        if (copyFirst) {
-          await answerCopy(true);
-          expect(canSave(), isTrue);
-          expect(find.text('1 of 2 prepared'), findsOneWidget);
-          await confirmId();
-        } else {
-          await confirmId();
-          expect(find.text('1 of 2 prepared'), findsOneWidget);
-          expect(canSave(), isFalse);
-          await answerCopy(false);
-          expect(canSave(), isTrue);
-          expect(find.text('1 of 2 prepared'), findsOneWidget);
-          expect(find.text('Apply for $certificate'), findsNothing);
-          await answerCopy(true);
+        Future<void> chooseCombination() async {
+          await expandPreparation('Proof of identity');
+          await tapText('Proof of identity');
+          expect(
+            find.text('All items in this option are required.'),
+            findsOneWidget,
+          );
+          await tapText('Choose option 1');
+          expect(actions.last, {'key': key, 'choose_way': true, 'way_id': 8});
+          expect(find.text('0 of 2 prepared'), findsOneWidget);
         }
 
-        expect(find.text('2 of 2 prepared'), findsOneWidget);
+        expect(canSave(), isTrue);
+        if (copyFirst) {
+          await chooseCombination();
+          expect(canSave(), isTrue);
+        }
+
         await tapText('Confirm Suggested Journey');
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
         expect(find.byType(ActiveJourneyScreen), findsOneWidget);
+        if (copyFirst) {
+          expect(find.text('0 of 2 prepared'), findsOneWidget);
+          await answerCopy(true);
+          expect(find.text('1 of 2 prepared'), findsOneWidget);
+          await confirmId();
+        } else {
+          await chooseCombination();
+          await confirmId();
+          expect(find.text('1 of 2 prepared'), findsOneWidget);
+          await answerCopy(false);
+          expect(find.text('1 of 2 prepared'), findsOneWidget);
+          expect(find.text('Apply for $certificate'), findsNothing);
+          await answerCopy(true);
+        }
         expect(find.text('2 of 2 prepared'), findsOneWidget);
 
         // Recreate Active Journey from a fresh account GET, as on app reopening.
