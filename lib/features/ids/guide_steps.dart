@@ -17,18 +17,31 @@ class GuideSteps extends StatefulWidget {
     required this.path,
     this.tabIndex,
     this.completedIds = const {},
-    this.onToggleCompleted,
-    this.saving = false,
-    this.singleExpanded = false,
+    this.onOpenStep,
     this.showHeading = true,
-    this.expandFirst = false,
-  });
+  }) : detailIndex = null,
+       recordName = '',
+       onOpenRecord = null;
+
+  const GuideSteps.detail({
+    super.key,
+    required this.steps,
+    required this.path,
+    required int this.detailIndex,
+    required this.recordName,
+    required this.onOpenRecord,
+  }) : tabIndex = null,
+       completedIds = const {},
+       onOpenStep = null,
+       showHeading = false;
 
   final List<Map<String, dynamic>> steps;
   final Set<int> completedIds;
-  final ValueChanged<int>? onToggleCompleted;
-  final bool saving;
-  final bool singleExpanded, showHeading, expandFirst;
+  final ValueChanged<int>? onOpenStep;
+  final bool showHeading;
+  final int? detailIndex;
+  final String recordName;
+  final VoidCallback? onOpenRecord;
 
   /// The selected application type: its requirements, fees, offices, etc.
   final Map<String, dynamic> path;
@@ -41,9 +54,8 @@ class GuideSteps extends StatefulWidget {
 }
 
 class _GuideStepsState extends State<GuideSteps> {
-  late final _open = <int>{
-    if (widget.expandFirst && widget.steps.isNotEmpty) 0,
-  };
+  final _open = <int>{};
+  bool get _standalone => widget.detailIndex != null;
 
   static List<Map<String, dynamic>> _maps(dynamic value) => value is List
       ? value
@@ -79,6 +91,7 @@ class _GuideStepsState extends State<GuideSteps> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.detailIndex case final index?) return _detail(context, index);
     final colors = Theme.of(context).colorScheme;
     return ListView(
       key: const PageStorageKey('record-guide-scroll'),
@@ -117,6 +130,202 @@ class _GuideStepsState extends State<GuideSteps> {
     );
   }
 
+  Widget _detail(BuildContext context, int index) {
+    final step = widget.steps[index];
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final summary = _text(step['short_description']);
+    final blocks = _maps(step['blocks']);
+    final showCatalogDetails = blocks.any(
+      (block) => switch (block['type']) {
+        'requirements' => _maps(widget.path['requirement_sets']).isNotEmpty,
+        'fees' => _maps(widget.path['fees']).isNotEmpty,
+        'offices' => _maps(widget.path['offices']).isNotEmpty,
+        _ => false,
+      },
+    );
+    return SingleChildScrollView(
+      key: const PageStorageKey('individual-guide-step-scroll'),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: DefaultTextStyle.merge(
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: colors.onSurface,
+              height: 1.45,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Step ${index + 1}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: _accent(context),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    _text(step['title']),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      height: 1.14,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${widget.recordName} Application Guide · ${widget.steps.length} '
+                  '${widget.steps.length == 1 ? 'step' : 'steps'}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (summary.isNotEmpty) ...[
+                  const SizedBox(height: AppTheme.sectionGap),
+                  _detailSection(context, [_detailText(context, summary)]),
+                ],
+                for (final block in blocks) ..._block(context, block),
+                if (showCatalogDetails && widget.onOpenRecord != null) ...[
+                  const SizedBox(height: AppTheme.sectionGap),
+                  OutlinedButton(
+                    onPressed: widget.onOpenRecord,
+                    child: const Text('View catalog details'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailSection(
+    BuildContext context,
+    List<Widget> children, {
+    bool reminder = false,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: reminder
+          ? colors.primaryContainer
+          : colors.brightness == Brightness.dark
+          ? colors.surfaceContainerLow
+          : colors.surface,
+      shape: reminder
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+            )
+          : AppTheme.cardShape(colors),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: DefaultTextStyle.merge(
+          style: reminder ? TextStyle(color: colors.onPrimaryContainer) : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
+
+  static final _plainList = RegExp(r'^([0-9]+)[.)]\s+|^[-*•]\s+');
+
+  Widget _detailText(BuildContext context, dynamic value) {
+    if (value is String) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          for (final line
+              in value
+                  .trim()
+                  .split(RegExp(r'\r?\n'))
+                  .map((line) => line.trim()))
+            if (line.isNotEmpty)
+              if (_plainList.firstMatch(line) case final match?)
+                _detailListItem(
+                  context,
+                  SelectableText(line.substring(match.end)),
+                  number: int.tryParse(match.group(1) ?? ''),
+                )
+              else
+                SelectableText(line),
+        ],
+      );
+    }
+    if (value is! Map) return const SizedBox.shrink();
+    final children = _maps(value['content']);
+    return switch (value['type']) {
+      'doc' || 'listItem' => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          for (final child in children)
+            if (_hasRichText(child)) _detailText(context, child),
+        ],
+      ),
+      'orderedList' || 'bulletList' => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          for (final (index, child) in children.indexed)
+            if (_hasRichText(child))
+              _detailListItem(
+                context,
+                _detailText(context, child),
+                number: value['type'] == 'orderedList' ? index + 1 : null,
+              ),
+        ],
+      ),
+      'heading' => DefaultTextStyle.merge(
+        style: const TextStyle(fontWeight: FontWeight.w700),
+        child: CatalogRichText(value: value),
+      ),
+      _ => CatalogRichText(value: value),
+    };
+  }
+
+  Widget _detailListItem(BuildContext context, Widget child, {int? number}) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (number == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, right: 12),
+            child: Icon(Icons.circle, size: 5, color: colors.primary),
+          )
+        else
+          Container(
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            alignment: Alignment.center,
+            margin: const EdgeInsets.only(right: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: colors.secondaryContainer,
+              borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+            ),
+            child: Text(
+              '$number',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: colors.onSecondaryContainer,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
   Widget _step(BuildContext context, int index) {
     final step = widget.steps[index];
     final colors = Theme.of(context).colorScheme;
@@ -125,24 +334,10 @@ class _GuideStepsState extends State<GuideSteps> {
     final open = _open.contains(index);
     final summary = _text(step['short_description']);
     final done = widget.completedIds.contains(step['id']);
-    final details = <Widget>[
-      for (final block in _maps(step['blocks'])) ..._block(context, block),
-      if (widget.onToggleCompleted != null && step['id'] is int) ...[
-        const SizedBox(height: 12),
-        FilledButton.tonalIcon(
-          onPressed: widget.saving
-              ? null
-              : () => widget.onToggleCompleted!(step['id'] as int),
-          icon: Icon(done ? Icons.undo_rounded : Icons.check_rounded),
-          label: Text(
-            widget.saving
-                ? 'Saving…'
-                : done
-                ? 'Undo completion'
-                : 'Mark as Completed',
-          ),
-        ),
-      ],
+    final opensDetail = widget.onOpenStep != null && step['id'] is int;
+    final details = [
+      if (!opensDetail && open)
+        for (final block in _maps(step['blocks'])) ..._block(context, block),
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -163,16 +358,17 @@ class _GuideStepsState extends State<GuideSteps> {
           children: [
             Semantics(
               button: true,
-              expanded: open,
+              expanded: opensDetail ? null : open,
               child: InkWell(
-                onTap: () => setState(() {
-                  if (open) {
-                    _open.remove(index);
-                  } else {
-                    if (widget.singleExpanded) _open.clear();
-                    _open.add(index);
-                  }
-                }),
+                onTap: opensDetail
+                    ? () => widget.onOpenStep!(step['id'] as int)
+                    : () => setState(() {
+                        if (open) {
+                          _open.remove(index);
+                        } else {
+                          _open.add(index);
+                        }
+                      }),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
                   child: Row(
@@ -286,8 +482,11 @@ class _GuideStepsState extends State<GuideSteps> {
         body.add(
           _LinkButton(
             url: url,
+            secondary: _standalone,
             label: label.isEmpty || label.toLowerCase() == 'official website'
                 ? 'Open official website'
+                : _standalone && label.toLowerCase().startsWith('open ')
+                ? label
                 : 'Open $label',
           ),
         );
@@ -303,21 +502,35 @@ class _GuideStepsState extends State<GuideSteps> {
           );
         }
       }
-    } else if (type == 'reminder') {
-      for (final key in ['intro', 'body']) {
-        if (_hasRichText(content[key])) {
-          body.add(_note(context, CatalogRichText(value: content[key])));
-        }
-      }
     } else {
       for (final key in ['intro', 'body']) {
         if (_hasRichText(content[key])) {
-          body.add(CatalogRichText(value: content[key]));
+          final text = CatalogRichText(value: content[key]);
+          body.add(
+            _standalone
+                ? _detailText(context, content[key])
+                : type == 'reminder'
+                ? _note(context, text)
+                : text,
+          );
         }
       }
-      for (final item in content['items'] as List? ?? []) {
-        final value = item is Map ? item['body'] : item;
-        if (_hasRichText(value)) body.add(_tick(context, value));
+      final items = (content['items'] as List? ?? const [])
+          .map(
+            (item) =>
+                item is Map && item.containsKey('body') ? item['body'] : item,
+          )
+          .where(_hasRichText);
+      for (final (index, item) in items.indexed) {
+        body.add(
+          _standalone
+              ? _detailListItem(
+                  context,
+                  _detailText(context, item),
+                  number: type == 'instructions' ? index + 1 : null,
+                )
+              : _tick(context, item),
+        );
       }
       // Linked blocks show the selected application type's real data.
       if (type == 'requirements') body.addAll(_requirements(context));
@@ -337,6 +550,37 @@ class _GuideStepsState extends State<GuideSteps> {
     }
     if (body.isEmpty) return const [];
     final title = _text(block['section_title']);
+    if (_standalone) {
+      final heading = title.isNotEmpty
+          ? title
+          : switch (type) {
+              'instructions' => 'What to do',
+              'checklist' => 'What to prepare',
+              'reminder' => 'Reminder',
+              'requirements' => 'Requirements',
+              'fees' => 'Fees',
+              'offices' => 'Offices',
+              _ => '',
+            };
+      final children = [
+        if (heading.isNotEmpty)
+          Text(
+            heading,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: type == 'reminder' ? colors.onPrimaryContainer : null,
+            ),
+          ),
+        ...body,
+      ];
+      return [
+        const SizedBox(height: AppTheme.sectionGap),
+        if (type == 'official_link')
+          ...children
+        else
+          _detailSection(context, children, reminder: type == 'reminder'),
+      ];
+    }
     return [
       const SizedBox(height: 12),
       if (title.isNotEmpty)
@@ -778,15 +1022,36 @@ class _GuideStepsState extends State<GuideSteps> {
 
 /// Full-width button that opens an official page, as in the guide design.
 class _LinkButton extends StatelessWidget {
-  const _LinkButton({required this.url, required this.label});
+  const _LinkButton({
+    required this.url,
+    required this.label,
+    required this.secondary,
+  });
 
   final String url;
   final String label;
+  final bool secondary;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = colors.brightness == Brightness.dark;
+    if (secondary) {
+      return OutlinedButton.icon(
+        onPressed: () => CatalogOfficialLink.open(context, url),
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(Icons.open_in_new_rounded, size: 17),
+        label: Text(label, textAlign: TextAlign.center),
+        style: OutlinedButton.styleFrom(
+          side: BorderSide(color: colors.primary),
+          minimumSize: const Size.fromHeight(46),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
