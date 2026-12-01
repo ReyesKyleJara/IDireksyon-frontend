@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+
+import '../../services/offline_store.dart';
 
 /// The square picture of an ID or document. Shows [fallback] while there is no
 /// image, while it loads, and if it cannot be loaded.
@@ -33,7 +37,26 @@ class CatalogImage extends StatelessWidget {
                 excludeFromSemantics: true,
                 loadingBuilder: (_, child, progress) =>
                     progress == null ? child : fallback,
-                errorBuilder: (_, _, _) => fallback,
+                errorBuilder: (_, _, _) => FutureBuilder<Map<String, dynamic>?>(
+                  future: OfflineStore.catalog(),
+                  builder: (context, snapshot) {
+                    final images = snapshot.data?['images'];
+                    final data = images is Map ? images[address] : null;
+                    if (data is! String) return fallback;
+                    try {
+                      return Image.memory(
+                        base64Decode(data),
+                        width: size,
+                        height: size,
+                        fit: BoxFit.cover,
+                        excludeFromSemantics: true,
+                        errorBuilder: (_, _, _) => fallback,
+                      );
+                    } on FormatException {
+                      return fallback;
+                    }
+                  },
+                ),
               ),
             ),
     );

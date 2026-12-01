@@ -274,7 +274,7 @@ class _DirectoryBadge extends StatelessWidget {
         ),
         child: const SizedBox.square(
           dimension: 50,
-          child: Icon(Icons.badge_rounded, color: Colors.white, size: 25),
+          child: Center(child: IdPlaceholderIcon(size: 26, color: Colors.white)),
         ),
       ),
     );
@@ -718,17 +718,13 @@ class RoadmapRecordIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    // The same colors as Home's Document Inventory and ID Directory tiles.
-    final tint = document
-        ? colors.primary
-        : (dark ? AppTheme.accentGold : AppTheme.progressGold);
+    final tint = colors.primary;
     return ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: tint.withValues(alpha: .14),
+          color: tint.withValues(alpha: .09),
           borderRadius: BorderRadius.circular(size * .29),
         ),
         child: document

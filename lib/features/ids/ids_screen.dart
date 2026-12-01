@@ -12,6 +12,7 @@ import '../../core/widgets/catalog_image.dart';
 import '../../core/widgets/page_header.dart';
 import '../../models/government_id.dart';
 import '../../services/api_service.dart';
+import '../../services/offline_store.dart';
 import '../../services/requirement_readiness.dart';
 import '../../services/checklist_readiness_summary.dart';
 import '../../services/directory_suggestions.dart';
@@ -65,15 +66,20 @@ class _IdsScreenState extends State<IdsScreen> {
     _catalog = _load();
     _auth = AuthService.instance;
     _auth.addListener(_refreshInventory);
+    ApiService.offlineCatalogRevision.addListener(_offlineCatalogUpdated);
     _refreshInventory();
   }
 
   Future<List<GovernmentIdDetails>> _load() async {
     if (widget.loadIds != null) return widget.loadIds!();
+    ApiService.usingOfflineCatalog.value = false;
     final catalogs = await Future.wait([
       ApiService.getGovernmentIds(),
       ApiService.getDocuments(),
     ]);
+    if (!ApiService.usingOfflineCatalog.value) {
+      unawaited(ApiService.refreshOfflineDirectory());
+    }
     return catalogs.expand((rows) => rows).toList();
   }
 
@@ -164,6 +170,7 @@ class _IdsScreenState extends State<IdsScreen> {
   @override
   void dispose() {
     _auth.removeListener(_refreshInventory);
+    ApiService.offlineCatalogRevision.removeListener(_offlineCatalogUpdated);
     _search.dispose();
     super.dispose();
   }
@@ -491,12 +498,22 @@ class _IdsScreenState extends State<IdsScreen> {
   }
 
   void _retry() {
+    _detailRequests.clear();
+    _candidateDetails.clear();
     final request = _load();
     setState(() {
       _catalog = request;
     });
     if (_inventory != null) unawaited(_loadCandidateDetails());
     _refreshInventory();
+  }
+
+  void _offlineCatalogUpdated() {
+    if (mounted &&
+        widget.loadIds == null &&
+        ApiService.usingOfflineCatalog.value) {
+      _retry();
+    }
   }
 
   Widget _noResults(bool searching) {
@@ -523,136 +540,161 @@ class _IdsScreenState extends State<IdsScreen> {
   };
 
   @override
-  Widget build(BuildContext context) =>
-      FutureBuilder<List<GovernmentIdDetails>>(
-        future: _catalog,
-        builder: (context, snapshot) {
-          final records = snapshot.data ?? [];
-          final query = _search.text.trim().toLowerCase();
-          final categoryTitle = _categoryTitle;
-          final browsing =
-              query.isNotEmpty ||
-              _filter != 'All' ||
-              widget.initialFilter != null ||
-              widget.documents;
-          final visible =
-              records.where((record) {
-                if (widget.documents && record.recordType != 'document') {
-                  return false;
-                }
-                if (_filter == 'IDs' && record.recordType != 'government_id') {
-                  return false;
-                }
-                if (_filter == 'Documents' && record.recordType != 'document') {
-                  return false;
-                }
-                return [
-                  record.name,
-                  record.issuedBy ?? '',
-                  record.description ?? '',
-                ].any((text) => text.toLowerCase().contains(query));
-              }).toList()..sort(
-                (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-              );
-          final suggestions = rankedSuggestions(records, _readiness);
-          final colors = Theme.of(context).colorScheme;
-          final title = categoryTitle ?? 'ID Directory';
-          final resultCount =
-              '${visible.length} ${visible.length == 1 ? 'result' : 'results'}';
-          return ColoredBox(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.showBack) BackPageHeader(title),
-                  Expanded(
-                    child: CustomScrollView(
-                      slivers: [
-                        SliverFloatingHeader(
-                          child: ColoredBox(
-                            color: Theme.of(context).scaffoldBackgroundColor,
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                20,
-                                widget.showBack ? 10 : 14,
-                                20,
-                                8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (!widget.showBack) ...[
-                                    PageHeader(title),
-                                    const SizedBox(height: 10),
-                                  ],
-                                  _searchField(colors),
-                                  if (categoryTitle == null) ...[
-                                    const SizedBox(height: 8),
-                                    _filters(colors),
-                                  ],
-                                ],
-                              ),
-                            ),
+  Widget build(
+    BuildContext context,
+  ) => FutureBuilder<List<GovernmentIdDetails>>(
+    future: _catalog,
+    builder: (context, snapshot) {
+      final records = snapshot.data ?? [];
+      final query = _search.text.trim().toLowerCase();
+      final categoryTitle = _categoryTitle;
+      final browsing =
+          query.isNotEmpty ||
+          _filter != 'All' ||
+          widget.initialFilter != null ||
+          widget.documents;
+      final visible =
+          records.where((record) {
+            if (widget.documents && record.recordType != 'document') {
+              return false;
+            }
+            if (_filter == 'IDs' && record.recordType != 'government_id') {
+              return false;
+            }
+            if (_filter == 'Documents' && record.recordType != 'document') {
+              return false;
+            }
+            return [
+              record.name,
+              record.issuedBy ?? '',
+              record.description ?? '',
+            ].any((text) => text.toLowerCase().contains(query));
+          }).toList()..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
+      final suggestions = rankedSuggestions(records, _readiness);
+      final colors = Theme.of(context).colorScheme;
+      final title = categoryTitle ?? 'ID Directory';
+      final resultCount =
+          '${visible.length} ${visible.length == 1 ? 'result' : 'results'}';
+      return ColoredBox(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.showBack) BackPageHeader(title),
+              Expanded(
+                child: CustomScrollView(
+                  slivers: [
+                    SliverFloatingHeader(
+                      child: ColoredBox(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            widget.showBack ? 10 : 14,
+                            20,
+                            8,
                           ),
-                        ),
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                          sliver: SliverList.list(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (snapshot.connectionState !=
-                                  ConnectionState.done) ...[
-                                PageSkeleton(
-                                  label: 'Loading directory',
-                                  layout: browsing
-                                      ? SkeletonLayout.results
-                                      : SkeletonLayout.directory,
-                                  scrollable: false,
-                                  padding: EdgeInsets.only(top: 14),
+                              if (!widget.showBack) ...[
+                                PageHeader(title),
+                                const SizedBox(height: 10),
+                              ],
+                              if (snapshot.connectionState ==
+                                      ConnectionState.done &&
+                                  ApiService.usingOfflineCatalog.value)
+                                FutureBuilder<Map<String, dynamic>?>(
+                                  future: OfflineStore.catalog(),
+                                  builder: (context, saved) {
+                                    final date = DateTime.tryParse(
+                                      '${saved.data?['updated']}',
+                                    )?.toLocal();
+                                    final label = date == null
+                                        ? 'Offline copy'
+                                        : 'Offline copy · Last updated ${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Text(
+                                        label,
+                                        style: TextStyle(
+                                          color: colors.onSurfaceVariant,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ] else if (snapshot.hasError) ...[
-                                _message(
-                                  icon: Icons.cloud_off_rounded,
-                                  title: 'Could not load the ID directory.',
-                                  body: 'Check your internet connection and try again.',
-                                  action: 'Retry',
-                                  onAction: _retry,
-                                ),
-                              ] else ...[
-                                if (!browsing && suggestions.isNotEmpty) ...[
-                                  _heading(
-                                    'Recommended for you',
-                                    'Based on the IDs and documents saved in your Inventory.',
-                                  ),
-                                  for (final record in suggestions.take(3))
-                                    _row(record, suggestion: true),
-                                ],
-                                if (visible.isEmpty)
-                                  _noResults(query.isNotEmpty)
-                                else ...[
-                                  _heading(
-                                    query.isNotEmpty
-                                        ? 'Search results'
-                                        : categoryTitle != null
-                                        ? null
-                                        : _filter == 'All'
-                                        ? 'All IDs and documents'
-                                        : _resultsTitle(),
-                                    resultCount,
-                                  ),
-                                  for (final record in visible) _row(record),
-                                ],
+                              _searchField(colors),
+                              if (categoryTitle == null) ...[
+                                const SizedBox(height: 8),
+                                _filters(colors),
                               ],
                             ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      sliver: SliverList.list(
+                        children: [
+                          if (snapshot.connectionState !=
+                              ConnectionState.done) ...[
+                            PageSkeleton(
+                              label: 'Loading directory',
+                              layout: browsing
+                                  ? SkeletonLayout.results
+                                  : SkeletonLayout.directory,
+                              scrollable: false,
+                              padding: EdgeInsets.only(top: 14),
+                            ),
+                          ] else if (snapshot.hasError) ...[
+                            _message(
+                              icon: Icons.cloud_off_rounded,
+                              title: 'Could not load the ID directory.',
+                              body: 'Check your internet connection and try again.',
+                              action: 'Retry',
+                              onAction: _retry,
+                            ),
+                          ] else ...[
+                            if (!browsing && suggestions.isNotEmpty) ...[
+                              _heading(
+                                'Recommended for you',
+                                'Based on the IDs and documents saved in your Inventory.',
+                              ),
+                              for (final record in suggestions.take(3))
+                                _row(record, suggestion: true),
+                            ],
+                            if (visible.isEmpty)
+                              _noResults(query.isNotEmpty)
+                            else ...[
+                              _heading(
+                                query.isNotEmpty
+                                    ? 'Search results'
+                                    : categoryTitle != null
+                                    ? null
+                                    : _filter == 'All'
+                                    ? 'All IDs and documents'
+                                    : _resultsTitle(),
+                                resultCount,
+                              ),
+                              for (final record in visible) _row(record),
+                            ],
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       );
+    },
+  );
 }

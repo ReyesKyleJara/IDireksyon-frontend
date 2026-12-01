@@ -807,11 +807,6 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
   /// Width and height of the ID picture in the hero. Change this to resize it.
   static const double _heroImageSize = 120;
 
-  /// How much height the picture takes up in the layout (about the height of
-  /// the name plus "Issued by"). Keeping it fixed stops a bigger picture from
-  /// adding empty space above About.
-  static const double _heroImageSlot = 84;
-
   Widget _overview(GovernmentIdDetails record, Map<String, dynamic>? path) {
     final quiet = TextStyle(
       fontSize: 12,
@@ -863,41 +858,47 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                 ),
               ),
               const SizedBox(width: 20),
-              // The picture is a square with the card drawn in its middle, so
-              // only [_heroImageSlot] of its height takes up room. The rest
-              // (usually transparent) spills over without pushing About down.
-              // To resize the picture, change [_heroImageSize] only.
               SizedBox(
                 width: record.imageUrl == null ? 70 : _heroImageSize,
-                height: record.imageUrl == null ? 70 : _heroImageSlot,
-                child: OverflowBox(
-                  minHeight: 0,
-                  maxHeight: double.infinity,
-                  child: CatalogImage(
-                    url: record.imageUrl,
-                    size: record.imageUrl == null ? 70 : _heroImageSize,
-                    radius: 12,
-                    fallback: Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: record.recordType == 'document'
-                          ? Icon(
-                              Icons.description_outlined,
-                              color: Colors.white,
-                              size: 28,
-                            )
-                          : Center(
-                              child: IdPlaceholderIcon(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CatalogImage(
+                      url: record.imageUrl,
+                      size: record.imageUrl == null ? 70 : _heroImageSize,
+                      radius: 12,
+                      fallback: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: record.recordType == 'document'
+                            ? Icon(
+                                Icons.description_outlined,
                                 color: Colors.white,
                                 size: 28,
+                              )
+                            : Center(
+                                child: IdPlaceholderIcon(
+                                  color: Colors.white,
+                                  size: 28,
+                                ),
                               ),
-                            ),
+                      ),
                     ),
-                  ),
+                    if (record.imageUrl != null)
+                      Text(
+                        'Illustration only. Actual appearance may vary.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.25,
+                          color: Colors.white.withValues(alpha: .85),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],

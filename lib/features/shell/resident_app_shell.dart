@@ -1,6 +1,8 @@
 import '../../core/widgets/app_error_dialog.dart';
 import '../../core/widgets/page_skeleton.dart';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/app_motion.dart';
@@ -12,6 +14,8 @@ import '../roadmap/active_journey_screen.dart';
 import '../roadmap/id_journey.dart';
 import '../ids/ids_screen.dart';
 import '../profile/profile_screen.dart';
+import '../../services/offline_store.dart';
+import '../../services/api_service.dart';
 
 class ResidentAppShell extends StatefulWidget {
   const ResidentAppShell({
@@ -44,7 +48,10 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   IdJourney? _selectedJourney;
   bool _loading = false;
   String? _loadError;
+  DateTime? _offlineUpdated;
   int _generation = 0;
+  Timer? _offlineRetry;
+  bool _foreground = true;
 
   @override
   void initState() {
@@ -52,13 +59,22 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     _session = _auth.token;
     _auth.addListener(_sessionChanged);
     WidgetsBinding.instance.addObserver(this);
-    if (_journeys.isEmpty && _session != null) _restore();
+    _syncDirectory();
+    _offlineRetry = Timer.periodic(const Duration(minutes: 5), (_) {
+      if (!_foreground) return;
+      _syncDirectory();
+      if (_offlineUpdated != null && !_loading && _session != null) {
+        unawaited(_restore());
+      }
+    });
+    if (_session != null) _restore();
   }
 
   @override
   void dispose() {
     _auth.removeListener(_sessionChanged);
     WidgetsBinding.instance.removeObserver(this);
+    _offlineRetry?.cancel();
     super.dispose();
   }
 
@@ -70,6 +86,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       _journeys.clear();
       _selectedJourney = null;
       _loadError = null;
+      _offlineUpdated = null;
       _loading = false;
     });
     if (_session != null) _restore();
@@ -77,8 +94,14 @@ class _ResidentAppShellState extends State<ResidentAppShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _session != null) _restore();
+    _foreground = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.resumed) {
+      _syncDirectory();
+      if (_session != null) _restore();
+    }
   }
+
+  void _syncDirectory() => unawaited(ApiService.refreshOfflineDirectory());
 
   Future<void> _restore() async {
     if (_auth.token == null) return;
@@ -88,7 +111,21 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       _loadError = null;
     });
     try {
-      final rows = await _auth.getJourneys();
+      List<Map<String, dynamic>> rows;
+      DateTime? offlineUpdated;
+      try {
+        rows = await _auth.getJourneys();
+      } on AuthException catch (error) {
+        if (!error.connectionFailure || _auth.offlineAccount == null) rethrow;
+        final cached = await OfflineStore.journeys(_auth.offlineAccount!);
+        final list = cached?['rows'];
+        if (list is! List || list.any((row) => row is! Map)) rethrow;
+        rows = list
+            .map((row) => Map<String, dynamic>.from(row as Map))
+            .toList();
+        offlineUpdated = DateTime.tryParse('${cached?['updated']}')?.toLocal();
+        if (offlineUpdated == null) rethrow;
+      }
       final saved = <IdJourney>[];
       var unreadable = 0;
       // One unreadable Roadmap must not hide the resident's other Roadmaps.
@@ -100,6 +137,24 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         }
       }
       if (!mounted || generation != _generation) return;
+      final account = _auth.offlineAccount;
+      final session = _auth.token;
+      if (offlineUpdated == null &&
+          unreadable == 0 &&
+          account != null &&
+          session != null) {
+        unawaited(
+          OfflineStore.saveJourneys(
+            account,
+            rows,
+            isCurrent: () =>
+                mounted &&
+                generation == _generation &&
+                _auth.token == session &&
+                _auth.offlineAccount == account,
+          ).catchError((Object _) {}),
+        );
+      }
       if (unreadable > 0) {
         showAppError(
           context,
@@ -124,6 +179,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             }),
           );
         _loading = false;
+        _offlineUpdated = offlineUpdated;
       });
     } on Object catch (error) {
       if (!mounted || generation != _generation) return;
@@ -154,13 +210,16 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             key: ObjectKey(_selectedJourney ?? _session),
             journeys: _journeys,
             initialJourney: _selectedJourney,
+            offlineUpdated: _offlineUpdated,
             onJourneyChanged: () {
               _generation++; // An older list response must not overwrite a saved completion.
               setState(() => _loading = false);
+              if (_session != null) unawaited(_restore());
             },
           )
         : RoadmapScreen(
             onOpenDirectory: () => setState(() => _currentIndex = 2),
+            offlineUpdated: _offlineUpdated,
           ),
     const IdsScreen(),
     const ProfileScreen(),
@@ -501,11 +560,11 @@ class _NavIconPainter extends CustomPainter {
           ..cubicTo(8.5, 10.5, 12, 10, 12, 15)
           ..lineTo(12, 21)
           ..moveTo(12, 15)
-          ..cubicTo(12, 10.5, 18, 10, 21, 3);
+          ..cubicTo(12, 10.5, 18, 10, 21, 2.5);
         canvas.drawPath(route, stroke);
         canvas.drawPath(
           Path()
-            ..moveTo(16.5, 3)
+            ..moveTo(16.5, 2.5)
             ..lineTo(21, 2.5)
             ..lineTo(21, 7),
           stroke,

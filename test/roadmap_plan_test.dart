@@ -5,7 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:idireksyon_frontend/core/auth/auth_service.dart';
+import 'package:idireksyon_frontend/core/api_config.dart';
+import 'package:idireksyon_frontend/core/widgets/catalog_image.dart';
 import 'package:idireksyon_frontend/models/roadmap_plan.dart';
+import 'package:idireksyon_frontend/models/government_id.dart';
 import 'package:idireksyon_frontend/features/roadmap/confirm_documents_screen.dart';
 import 'package:idireksyon_frontend/features/roadmap/roadmap_plan_panel.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_roadmap_screen.dart';
@@ -31,10 +34,26 @@ void main() {
             jsonEncode({
               'data': {
                 'government_ids': [
-                  {'id': 7, 'name': 'Saved ID', 'owned': true},
+                  {
+                    'id': 7,
+                    'name': 'Saved ID',
+                    'owned': true,
+                    'image_url': '/catalog-images/id.png',
+                  },
                 ],
                 'documents': [
-                  {'id': 7, 'name': 'Saved document', 'owned': true},
+                  {
+                    'id': 7,
+                    'name': 'Saved document',
+                    'owned': true,
+                    'image_url': '/catalog-images/document.png',
+                  },
+                  {
+                    'id': 9,
+                    'name': 'Without image',
+                    'owned': true,
+                    'image_url': null,
+                  },
                   {'id': 8, 'name': 'Not owned', 'owned': false},
                 ],
               },
@@ -44,11 +63,35 @@ void main() {
         }),
       )..token = 'resident';
       await tester.pumpWidget(
-        const MaterialApp(home: ConfirmDocumentsScreen(targetCatalogIds: [55])),
+        MaterialApp(
+          home: ConfirmDocumentsScreen(
+            targetCatalogIds: const [55],
+            loadCatalog: (_) async => [],
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey(('government_id', 7))), findsOneWidget);
       expect(find.byKey(const ValueKey(('document', 7))), findsOneWidget);
+      CatalogImage imageFor(String type, int id) => tester.widget<CatalogImage>(
+        find.descendant(
+          of: find.byKey(ValueKey((type, id))),
+          matching: find.byType(CatalogImage),
+        ),
+      );
+      expect(
+        imageFor('government_id', 7).url,
+        Uri.parse(ApiConfig.baseUrl)
+            .resolve('/catalog-images/id.png')
+            .toString(),
+      );
+      expect(
+        imageFor('document', 7).url,
+        Uri.parse(ApiConfig.baseUrl)
+            .resolve('/catalog-images/document.png')
+            .toString(),
+      );
+      expect(imageFor('document', 9).url, isNull);
       expect(find.text('Not owned'), findsNothing);
       expect(find.text('Birth Certificate'), findsNothing);
       expect(find.byType(Checkbox), findsNothing);
@@ -56,6 +99,62 @@ void main() {
       expect(writes, 0);
     },
   );
+
+  testWidgets('older inventory responses load matching catalog images', (
+    tester,
+  ) async {
+    AuthService.instance = AuthService(
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'data': {
+              'government_ids': [
+                {'id': 7, 'name': 'Saved ID', 'owned': true},
+              ],
+              'documents': [
+                {
+                  'id': 7,
+                  'name': 'Saved document',
+                  'owned': true,
+                  'image_url': null,
+                },
+              ],
+            },
+          }),
+          200,
+        ),
+      ),
+    )..token = 'resident';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ConfirmDocumentsScreen(
+          loadCatalog: (type) async => [
+            GovernmentIdDetails.fromJson({
+              'id': 7,
+              'name': 'Catalog record',
+              'record_type': type,
+              'image_url': '/catalog-images/$type.png',
+            }),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final type in ['government_id', 'document']) {
+      final image = tester.widget<CatalogImage>(
+        find.descendant(
+          of: find.byKey(ValueKey((type, 7))),
+          matching: find.byType(CatalogImage),
+        ),
+      );
+      expect(
+        image.url,
+        Uri.parse(ApiConfig.baseUrl)
+            .resolve('/catalog-images/$type.png')
+            .toString(),
+      );
+    }
+  });
 
   testWidgets(
     'Manage Inventory saves explicitly and returning refreshes read-only confirmation',

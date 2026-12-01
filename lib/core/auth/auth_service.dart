@@ -8,16 +8,19 @@ import '../api_config.dart';
 import 'session_store.dart';
 import '../../models/roadmap_plan.dart';
 import '../../services/application_preparation.dart';
+import '../../services/offline_store.dart';
 
 class AuthException implements Exception {
   const AuthException(
     this.message, {
     this.fieldErrors = const {},
     this.retryAfterSeconds,
+    this.connectionFailure = false,
   });
 
   final String message;
   final int? retryAfterSeconds;
+  final bool connectionFailure;
   final Map<String, String> fieldErrors;
 
   String? field(String name) => fieldErrors[name];
@@ -52,6 +55,10 @@ class AuthService extends ChangeNotifier {
   Map<String, dynamic>? _user;
 
   Map<String, dynamic>? get user => _user;
+  String? get offlineAccount {
+    final id = _user?['id'];
+    return token == null || id == null ? null : '$baseUrl|$id';
+  }
 
   // Notify mounted user-data widgets whenever a session response replaces it.
   set user(Map<String, dynamic>? value) {
@@ -106,8 +113,12 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> _clearSession() async {
+    final account = offlineAccount;
+    // Invalidate in-flight downloads before any asynchronous cleanup begins.
+    token = null;
     try {
       await sessionStore.clear();
+      await OfflineStore.clearJourneys(account);
     } catch (_) {
       throw const AuthException(
         'Could not clear the saved session. Please try again.',
@@ -689,10 +700,14 @@ class AuthService extends ChangeNotifier {
       }
       return decoded;
     } on TimeoutException {
-      throw const AuthException('The connection timed out. Please try again.');
+      throw const AuthException(
+        'The connection timed out. Please try again.',
+        connectionFailure: true,
+      );
     } on http.ClientException {
       throw const AuthException(
         'Cannot connect to the server. Please try again.',
+        connectionFailure: true,
       );
     } on FormatException {
       throw const AuthException('The server returned unexpected journey data.');

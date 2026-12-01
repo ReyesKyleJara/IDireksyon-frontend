@@ -1,8 +1,14 @@
 import '../../core/widgets/page_skeleton.dart';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
+import '../../core/api_config.dart';
+import '../../core/widgets/catalog_image.dart';
+import '../../models/government_id.dart';
+import '../../services/api_service.dart';
 import '../profile/manage_inventory_screen.dart';
 import 'roadmap_widgets.dart';
 import 'suggested_roadmap_screen.dart';
@@ -15,19 +21,28 @@ class ConfirmDocumentsScreen extends StatefulWidget {
     this.targetCatalogIds = const [],
     this.targetDocumentIds = const [],
     this.existingJourneys = const [],
+    this.loadCatalog,
   });
   final List<String> targetIds;
   final List<int> targetCatalogIds;
   final List<int> targetDocumentIds;
   final List<IdJourney> existingJourneys;
+  final Future<List<GovernmentIdDetails>> Function(String type)? loadCatalog;
   @override
   State<ConfirmDocumentsScreen> createState() => _ConfirmDocumentsScreenState();
 }
 
 class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
-  List<({String type, int id, String name})> _owned = [];
+  List<({String type, int id, String name, String? imageUrl})> _owned = [];
   bool _loading = true;
   String? _error;
+  int _generation = 0;
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -36,6 +51,8 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
   }
 
   Future<void> _load() async {
+    final generation = ++_generation;
+    final session = AuthService.instance.token;
     setState(() {
       _loading = true;
       _error = null;
@@ -43,7 +60,8 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
     });
     try {
       final data = await AuthService.instance.getInventory();
-      final owned = <({String type, int id, String name})>[];
+      final owned = <({String type, int id, String name, String? imageUrl})>[];
+      final missingImageFields = <String>{};
       for (final type in ['government_id', 'document']) {
         final rows =
             data[type == 'government_id' ? 'government_ids' : 'documents'];
@@ -56,22 +74,42 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
             throw const FormatException('Invalid Inventory item');
           }
           if (row['owned'] == true) {
+            if (row['image_url'] is! String ||
+                (row['image_url'] as String).trim().isEmpty) {
+              missingImageFields.add(type);
+            }
             owned.add((
               type: type,
               id: row['id'] as int,
               name: row['name'] as String,
+              imageUrl:
+                  row['image_url'] is String &&
+                      (row['image_url'] as String).trim().isNotEmpty
+                  ? Uri.parse(ApiConfig.baseUrl)
+                        .resolve((row['image_url'] as String).trim())
+                        .toString()
+                  : null,
             ));
           }
         }
       }
-      if (mounted) {
+      if (mounted &&
+          generation == _generation &&
+          session == AuthService.instance.token) {
         setState(() {
           _owned = owned;
           _loading = false;
         });
+        if (missingImageFields.isNotEmpty) {
+          unawaited(
+            _loadCatalogImages(missingImageFields, generation, session),
+          );
+        }
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted &&
+          generation == _generation &&
+          session == AuthService.instance.token) {
         setState(() {
           _loading = false;
           _error = error is AuthException
@@ -80,6 +118,48 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
         });
       }
     }
+  }
+
+  Future<void> _loadCatalogImages(
+    Set<String> types,
+    int generation,
+    String? session,
+  ) async {
+    final images = <(String, int), String>{};
+    await Future.wait(
+      types.map((type) async {
+        try {
+          final records =
+              await (widget.loadCatalog?.call(type) ??
+                  (type == 'document'
+                      ? ApiService.getDocuments()
+                      : ApiService.getGovernmentIds()));
+          for (final record in records) {
+            final url = record.imageUrl;
+            if (url != null) images[(type, record.id)] = url;
+          }
+        } catch (_) {
+          // An unavailable catalog must not prevent residents reviewing Inventory.
+        }
+      }),
+    );
+    if (!mounted ||
+        generation != _generation ||
+        session != AuthService.instance.token ||
+        images.isEmpty) {
+      return;
+    }
+    setState(() {
+      _owned = [
+        for (final item in _owned)
+          (
+            type: item.type,
+            id: item.id,
+            name: item.name,
+            imageUrl: item.imageUrl ?? images[(item.type, item.id)],
+          ),
+      ];
+    });
   }
 
   void _continue() => Navigator.of(context).push(
@@ -137,9 +217,14 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
-                            RoadmapRecordIcon(
-                              document: type == 'document',
+                            CatalogImage(
+                              url: item.imageUrl,
                               size: 36,
+                              radius: 10,
+                              fallback: RoadmapRecordIcon(
+                                document: type == 'document',
+                                size: 36,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(

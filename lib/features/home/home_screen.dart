@@ -496,26 +496,21 @@ class _QuickAction extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              subtitle,
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.35,
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 36),
+                        child: Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            color: colors.onSurfaceVariant,
                           ),
-                          const SizedBox(width: 6),
-                          arrow,
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
+                Positioned(right: 12, bottom: 14, child: arrow),
               ],
             ),
           ),

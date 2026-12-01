@@ -16,7 +16,7 @@ class JourneyStepScreen extends StatefulWidget {
 
   final RoadmapPlanStep step;
   final Set<String> completedIdentities;
-  final Future<Set<String>> Function(String identity, bool completed) onSave;
+  final Future<Set<String>> Function(String identity, bool completed)? onSave;
 
   @override
   State<JourneyStepScreen> createState() => _JourneyStepScreenState();
@@ -55,7 +55,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _saving = true);
     try {
-      final saved = await widget.onSave(identity, completed);
+      final saved = await widget.onSave!(identity, completed);
       if (mounted) setState(() => _completed = {...saved});
     } catch (_) {
       if (mounted) {
@@ -158,30 +158,36 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                           row['id'] as int,
                     },
                     saving: _saving,
-                    onToggleCompleted: (id) {
-                      final identity = '${step.identity}:guide:$id';
-                      _save(identity, !_completed.contains(identity));
-                    },
+                    onToggleCompleted: widget.onSave == null
+                        ? null
+                        : (id) {
+                            final identity = '${step.identity}:guide:$id';
+                            _save(identity, !_completed.contains(identity));
+                          },
                   ),
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-          child: FilledButton(
-            onPressed: _saving ? null : () => _save(step.identity, !finished),
-            child: Text(
-              _saving
-                  ? 'Saving…'
-                  : finished
-                  ? 'Undo milestone completion'
-                  : 'Mark milestone completed',
+      bottomNavigationBar: widget.onSave == null
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: FilledButton(
+                  onPressed: _saving
+                      ? null
+                      : () => _save(step.identity, !finished),
+                  child: Text(
+                    _saving
+                        ? 'Saving…'
+                        : finished
+                        ? 'Undo milestone completion'
+                        : 'Mark milestone completed',
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -7,8 +7,9 @@ import 'roadmap_widgets.dart';
 import '../ids/ids_screen.dart';
 
 class RoadmapScreen extends StatefulWidget {
-  const RoadmapScreen({super.key, this.onOpenDirectory});
+  const RoadmapScreen({super.key, this.onOpenDirectory, this.offlineUpdated});
   final VoidCallback? onOpenDirectory;
+  final DateTime? offlineUpdated;
 
   @override
   State<RoadmapScreen> createState() => _RoadmapScreenState();
@@ -44,6 +45,12 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
           children: [
             const PageHeader('My ID Journey'),
             const SizedBox(height: 16),
+            if (widget.offlineUpdated != null) ...[
+              Text(
+                'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to create a roadmap.',
+              ),
+              const SizedBox(height: 16),
+            ],
             JourneyStatusTabs(
               showCompleted: _showCompleted,
               onChanged: (value) => setState(() => _showCompleted = value),
@@ -55,7 +62,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 message: 'Journeys you finish will be saved here.',
               )
             else ...[
-              const _EmptyRoadmapBanner(),
+              _EmptyRoadmapBanner(readOnly: widget.offlineUpdated != null),
               const SizedBox(height: AppTheme.sectionGap),
               const Text(
                 'How it works',
@@ -98,7 +105,8 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
 }
 
 class _EmptyRoadmapBanner extends StatelessWidget {
-  const _EmptyRoadmapBanner();
+  const _EmptyRoadmapBanner({this.readOnly = false});
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -147,37 +155,38 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppTheme.primaryBlue,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const BuildRoadmapScreen(),
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'Build My Roadmap',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
+                    if (!readOnly)
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppTheme.primaryBlue,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
                           ),
-                          SizedBox(width: 10),
-                          Icon(Icons.arrow_forward_rounded, size: 17),
-                        ],
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const BuildRoadmapScreen(),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Build My Roadmap',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            SizedBox(width: 10),
+                            Icon(Icons.arrow_forward_rounded, size: 17),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

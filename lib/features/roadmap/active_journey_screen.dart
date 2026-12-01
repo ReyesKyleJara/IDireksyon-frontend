@@ -51,10 +51,12 @@ class ActiveJourneyScreen extends StatefulWidget {
     this.journeys = const [],
     this.initialJourney,
     this.onJourneyChanged,
+    this.offlineUpdated,
   });
   final List<IdJourney> journeys;
   final IdJourney? initialJourney;
   final VoidCallback? onJourneyChanged;
+  final DateTime? offlineUpdated;
 
   @override
   State<ActiveJourneyScreen> createState() => _ActiveJourneyScreenState();
@@ -112,41 +114,43 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         builder: (_) => JourneyStepScreen(
           step: step,
           completedIdentities: journey.completedStepIdentities,
-          onSave: (identity, completed) async {
-            if (AuthService.instance.token != session) {
-              throw StateError('Session changed');
-            }
-            final waiting = waitingOnSteps(
-              step,
-              journey.confirmedPlan?.steps ?? const [],
-              journey.completedStepIdentities,
-            );
-            if (completed && waiting.isNotEmpty) {
-              final accepted = await _ask(
-                'Earlier steps are unfinished',
-                'Suggested first: ${waiting.map((row) => row.name).join(', ')}. Record what you have already completed?',
-                'Record completion',
-              );
-              if (!accepted) return journey.completedStepIdentities;
-            }
-            final result = completed
-                ? await AuthService.instance.completeJourneyStep(
-                    journey.id!,
-                    identity,
-                    acknowledgeOrder: waiting.isNotEmpty,
-                  )
-                : await AuthService.instance.undoJourneyStep(
-                    journey.id!,
-                    identity,
+          onSave: widget.offlineUpdated != null
+              ? null
+              : (identity, completed) async {
+                  if (AuthService.instance.token != session) {
+                    throw StateError('Session changed');
+                  }
+                  final waiting = waitingOnSteps(
+                    step,
+                    journey.confirmedPlan?.steps ?? const [],
+                    journey.completedStepIdentities,
                   );
-            if (!mounted || AuthService.instance.token != session) {
-              throw StateError('Session changed');
-            }
-            final saved = IdJourney.fromJson(result);
-            _applySaved(journey, saved);
-            widget.onJourneyChanged?.call();
-            return saved.completedStepIdentities;
-          },
+                  if (completed && waiting.isNotEmpty) {
+                    final accepted = await _ask(
+                      'Earlier steps are unfinished',
+                      'Suggested first: ${waiting.map((row) => row.name).join(', ')}. Record what you have already completed?',
+                      'Record completion',
+                    );
+                    if (!accepted) return journey.completedStepIdentities;
+                  }
+                  final result = completed
+                      ? await AuthService.instance.completeJourneyStep(
+                          journey.id!,
+                          identity,
+                          acknowledgeOrder: waiting.isNotEmpty,
+                        )
+                      : await AuthService.instance.undoJourneyStep(
+                          journey.id!,
+                          identity,
+                        );
+                  if (!mounted || AuthService.instance.token != session) {
+                    throw StateError('Session changed');
+                  }
+                  final saved = IdJourney.fromJson(result);
+                  _applySaved(journey, saved);
+                  widget.onJourneyChanged?.call();
+                  return saved.completedStepIdentities;
+                },
         ),
       ),
     );
@@ -430,6 +434,12 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
         children: [
+          if (widget.offlineUpdated != null) ...[
+            Text(
+              'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to update progress.',
+            ),
+            const SizedBox(height: 12),
+          ],
           JourneyHeader(
             showCompleted: _showCompleted,
             inProgress: inProgress.length,
@@ -477,23 +487,28 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                 onOpenStep: journey.id == null
                     ? null
                     : (step) => _openStep(journey, step),
-                onResolve: journey.id == null
+                onResolve: journey.id == null || widget.offlineUpdated != null
                     ? null
                     : (step) => _resolve(journey, step),
                 saving: _saving,
                 savingStep: _savingStep,
-                onComplete: journey.id == null
+                onComplete: journey.id == null || widget.offlineUpdated != null
                     ? null
                     : (step) => _complete(journey, step),
-                onUndo: journey.id == null
+                onUndo: journey.id == null || widget.offlineUpdated != null
                     ? null
                     : (step) => _undo(journey, step),
                 savedChoices: journey.confirmedPlan?.savedChoices ?? const [],
-                onChangeChoice: journey.id == null
+                onChangeChoice:
+                    journey.id == null || widget.offlineUpdated != null
                     ? null
                     : (choice) => _changeChoice(journey, choice),
-                onRefresh: journey.id == null ? null : () => _refresh(journey),
-                onRemove: journey.id == null ? null : () => _remove(journey),
+                onRefresh: journey.id == null || widget.offlineUpdated != null
+                    ? null
+                    : () => _refresh(journey),
+                onRemove: journey.id == null || widget.offlineUpdated != null
+                    ? null
+                    : () => _remove(journey),
               )
             else if (journey == open)
               RoadmapPlanPanel(
@@ -511,7 +526,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
               ),
             const SizedBox(height: 18),
           ],
-          if (!_showCompleted)
+          if (!_showCompleted && widget.offlineUpdated == null)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
