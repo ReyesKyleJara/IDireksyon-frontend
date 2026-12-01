@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_dialog.dart';
 import '../../models/roadmap_plan.dart';
 import '../ids/guide_steps.dart';
@@ -71,28 +72,126 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
     }
   }
 
+  void _openCatalog() {
+    final step = widget.step;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => IdDetailsScreen(
+          governmentId: step.id,
+          recordType: step.type,
+          idName: step.name,
+          showRequestMethodsFirst: step.type == 'document',
+        ),
+      ),
+    );
+  }
+
+  void _openGuideStep(int id) {
+    final onSave = widget.onSave;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => JourneyStepScreen(
+          step: widget.step,
+          guideId: id,
+          completedIdentities: _completed,
+          onSave: onSave == null
+              ? null
+              : (identity, completed) async {
+                  final saved = await onSave(identity, completed);
+                  if (mounted) setState(() => _completed = {...saved});
+                  return saved;
+                },
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomAction({
+    required String label,
+    required VoidCallback? onPressed,
+  }) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: onPressed,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+                ),
+              ),
+              child: Text(_saving ? 'Saving…' : label),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final step = widget.step;
     final canSave = widget.onSave != null;
-    final fullGuide = canSave
-        ? (step.journeyPath['guide'] as List? ?? const [])
-              .whereType<Map>()
-              .map((row) => Map<String, dynamic>.from(row))
-              .toList()
+    final savedGuide = (step.journeyPath['guide'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+    final fullGuide = canSave && savedGuide.isNotEmpty
+        ? savedGuide
         : step.applicationSteps;
-    final guide = widget.guideId == null
-        ? fullGuide
-        : fullGuide.where((row) => row['id'] == widget.guideId).toList();
-    final done = guide
-        .where(
-          (row) => _completed.contains('${step.identity}:guide:${row['id']}'),
-        )
-        .length;
+    final guideId = widget.guideId;
+    final index = guideId == null
+        ? -1
+        : fullGuide.indexWhere((row) => row['id'] == guideId);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final appBar = AppBar(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      scrolledUnderElevation: 0,
+    );
+    if (index >= 0) {
+      final identity = '${step.identity}:guide:$guideId';
+      final finished = _completed.contains(identity);
+      return Scaffold(
+        appBar: appBar,
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: GuideSteps.detail(
+            steps: fullGuide,
+            path: step.journeyPath,
+            detailIndex: index,
+            recordName: step.name,
+            onOpenRecord: _openCatalog,
+          ),
+        ),
+        bottomNavigationBar: canSave
+            ? _bottomAction(
+                label: finished ? 'Undo completion' : 'Mark as Completed',
+                onPressed: _saving ? null : () => _save(identity, !finished),
+              )
+            : null,
+      );
+    }
+
+    final guide = guideId == null ? fullGuide : <Map<String, dynamic>>[];
+    final completedIds = {
+      for (final row in guide)
+        if (row['id'] is int &&
+            _completed.contains('${step.identity}:guide:${row['id']}'))
+          row['id'] as int,
+    };
+    final done = completedIds.length;
     final finished = _completed.contains(step.identity);
-    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Journey step')),
+      appBar: appBar,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -103,18 +202,19 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
               children: [
                 Text(
                   step.name,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 8),
-                if (canSave && widget.guideId == null)
+                if (canSave && guideId == null)
                   Text(
                     guide.isEmpty
                         ? 'Prepare this milestone using the available guide.'
                         : '$done of ${guide.length} application steps completed',
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
-                if (canSave && widget.guideId == null && guide.isNotEmpty) ...[
+                if (canSave && guideId == null && guide.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   LinearProgressIndicator(
                     value: done / guide.length,
@@ -124,16 +224,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                   ),
                 ],
                 TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => IdDetailsScreen(
-                        governmentId: step.id,
-                        recordType: step.type,
-                        idName: step.name,
-                        showRequestMethodsFirst: step.type == 'document',
-                      ),
-                    ),
-                  ),
+                  onPressed: _openCatalog,
                   icon: const Icon(Icons.info_outline_rounded, size: 18),
                   label: Text(
                     step.type == 'document'
@@ -150,7 +241,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        canSave
+                        canSave && guideId == null
                             ? 'Open the guide above to review the available information. Mark this milestone complete when you have finished.'
                             : 'Open the record details to review the available guidance.',
                         textAlign: TextAlign.center,
@@ -160,52 +251,27 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                   )
                 : GuideSteps(
                     steps: guide,
-                    singleExpanded: true,
-                    expandFirst: widget.guideId != null,
                     showHeading: false,
                     path: step.journeyPath,
-                    completedIds: {
-                      for (final row in guide)
-                        if (row['id'] is int &&
-                            _completed.contains(
-                              '${step.identity}:guide:${row['id']}',
-                            ))
-                          row['id'] as int,
-                    },
-                    saving: _saving,
-                    onToggleCompleted: !canSave
-                        ? null
-                        : (id) {
-                            final identity = '${step.identity}:guide:$id';
-                            _save(identity, !_completed.contains(identity));
-                          },
+                    completedIds: completedIds,
+                    onOpenStep: _openGuideStep,
                   ),
           ),
         ],
       ),
-      bottomNavigationBar: !canSave || widget.guideId != null
+      bottomNavigationBar: !canSave || guideId != null
           ? null
-          : SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                child: FilledButton(
-                  onPressed:
-                      _saving ||
-                          (step.explicitMilestone &&
-                              !finished &&
-                              done < guide.length)
-                      ? null
-                      : () => _save(step.identity, !finished),
-                  child: Text(
-                    _saving
-                        ? 'Saving…'
-                        : finished
-                        ? 'Undo milestone completion'
-                        : 'Mark milestone completed',
-                  ),
-                ),
-              ),
+          : _bottomAction(
+              label: finished
+                  ? 'Undo milestone completion'
+                  : 'Mark milestone completed',
+              onPressed:
+                  _saving ||
+                      (step.explicitMilestone &&
+                          !finished &&
+                          done < guide.length)
+                  ? null
+                  : () => _save(step.identity, !finished),
             ),
     );
   }
