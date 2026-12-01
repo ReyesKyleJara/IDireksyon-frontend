@@ -95,7 +95,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
       if (!mounted || generation != _generation) return;
       // Older deployed APIs ignore start_fresh. Clear their saved draft choices
       // with the existing reset action before showing a new build.
-      if (startFresh) {
+      if (startFresh && plan.journeyVersion < 2) {
         final initialCount = plan.savedChoices.length;
         for (var i = 0; i < initialCount && plan.savedChoices.isNotEmpty; i++) {
           final key = plan.savedChoices.first['key'];
@@ -115,7 +115,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
           );
         }
       }
-      if (widget.guidedPresentation) {
+      if (widget.guidedPresentation && plan.journeyVersion < 2) {
         await Future.wait(
           plan.steps
               .where(
@@ -191,7 +191,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
       step: step,
     );
     if (resolution == null || !mounted) return;
-    await _reload(resolution: resolution);
+    await _reload(resolution: resolution['refresh_inventory'] == true ? null : resolution);
   }
 
   Future<void> _changeChoice(Map<String, dynamic> choice) async {
@@ -225,11 +225,14 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
         if (widget.activeJourneyTitle != null)
           ActiveJourneyView(
             title: widget.activeJourneyTitle!,
+            structured: _plan!.journeyVersion >= 2,
+            savedChoices: _plan!.savedChoices,
+            onChangeChoice: _changeChoice,
             steps: _plan!.steps,
             completedStepIdentities: widget.completedStepIdentities,
             onResolve: _showOptions,
           )
-        else if (widget.guidedPresentation)
+        else if (widget.guidedPresentation || _plan!.journeyVersion >= 2)
           SuggestedJourneyView(
             plan: _plan!,
             onResolve: _showOptions,

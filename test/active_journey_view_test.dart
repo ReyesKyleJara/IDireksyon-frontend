@@ -130,7 +130,7 @@ void main() {
       expect(find.text('Current step'), findsOneWidget);
       expect(find.text('Upcoming'), findsNWidgets(3));
       expect(find.text('Manage Inventory'), findsNothing);
-      expect(find.text('Your next steps'), findsNothing);
+      expect(find.text('Your next steps'), findsOneWidget);
       expect(journey.completedStepIdentities, isEmpty);
       expect(journey.minimized, isFalse);
       expect(calls, isEmpty);
@@ -200,10 +200,7 @@ void main() {
       ),
     );
     expect(find.text('Choose supporting proof'), findsOneWidget);
-    expect(
-      find.textContaining('yourself'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('yourself'), findsOneWidget);
     expect(find.text('Ready to start'), findsOneWidget);
     expect(find.text('Upcoming'), findsOneWidget);
   });

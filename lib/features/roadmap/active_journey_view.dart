@@ -5,6 +5,7 @@ import '../../core/widgets/app_motion.dart';
 import '../../models/roadmap_plan.dart';
 import '../ids/id_details_screen.dart';
 import 'roadmap_widgets.dart';
+import 'suggested_journey_view.dart' show RoadmapGoalCard;
 
 /// Active progress is explicit completion, never Inventory or prerequisite readiness.
 class ActiveJourneyView extends StatelessWidget {
@@ -19,6 +20,7 @@ class ActiveJourneyView extends StatelessWidget {
     this.onResolve,
     this.onComplete,
     this.onOpenStep,
+    this.onOpenGuide,
     this.onUndo,
     this.savedChoices = const [],
     this.onChangeChoice,
@@ -26,8 +28,16 @@ class ActiveJourneyView extends StatelessWidget {
     this.onRemove,
     this.saving = false,
     this.savingStep,
+    this.heroLayout = false,
+    this.structured = false,
+    this.totalSteps,
+    this.completedSteps,
+    this.onManageInventory,
   });
 
+  final bool heroLayout, structured;
+  final int? totalSteps, completedSteps;
+  final VoidCallback? onManageInventory;
   final String title;
   final List<RoadmapPlanStep> steps;
   final List<String> fallbackTitles;
@@ -37,6 +47,7 @@ class ActiveJourneyView extends StatelessWidget {
   final ValueChanged<RoadmapPlanStep>? onResolve;
   final ValueChanged<RoadmapPlanStep>? onComplete;
   final ValueChanged<RoadmapPlanStep>? onOpenStep;
+  final void Function(RoadmapPlanStep, int)? onOpenGuide;
   final ValueChanged<RoadmapPlanStep>? onUndo;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
@@ -83,14 +94,19 @@ class ActiveJourneyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actionable = steps.where((step) => step.isActionable).toList();
-    final count = steps.isEmpty
-        ? fallbackTitles.length
-        : steps.where((step) => step.countsForProgress).length;
+    final count =
+        totalSteps ??
+        (steps.isEmpty
+            ? fallbackTitles.length
+            : steps.where((step) => step.countsForProgress).length);
     final rowCount = steps.isEmpty ? fallbackTitles.length : steps.length;
-    final completed = actionable
-        .where((step) => completedStepIdentities.contains(step.identity))
-        .length;
+    final completed =
+        completedSteps ??
+        actionable
+            .where((step) => completedStepIdentities.contains(step.identity))
+            .length;
     final progress = count == 0 ? 0.0 : completed / count;
+    final hasCatalogUpdate = steps.any((step) => step.catalogNotice != null);
     final current = steps.isEmpty ? 0 : steps.indexWhere(_isOpen);
     final goals = steps
         .where((step) => step.selected && !step.isUnresolved)
@@ -98,12 +114,40 @@ class ActiveJourneyView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (expanded && (onRefresh != null || onRemove != null))
+        if (heroLayout) ...[
+          InkWell(
+            onTap: expanded ? null : onOpen,
+            borderRadius: BorderRadius.circular(22),
+            child: RoadmapGoalCard(
+              title: title,
+              goals: goals.map((step) => step.name).toList(),
+              imageUrl: goals.firstOrNull?.imageUrl,
+              showImage: goals.length == 1,
+              stepCount: count,
+              readiness: completed < count
+                  ? (progress * 100).round().clamp(0, 99)
+                  : (progress * 100).round(),
+              progressLabel: 'Overall Progress',
+              stepLabel: '$completed of $count completed',
+              targetLabel: goals.length > 1
+                  ? 'TARGETS'
+                  : goals.firstOrNull?.type == 'document'
+                  ? 'TARGET DOCUMENT'
+                  : 'TARGET ID',
+            ),
+          ),
+          if (expanded) ...[
+            const SizedBox(height: 12),
+            if (!structured) const RoadmapSuggestionNotice(),
+            const SizedBox(height: 22),
+          ],
+        ],
+        if (expanded && (heroLayout || onRefresh != null || onRemove != null))
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'Your Roadmap',
+                  heroLayout ? 'Your next steps' : 'Your Roadmap',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -111,60 +155,93 @@ class ActiveJourneyView extends StatelessWidget {
                   ),
                 ),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Roadmap options',
-                enabled: !saving,
-                icon: const Icon(Icons.more_horiz_rounded),
-                position: PopupMenuPosition.under,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                onSelected: (action) {
-                  if (action == 'review') onRefresh?.call();
-                  if (action == 'remove') onRemove?.call();
-                },
-                itemBuilder: (context) => [
-                  if (steps.any((step) => step.catalogNotice != null) &&
-                      onRefresh != null)
-                    const PopupMenuItem(
-                      value: 'review',
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.refresh_rounded),
-                        title: Text('Review updated Roadmap'),
+              if (onRefresh != null || onRemove != null)
+                PopupMenuButton<String>(
+                  tooltip: 'Roadmap options',
+                  enabled: !saving,
+                  icon: const Icon(Icons.more_horiz_rounded),
+                  position: PopupMenuPosition.under,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  onSelected: (action) {
+                    if (action == 'review') onRefresh?.call();
+                    if (action == 'inventory') onManageInventory?.call();
+                    if (action == 'remove') onRemove?.call();
+                  },
+                  itemBuilder: (context) => [
+                    if (structured && onManageInventory != null)
+                      const PopupMenuItem(
+                        value: 'inventory',
+                        child: Text('Manage Inventory'),
                       ),
-                    ),
-                  if (onRemove != null)
-                    PopupMenuItem(
-                      value: 'remove',
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          Icons.delete_outline_rounded,
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                        title: Text(
-                          'Remove this Roadmap',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                    if ((structured || hasCatalogUpdate) && onRefresh != null)
+                      PopupMenuItem(
+                        value: 'review',
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.refresh_rounded),
+                          title: Text(
+                            hasCatalogUpdate
+                                ? 'Review updated Roadmap'
+                                : 'Refresh requirements',
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
+                    if (onRemove != null)
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            Icons.delete_outline_rounded,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          title: Text(
+                            'Remove this Roadmap',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
             ],
           ),
-        _JourneySummary(
-          title: title,
-          goals: goals,
-          progress: progress,
-          completed: completed,
-          count: count,
-          expanded: expanded,
-          onOpen: onOpen,
-        ),
-        if (expanded) ...[
+        if (!heroLayout)
+          _JourneySummary(
+            title: title,
+            goals: goals,
+            progress: progress,
+            completed: completed,
+            count: count,
+            expanded: expanded,
+            onOpen: onOpen,
+          ),
+        if (expanded && structured) ...[
+          RoadmapJourneySections(
+            steps: steps,
+            targetKeys: {for (final goal in goals) goal.identity},
+            completed: completedStepIdentities,
+            savedChoices: savedChoices,
+            onResolve: onResolve,
+            onChangeChoice: onChangeChoice,
+            onComplete: onComplete,
+            onUndo: onUndo,
+            onOpenApplication: onOpenStep,
+            onOpenGuide: onOpenGuide,
+            saving: saving,
+          ),
+          if (savedChoices.any((choice) => choice['kind'] == 'path'))
+            RoadmapSavedChoices(
+              choices: savedChoices
+                  .where((choice) => choice['kind'] == 'path')
+                  .toList(),
+              onChange: saving ? null : onChangeChoice,
+            ),
+        ],
+        if (expanded && !structured) ...[
           const SizedBox(height: 20),
           for (var i = 0; i < rowCount; i++)
             _ActiveStep(

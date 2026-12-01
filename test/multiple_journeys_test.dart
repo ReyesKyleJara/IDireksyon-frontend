@@ -41,6 +41,11 @@ void main() {
             find.text('Add another ID journey'),
             300,
           );
+          await Scrollable.ensureVisible(
+            tester.element(find.text('Add another ID journey')),
+            alignment: 1,
+          );
+          await tester.pumpAndSettle();
           await tester.tap(find.text('Add another ID journey'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('PhilSys National ID'));
@@ -117,6 +122,11 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(find.text('Add another ID journey'), 300);
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Add another ID journey')),
+      alignment: 1,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add another ID journey'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));

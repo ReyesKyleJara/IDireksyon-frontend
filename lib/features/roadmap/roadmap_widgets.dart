@@ -6,6 +6,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_motion.dart';
 import '../../core/widgets/frosted.dart';
 import '../../models/roadmap_plan.dart';
+import '../ids/id_details_screen.dart';
+import 'journey_step_screen.dart';
 
 /// Shown once per Roadmap screen: catalog guidance is not agency-verified.
 class RoadmapSuggestionNotice extends StatelessWidget {
@@ -192,6 +194,349 @@ class RoadmapCard extends StatelessWidget {
       shape: AppTheme.cardShape(colors),
       clipBehavior: Clip.antiAlias,
       child: child,
+    );
+  }
+}
+
+/// Displays the server's plan in dependency order, with preparation inside
+/// the target section or the application that needs it.
+class RoadmapJourneySections extends StatelessWidget {
+  const RoadmapJourneySections({
+    super.key,
+    required this.steps,
+    required this.targetKeys,
+    this.completed = const {},
+    this.savedChoices = const [],
+    this.onResolve,
+    this.onChangeChoice,
+    this.onComplete,
+    this.onUndo,
+    this.onOpenApplication,
+    this.onOpenGuide,
+    this.saving = false,
+  });
+
+  final List<RoadmapPlanStep> steps;
+  final Set<String> targetKeys, completed;
+  final List<Map<String, dynamic>> savedChoices;
+  final ValueChanged<RoadmapPlanStep>? onResolve, onComplete, onUndo;
+  final ValueChanged<Map<String, dynamic>>? onChangeChoice;
+  final ValueChanged<RoadmapPlanStep>? onOpenApplication;
+  final void Function(RoadmapPlanStep, int)? onOpenGuide;
+  final bool saving;
+
+  List<RoadmapPlanStep> _requirements(RoadmapPlanStep owner) => [
+    for (final step in steps)
+      if (step.isUnresolved &&
+          (step.ownerKey ?? step.resolutionKey?.split(':').take(2).join(':')) ==
+              owner.identity)
+        step,
+    ...owner.confirmedPreparation,
+  ];
+
+  bool _prepared(RoadmapPlanStep item) =>
+      item.preparationFinished ||
+      (item.isManualPreparation && completed.contains(item.identity));
+
+  bool _conditional(RoadmapPlanStep item) =>
+      item.conditionLabel != null ||
+      item.conditionNeedsReview ||
+      item.preparationStatus == 'not_applicable';
+
+  String? _preparationProgress(Iterable<RoadmapPlanStep> items) {
+    final applicable = items.where(
+      (item) =>
+          item.resolutionKind != 'path' &&
+          item.preparationStatus != 'not_applicable',
+    );
+    if (applicable.isEmpty) return null;
+    return '${applicable.where(_prepared).length} of ${applicable.length} prepared';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final applications = steps
+        .where((step) => !step.isUnresolved && !step.alreadyOwned)
+        .toList();
+    final targetRequirements = {
+      for (final step in applications)
+        if (targetKeys.contains(step.identity) &&
+            _requirements(step).isNotEmpty)
+          step: _requirements(step),
+    };
+    final preparation = targetRequirements.values.expand((items) => items);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (targetRequirements.isNotEmpty)
+          _RoadmapSection(
+            key: const ValueKey('roadmap-preparation-section'),
+            number: 1,
+            title: 'Prepare your requirements',
+            subtitle: _preparationProgress(preparation),
+            finished: preparation.every(_prepared),
+            children: [
+              for (final entry in targetRequirements.entries) ...[
+                if (targetRequirements.length > 1)
+                  _sectionLabel(context, entry.key.name),
+                ..._preparationRows(context, entry.value),
+              ],
+            ],
+          ),
+        for (final (index, step) in applications.indexed)
+          _applicationSection(
+            context,
+            step,
+            index + (targetRequirements.isEmpty ? 1 : 2),
+            targetKeys.contains(step.identity) ? const [] : _requirements(step),
+          ),
+      ],
+    );
+  }
+
+  Widget _sectionLabel(BuildContext context, String label) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+    ),
+  );
+
+  List<Widget> _preparationRows(
+    BuildContext context,
+    List<RoadmapPlanStep> items,
+  ) => [
+    for (final item in items.where((item) => !_conditional(item)))
+      _requirementRow(item),
+    if (items.any(_conditional)) ...[
+      _sectionLabel(context, 'Conditional requirements'),
+      for (final item in items.where(_conditional)) _requirementRow(item),
+    ],
+  ];
+
+  String _preparationAction(RoadmapPlanStep item) {
+    if (item.preparationStatus == 'not_applicable') return 'Does not apply';
+    if (_prepared(item)) return 'Prepared';
+    if (item.conditionNeedsReview) return 'Check if this applies';
+    if (item.resolutionKind == 'path') return 'Choose application requirements';
+    if (item.isManualPreparation && onComplete != null)
+      return 'Mark as prepared';
+
+    final accepted = item.acceptedWays
+        .expand((way) => (way['items'] as List? ?? const []).whereType<Map>())
+        .toList();
+    if (accepted.any(
+      (row) =>
+          row['can_confirm'] == true &&
+          row['confirmed'] != true &&
+          (row['already_owned'] == true ||
+              row['acquisition_completed'] == true ||
+              (row['inventory_candidates'] as List?)?.isNotEmpty == true),
+    )) {
+      return 'Confirm item to use';
+    }
+    if (item.preparationStatus == 'planned') return 'Acquisition planned';
+    if (item.suggestions.any((option) => option['type'] == 'government_id')) {
+      return 'See Suggested Options';
+    }
+    if (item.suggestions.isNotEmpty ||
+        accepted.length > 1 ||
+        item.acceptedWays.length > 1) {
+      return 'Review accepted options';
+    }
+    return 'View instructions';
+  }
+
+  Widget _requirementRow(RoadmapPlanStep item) {
+    final prepared = _prepared(item);
+    final choice = savedChoices
+        .where((choice) => choice['key'] == item.identity)
+        .firstOrNull;
+    final action = item.isManualPreparation
+        ? (prepared ? onUndo : onComplete)
+        : item.preparationStatus == 'not_applicable' && choice != null && onChangeChoice != null
+        ? (_) => onChangeChoice!(choice)
+        : onResolve;
+    return ListTile(
+      key: ValueKey('roadmap-requirement-${item.identity}'),
+      dense: true,
+      title: Text(item.name),
+      subtitle: Text(_preparationAction(item)),
+      leading: prepared
+          ? const Icon(Icons.check_circle_outline, size: 20)
+          : null,
+      trailing: choice != null && onChangeChoice != null
+          ? PopupMenuButton<void>(
+              enabled: !saving,
+              tooltip: 'Options for ${item.name}',
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  onTap: () => onChangeChoice!(choice),
+                  child: const Text('Change choice'),
+                ),
+              ],
+            )
+          : action != null
+          ? const Icon(Icons.chevron_right, size: 20)
+          : null,
+      onTap: saving || action == null ? null : () => action(item),
+    );
+  }
+
+  void _openDetails(BuildContext context, RoadmapPlanStep step) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => IdDetailsScreen(
+          governmentId: step.id,
+          recordType: step.type,
+          idName: step.name,
+          showRequestMethodsFirst: step.type == 'document',
+        ),
+      ),
+    );
+  }
+
+  Widget _applicationSection(
+    BuildContext context,
+    RoadmapPlanStep step,
+    int number,
+    List<RoadmapPlanStep> requirements,
+  ) {
+    final guide = step.applicationSteps;
+    final guideDone = guide
+        .where(
+          (row) => completed.contains('${step.identity}:guide:${row['id']}'),
+        )
+        .length;
+    final finished = completed.contains(step.identity);
+    final isDocument = step.type == 'document';
+    final canOpenApplication = onOpenApplication != null && step.isActionable;
+    return _RoadmapSection(
+      key: ValueKey('roadmap-application-${step.identity}'),
+      number: number,
+      title: step.isInformational ? step.name : 'Apply for ${step.name}',
+      subtitle: finished
+          ? 'Completed'
+          : guide.isEmpty
+          ? step.processingTime
+          : onOpenApplication != null
+          ? '$guideDone of ${guide.length} guide steps completed'
+          : '${guide.length} application ${guide.length == 1 ? 'step' : 'steps'}',
+      finished: finished,
+      children: [
+        if (requirements.isNotEmpty) ...[
+          _sectionLabel(context, 'Requirements'),
+          ..._preparationRows(context, requirements),
+        ],
+        for (final row in guide)
+          ListTile(
+            key: ValueKey('roadmap-guide-${step.identity}-${row['id']}'),
+            dense: true,
+            title: Text(row['title'] as String),
+            leading: completed.contains('${step.identity}:guide:${row['id']}')
+                ? const Icon(Icons.check_circle_outline, size: 20)
+                : null,
+            trailing: const Icon(Icons.chevron_right, size: 20),
+            onTap: saving
+                ? null
+                : () {
+                    final id = row['id'];
+                    if (canOpenApplication &&
+                        onOpenGuide != null &&
+                        id is int) {
+                      onOpenGuide!(step, id);
+                      return;
+                    }
+                    if (canOpenApplication) {
+                      onOpenApplication!(step);
+                      return;
+                    }
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => JourneyStepScreen(
+                          step: step,
+                          guideId: id is int ? id : null,
+                        ),
+                      ),
+                    );
+                  },
+          ),
+        if (isDocument || guide.isEmpty)
+          ListTile(
+            dense: true,
+            title: Text(
+              isDocument
+                  ? 'View request guide'
+                  : (step.isInformational
+                        ? 'View information'
+                        : 'View application details'),
+            ),
+            trailing: const Icon(Icons.chevron_right, size: 20),
+            onTap: saving ? null : () => _openDetails(context, step),
+          ),
+        if (canOpenApplication)
+          ListTile(
+            dense: true,
+            title: Text(
+              finished
+                  ? 'Review application milestone'
+                  : 'Application milestone',
+            ),
+            trailing: const Icon(Icons.chevron_right, size: 20),
+            onTap: saving ? null : () => onOpenApplication!(step),
+          ),
+        if (step.catalogNotice != null || step.issues.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(step.catalogNotice ?? step.issues.join('\n')),
+          ),
+      ],
+    );
+  }
+}
+
+class _RoadmapSection extends StatelessWidget {
+  const _RoadmapSection({
+    super.key,
+    required this.number,
+    required this.title,
+    required this.subtitle,
+    required this.finished,
+    required this.children,
+  });
+
+  final int number;
+  final String title;
+  final String? subtitle;
+  final bool finished;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: RoadmapCard(
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: Text(title, style: Theme.of(context).textTheme.titleSmall),
+          subtitle: subtitle == null ? null : Text(subtitle!),
+          leading: CircleAvatar(
+            radius: 14,
+            backgroundColor: colors.primaryContainer,
+            foregroundColor: colors.onPrimaryContainer,
+            child: finished
+                ? const Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    semanticLabel: 'Completed',
+                  )
+                : Text('$number', semanticsLabel: 'Step $number'),
+          ),
+          children: children,
+        ),
+      ),
     );
   }
 }
@@ -404,8 +749,10 @@ class JourneyHeader extends StatelessWidget {
     this.inProgress = 0,
     this.completed = 0,
     this.illustrated = false,
+    this.edgeToEdge = false,
   });
   final bool illustrated;
+  final bool edgeToEdge;
   final bool showCompleted;
   final ValueChanged<bool> onChanged;
   final int inProgress, completed;
@@ -415,17 +762,22 @@ class JourneyHeader extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       gradient: const LinearGradient(
-        colors: [Color(0xFF123C78), Color(0xFF2869B2)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+        colors: [Color(0xFF12376D), Color(0xFF1D4F86)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
       ),
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(edgeToEdge ? 0 : 24),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
+          padding: EdgeInsets.fromLTRB(
+            edgeToEdge ? 20 : 24,
+            22,
+            edgeToEdge ? 20 : 24,
+            0,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
