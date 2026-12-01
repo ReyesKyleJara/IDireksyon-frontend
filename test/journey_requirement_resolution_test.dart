@@ -6,11 +6,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:idireksyon_frontend/core/auth/auth_service.dart';
 import 'package:idireksyon_frontend/core/widgets/catalog_image.dart';
+import 'package:idireksyon_frontend/features/roadmap/active_journey_screen.dart';
 import 'package:idireksyon_frontend/features/roadmap/active_journey_view.dart';
+import 'package:idireksyon_frontend/features/roadmap/id_journey.dart';
 import 'package:idireksyon_frontend/features/ids/id_details_screen.dart';
 import 'package:idireksyon_frontend/features/roadmap/roadmap_plan_panel.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_journey_view.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_options_screen.dart';
+import 'package:idireksyon_frontend/features/roadmap/suggested_roadmap_screen.dart';
 import 'package:idireksyon_frontend/models/roadmap_plan.dart';
 
 import 'fixtures/roadmap_auth.dart';
@@ -51,6 +54,298 @@ Map<String, dynamic> unresolved({bool path = false, bool empty = false}) => {
 };
 
 void main() {
+  for (final copyFirst in [false, true]) {
+    testWidgets(
+      'v3 planning and saved preparation flow, copy first=$copyFirst',
+      (tester) async {
+        var way = 0;
+        bool? copy;
+        var qualified = false;
+        var saved = false;
+        final actions = <Map<String, dynamic>>[];
+        const key = 'government_id:1:set:3:group:12';
+        const certificate = 'Civil registry certificate';
+        const customId = 'ID with a photo and signature';
+
+        Map<String, dynamic> plan() {
+          final combined = [
+            {
+              'item_id': 90,
+              'type': 'document',
+              'document_id': 25,
+              'name': certificate,
+              'submission_label': 'Original and photocopy',
+              'requestable_copy': true,
+              'request_guide': {'record_type': 'document', 'record_id': 25},
+              'copy_answer': copy,
+              'can_confirm': true,
+              'confirmed': copy == true,
+              'required_in_combination': true,
+            },
+            {
+              'item_id': 91,
+              'type': 'custom',
+              'name': customId,
+              'can_confirm': true,
+              'confirmed': qualified,
+              'required_in_combination': true,
+            },
+          ];
+          final travel = [
+            {
+              'item_id': 92,
+              'type': 'government_id',
+              'government_id_id': 28,
+              'name': 'Passport',
+              'required_in_combination': true,
+            },
+          ];
+          final complete = way == 8 && copy == true && qualified;
+          final group = {
+            ...unresolved(),
+            'key': key,
+            'group_id': 12,
+            'name': 'Proof of identity',
+            'suggestions': [],
+            'preparation_status': complete ? 'satisfied' : 'pending',
+            'alternative_selected': way != 0,
+            'selected_way_id': way == 0 ? null : way,
+            'recommended_way_id': 8,
+            'decision_reason': way == 0
+                ? 'alternative'
+                : (way == 8 && copy == null ? 'required_copy' : null),
+            'required_count': way == 8 ? 2 : 1,
+            'prepared_count': way == 8
+                ? (copy == true ? 1 : 0) + (qualified ? 1 : 0)
+                : 0,
+            'preparation_items': way == 8 ? combined : (way == 9 ? travel : []),
+            'accepted_ways': [
+              {
+                'way_id': 8,
+                'required_count': 2,
+                'items': combined,
+                'qualification_label': 'Bring a photo and signature ID.',
+                'qualification_scope': 'every',
+              },
+              {'way_id': 9, 'required_count': 1, 'items': travel},
+            ],
+          };
+          return {
+            ...planData(
+              [1],
+              [
+                if (!complete) group,
+                {
+                  ...planStep(1, 'Test target'),
+                  'journey_version': 3,
+                  'confirmed_preparation': [if (complete) group],
+                },
+              ],
+            ),
+            'journey_version': 3,
+            'planning_ready': way == 9 || (way == 8 && copy != null),
+          };
+        }
+
+        Map<String, dynamic> journey() => {
+          'id': 1,
+          'plan': plan(),
+          'completed_step_identities': <String>[],
+        };
+
+        final previous = AuthService.instance;
+        final auth = AuthService(
+          baseUrl: 'http://localhost:8000/api',
+          client: MockClient((request) async {
+            final path = request.url.path;
+            if (path.endsWith('/journeys') && request.method == 'GET') {
+              return http.Response(
+                jsonEncode({
+                  'data': [if (saved) journey()],
+                }),
+                200,
+              );
+            }
+            final body = jsonDecode(request.body) as Map;
+            final resolution = body['resolution'] as Map?;
+            if (resolution != null) {
+              actions.add(Map<String, dynamic>.from(resolution));
+              if (resolution['choose_way'] == true) {
+                way = resolution['way_id'] as int;
+                copy = null;
+                qualified = false;
+              } else if (resolution.containsKey('has_required_copy')) {
+                copy = resolution['has_required_copy'] as bool;
+              } else if (resolution['item_id'] == 91) {
+                qualified = resolution['qualifies'] == true;
+              }
+            }
+            if (path.endsWith('/journeys')) saved = true;
+            return http.Response(
+              jsonEncode({
+                'data':
+                    path.endsWith('/journeys') || path.endsWith('/resolution')
+                    ? journey()
+                    : plan(),
+              }),
+              path.endsWith('/journeys') ? 201 : 200,
+            );
+          }),
+        )..token = 'resident-test-token';
+        AuthService.instance = auth;
+        addTearDown(() {
+          AuthService.instance = previous;
+          auth.dispose();
+        });
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: SuggestedRoadmapScreen(
+              targetIds: ['Test target'],
+              targetCatalogIds: [1],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        Future<void> tapText(String label) async {
+          final hit = find.text(label).first;
+          await tester.ensureVisible(hit);
+          await tester.tap(hit);
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> expandPreparation(String text) async {
+          if (find.text(text).evaluate().isEmpty) {
+            await tapText('Prepare your requirements');
+          }
+        }
+
+        bool canSave() =>
+            tester
+                .widget<ElevatedButton>(
+                  find.widgetWithText(
+                    ElevatedButton,
+                    'Confirm Suggested Journey',
+                  ),
+                )
+                .onPressed !=
+            null;
+
+        Future<void> answerCopy(bool hasCopy) async {
+          await expandPreparation(certificate);
+          await tapText(certificate);
+          expect(find.text('Original and photocopy'), findsOneWidget);
+          expect(find.text('See how to request'), findsOneWidget);
+          expect(find.text('Add to Journey'), findsNothing);
+          final actionCount = actions.length;
+          await tapText('See how to request');
+          final details = tester.widget<IdDetailsScreen>(
+            find.byType(IdDetailsScreen),
+          );
+          expect(details.governmentId, 25);
+          expect(details.recordType, 'document');
+          expect(details.showRequestMethodsFirst, isTrue);
+          tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+          await tester.pumpAndSettle();
+          expect(actions, hasLength(actionCount));
+          await tapText(
+            hasCopy
+                ? 'Yes, I have the required copy'
+                : 'No, I need to request a copy',
+          );
+          if (hasCopy) await tapText('Confirm it qualifies');
+          expect(actions.last, {
+            'key': key,
+            'item_id': 90,
+            'way_id': 8,
+            'has_required_copy': hasCopy,
+            if (hasCopy) 'qualifies': true,
+          });
+        }
+
+        Future<void> confirmId() async {
+          await expandPreparation(customId);
+          await tapText(customId);
+          await tapText('I have this');
+          await tapText('Confirm it qualifies');
+          expect(actions.last, {
+            'key': key,
+            'item_id': 91,
+            'way_id': 8,
+            'qualifies': true,
+          });
+        }
+
+        expect(canSave(), isFalse);
+        await expandPreparation('Proof of identity');
+        await tapText('Proof of identity');
+        expect(
+          find.text('All items in this option are required.'),
+          findsOneWidget,
+        );
+        await tapText('Choose option 1');
+        expect(actions.last, {'key': key, 'choose_way': true, 'way_id': 8});
+        expect(find.text('0 of 2 prepared'), findsOneWidget);
+        expect(canSave(), isFalse);
+
+        if (copyFirst) {
+          await answerCopy(true);
+          expect(canSave(), isTrue);
+          expect(find.text('1 of 2 prepared'), findsOneWidget);
+          await confirmId();
+        } else {
+          await confirmId();
+          expect(find.text('1 of 2 prepared'), findsOneWidget);
+          expect(canSave(), isFalse);
+          await answerCopy(false);
+          expect(canSave(), isTrue);
+          expect(find.text('1 of 2 prepared'), findsOneWidget);
+          expect(find.text('Apply for $certificate'), findsNothing);
+          await answerCopy(true);
+        }
+
+        expect(find.text('2 of 2 prepared'), findsOneWidget);
+        await tapText('Confirm Suggested Journey');
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(find.byType(ActiveJourneyScreen), findsOneWidget);
+        expect(find.text('2 of 2 prepared'), findsOneWidget);
+
+        // Recreate Active Journey from a fresh account GET, as on app reopening.
+        final restored = IdJourney.fromJson((await auth.getJourneys()).single);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('reopened-app'),
+            home: Scaffold(body: ActiveJourneyScreen(journeys: [restored])),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('2 of 2 prepared'), findsOneWidget);
+        await expandPreparation(certificate);
+        await tapText(certificate);
+        await tapText('Undo');
+        expect(actions.last, {
+          'key': key,
+          'item_id': 90,
+          'way_id': 8,
+          'has_required_copy': false,
+        });
+        expect(find.text('1 of 2 prepared'), findsOneWidget);
+
+        await expandPreparation('Review alternative for Proof of identity');
+        await tapText('Review alternative for Proof of identity');
+        await tapText('Change alternative');
+        await tapText('Choose option 2');
+        expect(actions.last, {'key': key, 'choose_way': true, 'way_id': 9});
+        await expandPreparation('Passport');
+        expect(find.text('Passport'), findsOneWidget);
+        expect(find.text(certificate), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final dark in [false, true]) {
     testWidgets('linked option opens typed details while actions confirm dark=$dark', (tester) async {
       final data = {

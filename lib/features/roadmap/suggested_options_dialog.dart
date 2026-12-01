@@ -10,6 +10,7 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
   BuildContext context, {
   required RoadmapPlan plan,
   required RoadmapPlanStep step,
+  int? preparationItemId,
 }) async {
   if (step.resolutionReady) {
     final apply = await showDialog<bool>(
@@ -39,7 +40,11 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
   // The page asks for confirmation itself and pops only with a confirmed option.
   final option = await Navigator.of(context).push<Map<String, dynamic>>(
     MaterialPageRoute(
-      builder: (_) => SuggestedOptionsScreen(plan: plan, step: step),
+      builder: (_) => SuggestedOptionsScreen(
+        plan: plan,
+        step: step,
+        preparationItemId: preparationItemId,
+      ),
     ),
   );
   if (option == null || !context.mounted) return null;
@@ -50,9 +55,14 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
       'set_id': option['set_id']
     else if (option.containsKey('applies'))
       'applies': option['applies']
-    else if (option.containsKey('item_id')) ...{
+    else if (option['choose_way'] == true) ...{
+      'choose_way': true,
+      'way_id': option['way_id'],
+    } else if (option.containsKey('item_id')) ...{
       'item_id': option['item_id'],
       'way_id': option['way_id'],
+      if (option.containsKey('has_required_copy'))
+        'has_required_copy': option['has_required_copy'],
       if (option.containsKey('qualifies')) 'qualifies': option['qualifies'],
       if (option.containsKey('evidence_id'))
         'evidence_id': option['evidence_id'],

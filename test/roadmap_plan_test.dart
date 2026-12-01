@@ -13,10 +13,63 @@ import 'package:idireksyon_frontend/features/roadmap/suggested_roadmap_screen.da
 import 'fixtures/roadmap_auth.dart';
 
 void main() {
+  test('parses finalized planning decisions and per-item preparation without treating pending copies as owned', () {
+    final plan = RoadmapPlan.fromJson({
+      ...planData(
+        [1],
+        [
+          {
+            ...planStep(
+              2,
+              'Proof',
+              type: 'unresolved_requirement',
+              selected: false,
+            ),
+            'resolution_key': 'government_id:1:set:3:group:2',
+            'kind': 'requirement',
+            'message': 'Review required copy',
+            'decision_required': true,
+            'decision_reason': 'required_copy',
+            'alternative_selected': true,
+            'selected_way_id': 7,
+            'recommended_way_id': 7,
+            'required_count': 2,
+            'prepared_count': 1,
+            'preparation_items': [
+              {
+                'item_id': 91,
+                'type': 'document',
+                'requestable_copy': true,
+                'copy_answer': null,
+                'confirmed': false,
+              },
+              {'item_id': 92, 'type': 'custom', 'confirmed': true},
+            ],
+          },
+          planStep(1, 'Target'),
+        ],
+      ),
+      'journey_version': 3,
+      'planning_ready': false,
+      'pending_decisions': [
+        {'key': 'government_id:1:set:3:group:2', 'reason': 'required_copy'},
+      ],
+    });
+    expect(plan.planningReady, isFalse);
+    expect(plan.pendingDecisions.single['reason'], 'required_copy');
+    final requirement = plan.steps.first;
+    expect(requirement.selectedWayId, 7);
+    expect(requirement.preparedItemCount, 1);
+    expect(requirement.requiredItemCount, 2);
+    expect(requirement.preparationItems.first['confirmed'], isFalse);
+    expect(requirement.preparationItems.last['confirmed'], isTrue);
+  });
+
   late AuthService previous;
   setUp(() => previous = AuthService.instance);
   tearDown(() {
-    AuthService.instance.dispose();
+    if (!identical(AuthService.instance, previous))
+      AuthService.instance.dispose();
     AuthService.instance = previous;
   });
 

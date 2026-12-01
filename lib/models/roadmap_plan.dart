@@ -7,6 +7,11 @@ String? displayProcessingTime(String? text) {
 class RoadmapPlan {
   RoadmapPlan.fromJson(Map<String, dynamic> json)
     : journeyVersion = json['journey_version'] as int? ?? 0,
+      planningReady = json['planning_ready'] as bool? ?? true,
+      pendingDecisions = (json['pending_decisions'] as List? ?? const [])
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList(),
       targetIds = List<int>.from(json['target_government_id_ids'] as List),
       targetDocumentIds = List<int>.from(
         json['target_document_ids'] as List? ?? const [],
@@ -35,6 +40,8 @@ class RoadmapPlan {
   }
 
   final int journeyVersion;
+  final bool planningReady;
+  final List<Map<String, dynamic>> pendingDecisions;
   final List<int> targetIds;
   final List<int> targetDocumentIds;
   final List<RoadmapPlanStep> steps;
@@ -53,6 +60,20 @@ class RoadmapPlanStep {
           json['journey_version'] is int || json['journey_path'] is Map,
       explicitMilestone = (json['journey_version'] as int? ?? 0) >= 2,
       preparationStatus = json['preparation_status'] as String?,
+      preparationReadiness = Map<String, dynamic>.from(
+        json['preparation_readiness'] as Map? ?? const {},
+      ),
+      decisionRequired = json['decision_required'] == true,
+      decisionReason = json['decision_reason'] as String?,
+      alternativeSelected = json['alternative_selected'] == true,
+      selectedWayId = json['selected_way_id'] as int?,
+      recommendedWayId = json['recommended_way_id'] as int?,
+      requiredItemCount = json['required_count'] as int? ?? 1,
+      preparedItemCount = json['prepared_count'] as int? ?? 0,
+      preparationItems = (json['preparation_items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList(),
       conditionLabel = json['condition_label'] as String?,
       conditionNeedsReview = json['condition_needs_review'] == true,
       confirmedPreparation =
@@ -155,6 +176,13 @@ class RoadmapPlanStep {
       throw const FormatException('Invalid roadmap step');
     }
   }
+
+  final Map<String, dynamic> preparationReadiness;
+  final bool decisionRequired, alternativeSelected;
+  final String? decisionReason;
+  final int? selectedWayId, recommendedWayId;
+  final int requiredItemCount, preparedItemCount;
+  final List<Map<String, dynamic>> preparationItems;
 
   final bool hasJourneyContent, explicitMilestone, conditionNeedsReview;
   final String? preparationStatus, conditionLabel;

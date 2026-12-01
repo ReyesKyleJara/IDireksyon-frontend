@@ -19,10 +19,12 @@ class SuggestedOptionsScreen extends StatefulWidget {
     super.key,
     required this.plan,
     required this.step,
+    this.preparationItemId,
   });
 
   final RoadmapPlan plan;
   final RoadmapPlanStep step;
+  final int? preparationItemId;
 
   @override
   State<SuggestedOptionsScreen> createState() => _SuggestedOptionsScreenState();
@@ -32,12 +34,24 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
   var _showOtherOptions = false;
   var _showPossibleIds = false;
   bool? _applies;
+  bool _reviewCondition = false;
+  bool _changeAlternative = false;
+
+  bool get _notApplicable => step.preparationStatus == 'not_applicable';
+  bool get _conditional =>
+      step.conditionNeedsReview || _reviewCondition || _notApplicable;
+  bool get _chooseAlternative =>
+      widget.plan.journeyVersion >= 3 &&
+      step.acceptedWays.length > 1 &&
+      (!step.alternativeSelected || _changeAlternative);
+
   final Map<int, bool> _guides = {};
   final Map<String, String> _images = {};
 
   @override
   void initState() {
     super.initState();
+    if (_notApplicable) _applies = false;
     final types = widget.step.acceptedWays
         .expand((way) => (way['items'] as List? ?? const []).whereType<Map>())
         .map((item) => item['type'])
@@ -145,18 +159,29 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final otherOptions = possibleIds
         .where((option) => !shortlist.contains(option))
         .toList();
-    final title = manualIdOption != null
-        ? 'One more ID for ${owner?.name ?? 'this application'}'
-        : _path
-        ? 'Choose Application Requirements'
-        : step.acceptedWays.isNotEmpty || step.conditionNeedsReview
-        ? step.name
-        : 'Suggested ${noun.many} for ${owner?.name ?? 'this target'}';
+    final conditional = _conditional;
+    final selectedWay = step.acceptedWays
+        .where((way) => way['way_id'] == step.selectedWayId)
+        .firstOrNull;
+    final focused = conditional || _chooseAlternative
+        ? null
+        : step.preparationItems
+              .where((item) => item['item_id'] == widget.preparationItemId)
+              .firstOrNull;
+    final title =
+        focused?['name'] as String? ??
+        (manualIdOption != null
+            ? 'One more ID for ${owner?.name ?? 'this application'}'
+            : _path
+            ? 'Choose Application Requirements'
+            : step.acceptedWays.isNotEmpty || conditional
+            ? step.name
+            : 'Suggested ${noun.many} for ${owner?.name ?? 'this target'}');
     final subtitle = manualIdOption != null
         ? 'Your birth certificate needs to be paired with one government-issued ID.'
         : _path
         ? 'Choose the applicant checklist that fits you for $journey.'
-        : step.acceptedWays.isNotEmpty || step.conditionNeedsReview
+        : step.acceptedWays.isNotEmpty || conditional
         ? (step.preparationFinished
               ? 'Review what you prepared.'
               : step.message ?? '')
@@ -164,33 +189,42 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         ? 'You still need ${step.remainingCount} accepted ${noun.one == 'ID' ? 'IDs' : '${noun.one}s'} from one accepted combination before continuing $journey.'
         : 'You still need an accepted ${noun.one} before continuing $journey.';
 
-    final conditional = step.conditionNeedsReview;
     final single =
         step.acceptedWays.length == 1 &&
         (step.acceptedWays.first['items'] as List? ?? const []).length == 1;
-    final singleWay = single ? step.acceptedWays.first : null;
-    final singleItem = single
-        ? (singleWay!['items'] as List).first as Map
-        : null;
+    final singleWay = focused != null
+        ? selectedWay
+        : (single ? step.acceptedWays.first : null);
+    final singleItem =
+        focused ?? (single ? (singleWay!['items'] as List).first as Map : null);
+    final copy = !conditional && singleItem?['requestable_copy'] == true;
+    final copyActions = copy && singleItem!['confirmed'] != true;
     final manual = singleItem != null && _isManualTask(singleWay!, singleItem);
 
     return Scaffold(
-      bottomNavigationBar: conditional || (manual && !step.preparationFinished)
+      bottomNavigationBar:
+          conditional || copyActions || (manual && !step.preparationFinished)
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 child: SizedBox(
                   width: double.infinity,
-                  child: FilledButton(
-                    onPressed: conditional
-                        ? (_applies == null
-                              ? null
-                              : () => Navigator.pop(context, {
-                                  'applies': _applies,
-                                }))
-                        : () => _confirmItem(singleWay!, singleItem!),
-                    child: Text(conditional ? 'Continue' : 'Mark as prepared'),
-                  ),
+                  child: copyActions
+                      ? _copyActions(singleWay!, singleItem)
+                      : FilledButton(
+                          onPressed: conditional
+                              ? (_applies == null ||
+                                        (_notApplicable && _applies == false) ||
+                                        (_reviewCondition && _applies == true)
+                                    ? null
+                                    : () => Navigator.pop(context, {
+                                        'applies': _applies,
+                                      }))
+                              : () => _confirmItem(singleWay!, singleItem!),
+                          child: Text(
+                            conditional ? 'Continue' : 'Mark as prepared',
+                          ),
+                        ),
                 ),
               ),
             )
@@ -248,14 +282,44 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  if (step.acceptedWays.isNotEmpty) ...[
-                    for (
-                      var index = 0;
-                      index < step.acceptedWays.length;
-                      index++
-                    )
-                      _acceptedWay(step.acceptedWays[index], index),
-                  ],
+                  if (!conditional && _chooseAlternative) ...[
+                    Text(
+                      'Choose one way to meet this requirement.',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    for (final (index, way) in step.acceptedWays.indexed)
+                      _alternative(way, index),
+                  ] else if (focused != null && selectedWay != null) ...[
+                    _acceptedWay(
+                      selectedWay,
+                      step.acceptedWays.indexOf(selectedWay),
+                      focus: focused,
+                    ),
+                  ] else
+                    for (final (index, way) in step.acceptedWays.indexed)
+                      if (conditional ||
+                          widget.plan.journeyVersion < 3 ||
+                          selectedWay == null ||
+                          way == selectedWay)
+                        _acceptedWay(way, index),
+                  if (!conditional &&
+                      !_chooseAlternative &&
+                      widget.plan.journeyVersion >= 3 &&
+                      step.acceptedWays.length > 1)
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _changeAlternative = true),
+                      child: const Text('Change alternative'),
+                    ),
+                  if (!conditional && step.conditionLabel != null)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _reviewCondition = true;
+                        _applies = true;
+                      }),
+                      child: const Text('Change applicability answer'),
+                    ),
                   if (conditional) ...[
                     const SizedBox(height: 20),
                     Text(
@@ -354,16 +418,85 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     );
   }
 
-  Widget _acceptedWay(Map<String, dynamic> way, int index) {
+  Widget _alternative(Map<String, dynamic> way, int index) {
+    final items = (way['items'] as List).whereType<Map>().toList();
+    final count = way['required_count'] as int;
+    final wayId = way['way_id'];
+    final selected = wayId == step.selectedWayId;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: RoadmapCard(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Option ${index + 1}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (wayId == step.recommendedWayId)
+                const Text('Recommended for your journey'),
+              for (final item in items) Text(item['name'] as String),
+              if (items.length > 1)
+                Text(
+                  count >= items.length
+                      ? 'All items in this option are required.'
+                      : 'Prepare $count of these items.',
+                ),
+              if (way['qualification_label'] case final String qualification)
+                Text(qualification),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: selected
+                    ? null
+                    : () => Navigator.pop(context, {
+                        'choose_way': true,
+                        'way_id': wayId,
+                      }),
+                child: Text(
+                  selected ? 'Selected' : 'Choose option ${index + 1}',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _copyActions(Map<String, dynamic> way, Map item) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FilledButton(
+        onPressed: () => _confirmItem(way, item, requiredCopy: true),
+        child: const Text('Yes, I have the required copy'),
+      ),
+      if (item['copy_answer'] != false)
+        TextButton(
+          onPressed: () => Navigator.pop(context, {
+            'item_id': item['item_id'],
+            'way_id': way['way_id'],
+            'has_required_copy': false,
+          }),
+          child: const Text('No, I need to request a copy'),
+        ),
+    ],
+  );
+
+  Widget _acceptedWay(Map<String, dynamic> way, int index, {Map? focus}) {
     final multiple = step.acceptedWays.length > 1;
     final count = way['required_count'] as int;
-    final items = (way['items'] as List? ?? const []);
-    final single = step.acceptedWays.length == 1 && items.length == 1;
+    final items = focus == null ? (way['items'] as List? ?? const []) : [focus];
+    final single =
+        focus != null || (step.acceptedWays.length == 1 && items.length == 1);
     final label = count >= items.length
         ? 'Prepare all ${items.length} items'
         : 'Choose $count ${count == 1 ? 'item' : 'items'} to use';
     final ordered = items.whereType<Map>().toList();
     Map<String, dynamic>? suggestion(Map item) {
+      if (item['requestable_copy'] == true || _conditional) return null;
       final type = item['type'];
       final id = type == 'government_id'
           ? item['government_id_id']
@@ -393,14 +526,17 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!single)
+        if (!single && items.length > 1)
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (multiple) ...[
-                  Text('Option ${index + 1}', style: Theme.of(context).textTheme.labelLarge),
+                  Text(
+                    'Option ${index + 1}',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
                   const SizedBox(height: 6),
                 ],
                 Text(
@@ -412,11 +548,13 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(count >= items.length
-                    ? 'Use all the items in this combination to meet this requirement.'
-                    : count == 1
-                    ? 'Select one accepted ID or document for this requirement.'
-                    : 'Select $count accepted items from this list for this requirement.'),
+                Text(
+                  count >= items.length
+                      ? 'Use all the items in this combination to meet this requirement.'
+                      : count == 1
+                      ? 'Select one accepted ID or document for this requirement.'
+                      : 'Select $count accepted items from this list for this requirement.',
+                ),
                 const SizedBox(height: 12),
                 Text(
                   '${items.length} accepted options',
@@ -434,7 +572,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
           ),
         for (final (_, item) in indexed) ...[
           _unifiedItem(way, item, suggestion(item), single: single),
-          if (item['type'] == 'any_valid_id' && !step.conditionNeedsReview)
+          if (item['type'] == 'any_valid_id' && !_conditional)
             for (final option in step.suggestions.where(
               (option) =>
                   option['way_id'] == way['way_id'] &&
@@ -478,7 +616,13 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final time = _meaningfulOptionTime(option?['processing_time'] as String?);
     final cost = _knownOptionCost(option?['known_cost']);
     final id = item['document_id'];
-    final showGuide = single && document && id is int && _guides[id] == true;
+    final requestGuide = item['request_guide'];
+    final copy = item['requestable_copy'] == true;
+    final showGuide =
+        single &&
+        document &&
+        id is int &&
+        (requestGuide is Map || _guides[id] == true);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -531,11 +675,12 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (!single || item['name'] != step.name) Text(
-                            '${item['name']}',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
+                          if (!single || item['name'] != step.name)
+                            Text(
+                              '${item['name']}',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
                           if (item['submission_label']
                               case final String format) ...[
                             const SizedBox(height: 4),
@@ -592,16 +737,28 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                if (!step.conditionNeedsReview && confirmed)
+                if (!_conditional && copy && !confirmed) ...[
+                  Text(
+                    item['copy_answer'] == false
+                        ? 'Required copy still pending.'
+                        : 'Do you already have the required copy of ${item['name']}?',
+                  ),
+                  if (!single) _copyActions(way, item),
+                ],
+                if (!_conditional && confirmed)
                   TextButton(
                     onPressed: () => Navigator.pop(context, {
                       'item_id': item['item_id'],
                       'way_id': way['way_id'],
-                      'unconfirm': true,
+                      if (copy)
+                        'has_required_copy': false
+                      else
+                        'unconfirm': true,
                     }),
                     child: const Text('Undo'),
                   )
-                else if (!step.conditionNeedsReview &&
+                else if (!_conditional &&
+                    !copy &&
                     canConfirm &&
                     !step.preparationFinished &&
                     !(single && _isManualTask(way, item)))
@@ -613,7 +770,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                           : 'I have this',
                     ),
                   )
-                else if (!step.conditionNeedsReview && option != null)
+                else if (!_conditional && option != null)
                   FilledButton(
                     onPressed: () => _confirm(option),
                     child: Text(
@@ -622,7 +779,12 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                           : 'Add to Journey',
                     ),
                   ),
-                if (!step.conditionNeedsReview && linked && !confirmed && !canConfirm && !step.preparationFinished)
+                if (!_conditional &&
+                    !copy &&
+                    linked &&
+                    !confirmed &&
+                    !canConfirm &&
+                    !step.preparationFinished)
                   FilledButton.tonal(
                     onPressed: _reviewInventory,
                     child: Text(document ? 'Use this document' : 'Use this ID'),
@@ -641,9 +803,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                     ),
                     child: const Text('See how to request'),
                   ),
-                if (!step.conditionNeedsReview &&
-                    !confirmed &&
-                    !step.preparationFinished)
+                if (!_conditional && !confirmed && !step.preparationFinished)
                   for (final candidate
                       in (item['inventory_candidates'] as List? ?? const [])
                           .whereType<Map>())
@@ -665,10 +825,18 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Review your Inventory'),
-        content: const Text('Record the ID or document you already have in Inventory, then return here to confirm its use for this requirement.'),
+        content: const Text(
+          'Record the ID or document you already have in Inventory, then return here to confirm its use for this requirement.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Review Inventory')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Review Inventory'),
+          ),
         ],
       ),
     );
@@ -676,7 +844,8 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
     );
-    if (saved == true && mounted) Navigator.pop(context, <String, dynamic>{'refresh_inventory': true});
+    if (saved == true && mounted)
+      Navigator.pop(context, <String, dynamic>{'refresh_inventory': true});
   }
 
   bool _isManualTask(Map<String, dynamic> way, Map item) =>
@@ -690,6 +859,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     Map<String, dynamic> way,
     Map item, {
     Map? evidence,
+    bool requiredCopy = false,
   }) async {
     final manualTask = _isManualTask(way, item);
     final qualification = way['qualification_label'] as String?;
@@ -698,6 +868,14 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         !validity &&
         qualification != null &&
         way['qualification_scope'] == 'at_least_one';
+    if (requiredCopy && qualification == null && !validity) {
+      Navigator.pop(context, {
+        'item_id': item['item_id'],
+        'way_id': way['way_id'],
+        'has_required_copy': true,
+      });
+      return;
+    }
     final qualifies = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -746,6 +924,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
       },
       'way_id': way['way_id'],
       if (evidence != null) 'evidence_id': evidence['id'],
+      if (requiredCopy) 'has_required_copy': true,
       if (qualification != null || validity) 'qualifies': qualifies,
     });
   }
