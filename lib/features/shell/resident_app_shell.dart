@@ -50,6 +50,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   String? _loadError;
   DateTime? _offlineUpdated;
   int _generation = 0;
+  final List<int> _tabRefreshVersions = List.filled(4, 0);
   Timer? _offlineRetry;
   bool _foreground = true;
 
@@ -233,7 +234,17 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   ];
 
   void _changeTab(int index) {
-    if (_currentIndex == index) return;
+    if (_currentIndex == index) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() => _tabRefreshVersions[index]++);
+      if ((index == 0 || index == 1) && _session != null) {
+        unawaited(_restore());
+      }
+      if ((index == 0 || index == 3) && _session != null) {
+        unawaited(_auth.refreshProfile());
+      }
+      return;
+    }
 
     FocusManager.instance.primaryFocus?.unfocus();
 
@@ -275,7 +286,11 @@ class _ResidentAppShellState extends State<ResidentAppShell>
               index: _currentIndex,
               children: [
                 for (final (i, page) in _pages.indexed)
-                  MotionTab(active: i == _currentIndex, child: page),
+                  MotionTab(
+                    key: ValueKey((i, _tabRefreshVersions[i])),
+                    active: i == _currentIndex,
+                    child: page,
+                  ),
               ],
             ),
       bottomNavigationBar: _ResidentBottomBar(

@@ -1,4 +1,5 @@
 import '../../core/widgets/app_error_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -119,10 +120,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       await AuthService.instance.sessionStore.completeOnboarding();
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        route,
+        (_) => false,
+        arguments: 'onboarding-auth-root',
+      );
     } catch (_) {
       if (mounted) {
-        showAppError(context, 'Could not save onboarding progress. Please try again.');
+        showAppError(
+          context,
+          'Could not save onboarding progress. Please try again.',
+        );
       }
     } finally {
       _openingAuth = false;

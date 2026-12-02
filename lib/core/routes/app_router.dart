@@ -13,6 +13,23 @@ import '../../features/profile/profile_setup_screen.dart';
 import '../../features/profile/profile_complete_screen.dart';
 
 class AppRouter {
+  // Auth screens share a similar illustrated layout with onboarding. A fade
+  // avoids sliding two differently sized copies of that layout over each other.
+  static Route<dynamic> _authRoute(RouteSettings settings, Widget page) =>
+      PageRouteBuilder<void>(
+        settings: settings,
+        transitionDuration: const Duration(milliseconds: 320),
+        reverseTransitionDuration: const Duration(milliseconds: 240),
+        pageBuilder: (_, _, _) => page,
+        transitionsBuilder: (context, animation, _, child) {
+          if (MediaQuery.disableAnimationsOf(context)) return child;
+          return FadeTransition(
+            opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+            child: child,
+          );
+        },
+      );
+
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
       case '/':
@@ -24,11 +41,11 @@ class AppRouter {
       case '/welcome':
         return MaterialPageRoute(builder: (_) => const WelcomeScreen());
       case '/login':
-        return MaterialPageRoute(builder: (_) => const LoginScreen());
+        return _authRoute(settings, const LoginScreen());
       case '/signup/email':
-        return MaterialPageRoute(builder: (_) => const EmailSignupScreen());
+        return _authRoute(settings, const EmailSignupScreen());
       case '/signup/phone':
-        return MaterialPageRoute(builder: (_) => const PhoneSignupScreen());
+        return _authRoute(settings, const PhoneSignupScreen());
       case '/onboarding/requirements':
         return MaterialPageRoute(
           builder: (_) => const OnboardingScreen(initialPage: 1),
