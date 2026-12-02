@@ -43,7 +43,7 @@ class TermsOfServiceScreen extends StatelessWidget {
             body: [
               LegalParagraph(
                 'Everything in the app is for information and preparation. '
-                'Roadmaps and suggestions are based on what you enter and '
+                'ID journeys and suggestions are based on what you enter and '
                 'are meant to help you get ready. They are not official '
                 'advice or a decision about your application.',
               ),
@@ -116,9 +116,7 @@ class TermsOfServiceScreen extends StatelessWidget {
               LegalParagraph('When using IDireksyon, please do not:'),
               LegalBullets([
                 LegalItem('use the app for anything unlawful or fraudulent'),
-                LegalItem(
-                  'access or try to access another person\'s account',
-                ),
+                LegalItem('access or try to access another person\'s account'),
                 LegalItem(
                   'interfere with the app or its servers, or try to get '
                   'around its security',

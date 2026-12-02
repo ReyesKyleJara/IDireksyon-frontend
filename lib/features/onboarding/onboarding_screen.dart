@@ -1,4 +1,5 @@
 import '../../core/widgets/app_error_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -26,7 +27,7 @@ const _art = 'assets/onboarding pictures';
 const onboardingSlides = [
   OnboardingSlide(
     title: 'Hi! I’m Diro, your ID guide.',
-    body: 'I’ll help you find the government ID you need, where to go, and how to get there.',
+    body: 'I’ll help you get ready to apply for the government IDs you need.',
     mascot: '$_art/mascot-guide-cutout.png',
     orbitIcons: [
       Icons.badge_rounded,
@@ -37,7 +38,7 @@ const onboardingSlides = [
   ),
   OnboardingSlide(
     title: 'Let’s get you prepared.',
-    body: 'Keep your requirements in one place. I’ll guide you through what to prepare, step by step.',
+    body: 'Check the requirements, see which documents you already have, and follow your ID journey step by step.',
     mascot: '$_art/mascot-prepared-cutout.png',
     orbitIcons: [
       Icons.checklist_rounded,
@@ -119,10 +120,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       await AuthService.instance.sessionStore.completeOnboarding();
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        route,
+        (_) => false,
+        arguments: 'onboarding-auth-root',
+      );
     } catch (_) {
       if (mounted) {
-        showAppError(context, 'Could not save onboarding progress. Please try again.');
+        showAppError(
+          context,
+          'Could not save onboarding progress. Please try again.',
+        );
       }
     } finally {
       _openingAuth = false;

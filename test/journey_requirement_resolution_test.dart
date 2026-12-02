@@ -1387,7 +1387,7 @@ void main() {
         find.byType(CatalogImage).first,
       );
       expect(pictured.url, endsWith('/catalog-images/proof.png'));
-      expect(find.text('Already in your Roadmap'), findsOneWidget);
+      expect(find.text('Already in your ID Journey'), findsOneWidget);
       final scroll = find.descendant(
         of: find.byKey(const ValueKey('roadmap-options-scroll')),
         matching: find.byType(Scrollable),

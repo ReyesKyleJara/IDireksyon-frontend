@@ -4,12 +4,19 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
 import 'build_roadmap_screen.dart';
 import 'roadmap_widgets.dart';
+import 'journey_tutorial.dart';
 import '../ids/ids_screen.dart';
 
 class RoadmapScreen extends StatefulWidget {
-  const RoadmapScreen({super.key, this.onOpenDirectory, this.offlineUpdated});
+  const RoadmapScreen({
+    super.key,
+    this.onOpenDirectory,
+    this.offlineUpdated,
+    this.tutorial,
+  });
   final VoidCallback? onOpenDirectory;
   final DateTime? offlineUpdated;
+  final JourneyTutorial? tutorial;
 
   @override
   State<RoadmapScreen> createState() => _RoadmapScreenState();
@@ -45,9 +52,23 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
           children: [
             const PageHeader('My Journey'),
             const SizedBox(height: 16),
+            if (widget.tutorial?.active == true) ...[
+              JourneyTutorialBanner(
+                tutorial: widget.tutorial!,
+                message: widget.offlineUpdated != null
+                    ? 'You are viewing an offline copy. Connect to start an ID journey.'
+                    : _showCompleted
+                    ? 'Completed journeys appear here. Switch to In Progress to start your first ID journey.'
+                    : 'Let’s build your first ID journey. Tap Build My ID Journey to choose your goal.',
+                onGotIt: widget.offlineUpdated != null
+                    ? widget.tutorial!.finish
+                    : null,
+              ),
+              const SizedBox(height: 12),
+            ],
             if (widget.offlineUpdated != null) ...[
               Text(
-                'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to create a roadmap.',
+                'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to create an ID journey.',
               ),
               const SizedBox(height: 16),
             ],
@@ -62,7 +83,10 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 message: 'Journeys you finish will be saved here.',
               )
             else ...[
-              _EmptyRoadmapBanner(readOnly: widget.offlineUpdated != null),
+              _EmptyRoadmapBanner(
+                readOnly: widget.offlineUpdated != null,
+                tutorial: widget.tutorial,
+              ),
               const SizedBox(height: AppTheme.sectionGap),
               const Text(
                 'How it works',
@@ -105,8 +129,9 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
 }
 
 class _EmptyRoadmapBanner extends StatelessWidget {
-  const _EmptyRoadmapBanner({this.readOnly = false});
+  const _EmptyRoadmapBanner({this.readOnly = false, this.tutorial});
   final bool readOnly;
+  final JourneyTutorial? tutorial;
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +160,7 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 180),
                       child: const Text(
-                        'No active roadmap yet',
+                        'No active ID journey yet',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 25,
@@ -170,7 +195,8 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                         ),
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => const BuildRoadmapScreen(),
+                            builder: (_) =>
+                                BuildRoadmapScreen(tutorial: tutorial),
                           ),
                         ),
                         child: const Row(
@@ -178,7 +204,7 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                'Build My Roadmap',
+                                'Build My ID Journey',
                                 style: TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),

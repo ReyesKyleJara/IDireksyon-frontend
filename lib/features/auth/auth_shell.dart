@@ -69,7 +69,11 @@ class AuthShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final typing = media.viewInsets.bottom > 0;
-    final canPop = Navigator.of(context).canPop();
+    // Onboarding is removed after the transition, so it must not briefly
+    // produce a back button while the new root route is animating in.
+    final rootAuth =
+        ModalRoute.of(context)?.settings.arguments == 'onboarding-auth-root';
+    final canPop = !rootAuth && Navigator.of(context).canPop();
     return Theme(
       data: AppTheme.lightTheme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(

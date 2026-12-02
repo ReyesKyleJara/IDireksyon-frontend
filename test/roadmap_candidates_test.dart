@@ -49,8 +49,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('My Journey'), findsOneWidget);
-    expect(find.text('No active roadmap yet'), findsOneWidget);
-    expect(find.text('Build My Roadmap'), findsOneWidget);
+    expect(find.text('No active ID journey yet'), findsOneWidget);
+    expect(find.text('Build My ID Journey'), findsOneWidget);
     await tester.ensureVisible(find.text('Open ID Directory'));
     await tester.tap(find.text('Open ID Directory'));
     await tester.pumpAndSettle();
@@ -119,7 +119,7 @@ void main() {
       MaterialApp(home: BuildRoadmapScreen(loadIds: () async => records)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Build My Roadmap'), findsOneWidget);
+    expect(find.text('Build My ID Journey'), findsOneWidget);
     expect(
       find.text('Only items with a guided acquisition are shown.'),
       findsNothing,
@@ -147,7 +147,7 @@ void main() {
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Unable to load your roadmap.'), findsNothing);
+    expect(find.text('Unable to load your ID journey.'), findsNothing);
     expect(find.text('Document 55'), findsNWidgets(2));
   });
 
@@ -447,7 +447,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Unable to load roadmap candidates.'), findsOneWidget);
+      expect(
+        find.text('Unable to load ID journey candidates.'),
+        findsOneWidget,
+      );
       expect(find.text('Passport ID'), findsNothing);
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();

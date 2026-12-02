@@ -164,7 +164,7 @@ class SuggestedJourneyView extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              'Please check the requirements with the issuing office before starting this roadmap.',
+              'Please check the requirements with the issuing office before starting this ID journey.',
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,

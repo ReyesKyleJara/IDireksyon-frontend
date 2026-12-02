@@ -14,9 +14,11 @@ class JourneyBanner extends StatefulWidget {
     super.key,
     required this.journeys,
     required this.onOpen,
+    this.tutorialTarget,
   });
   final List<IdJourney> journeys;
   final ValueChanged<IdJourney> onOpen;
+  final Key? tutorialTarget;
 
   @override
   State<JourneyBanner> createState() => _JourneyBannerState();
@@ -135,7 +137,16 @@ class _JourneyBannerState extends State<JourneyBanner> {
           48 +
           math.max(introHeight, showDiro ? _diroSize : 0.0) +
           16 +
-          _textHeight(context, 'Overall progress: 100%', _detailStyle, width) +
+          widget.journeys
+              .map(
+                (j) => _textHeight(
+                  context,
+                  'Overall progress: ${j.completionLabel} · ${j.completedSteps} of ${j.totalSteps} steps completed',
+                  _detailStyle,
+                  width,
+                ),
+              )
+              .fold(0.0, math.max) +
           10 +
           8 +
           20 +
@@ -204,7 +215,7 @@ class _JourneyBannerState extends State<JourneyBanner> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Overall progress: ${journey.completionLabel}',
+                            'Overall progress: ${journey.completionLabel} · ${journey.completedSteps} of ${journey.totalSteps} steps completed',
                             style: _detailStyle,
                           ),
                           const SizedBox(height: 10),
@@ -220,6 +231,7 @@ class _JourneyBannerState extends State<JourneyBanner> {
                           const Spacer(),
                           const SizedBox(height: 20),
                           FilledButton(
+                            key: index == _index ? widget.tutorialTarget : null,
                             onPressed: () {
                               journey.minimized = false;
                               widget.onOpen(journey);

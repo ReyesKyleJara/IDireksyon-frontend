@@ -123,7 +123,7 @@ Future<bool> confirmChangeChoice(BuildContext context) async =>
       builder: (context) => AlertDialog(
         title: const Text('Change this choice?'),
         content: const Text(
-          'Your Roadmap will be updated so you can choose again. Steps you already completed stay saved.',
+          'Your ID Journey will be updated so you can choose again. Steps you already completed stay saved.',
         ),
         actions: [
           TextButton(

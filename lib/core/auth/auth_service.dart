@@ -112,6 +112,31 @@ class AuthService extends ChangeNotifier {
     return await sessionStore.onboardingCompleted ? '/login' : '/onboarding';
   }
 
+  /// Refresh visible profile data without discarding the current offline session.
+  Future<void> refreshProfile() async {
+    final session = token;
+    if (session == null) return;
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/auth/me'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $session',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      if (token != session || response.statusCode != 200) return;
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic> &&
+          data['user'] is Map<String, dynamic>) {
+        user = data['user'] as Map<String, dynamic>;
+      }
+    } on Object {
+      // Keep the current profile available when refresh is unavailable.
+    }
+  }
+
   Future<void> _clearSession() async {
     final account = offlineAccount;
     // Invalidate in-flight downloads before any asynchronous cleanup begins.
@@ -318,7 +343,7 @@ class AuthService extends ChangeNotifier {
       return plan;
     } catch (_) {
       throw const AuthException(
-        'The server returned an unexpected roadmap response.',
+        'The server returned an unexpected ID journey response.',
       );
     }
   }

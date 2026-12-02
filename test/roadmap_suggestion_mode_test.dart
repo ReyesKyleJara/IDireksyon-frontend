@@ -248,7 +248,7 @@ void main() {
     expect(requests, isEmpty);
     await tester.tap(find.byTooltip('Roadmap options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Review updated Roadmap'));
+    await tester.tap(find.text('Review updated ID Journey'));
     await tester.pumpAndSettle();
     await tapLast(tester, 'Update Roadmap');
     expect(requests.single.url.path, '/api/auth/journeys/12/refresh');
@@ -258,7 +258,7 @@ void main() {
     await open(tester);
     await tester.tap(find.byTooltip('Roadmap options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove this Roadmap'));
+    await tester.tap(find.text('Remove this ID Journey'));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Your Inventory and application checklists'),
@@ -270,12 +270,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Roadmap options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove this Roadmap'));
+    await tester.tap(find.text('Remove this ID Journey'));
     await tester.pumpAndSettle();
     await tapLast(tester, 'Remove');
     expect(requests.single.method, 'DELETE');
     expect(requests.single.url.path, '/api/auth/journeys/12');
-    expect(find.text('Remove this Roadmap'), findsNothing);
+    expect(find.text('Remove this ID Journey'), findsNothing);
   });
 
   testWidgets('suggested Roadmap shows the notice, choices and confirm card', (
@@ -330,7 +330,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Target ID'), findsWidgets);
     expect(
-      find.text('A saved Roadmap could not be loaded. Please try again.'),
+      find.text('A saved ID Journey could not be loaded. Please try again.'),
       findsOneWidget,
     );
   });

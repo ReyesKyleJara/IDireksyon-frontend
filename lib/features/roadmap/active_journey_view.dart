@@ -36,11 +36,13 @@ class ActiveJourneyView extends StatelessWidget {
     this.totalSteps,
     this.completedSteps,
     this.onManageInventory,
+    this.onOptionsOpened,
   });
 
   final bool heroLayout, structured;
   final int? totalSteps, completedSteps;
   final VoidCallback? onManageInventory;
+  final VoidCallback? onOptionsOpened;
   final String title;
   final List<RoadmapPlanStep> steps;
   final List<String> fallbackTitles;
@@ -165,7 +167,8 @@ class ActiveJourneyView extends StatelessWidget {
               ),
               if (onRefresh != null || onRemove != null)
                 PopupMenuButton<String>(
-                  tooltip: 'Roadmap options',
+                  onOpened: onOptionsOpened,
+                  tooltip: 'ID Journey options',
                   enabled: !saving,
                   icon: const Icon(Icons.more_horiz_rounded),
                   position: PopupMenuPosition.under,
@@ -207,7 +210,7 @@ class ActiveJourneyView extends StatelessWidget {
                           height: 44,
                           child: menuItem(
                             hasCatalogUpdate
-                                ? 'Review updated Roadmap'
+                                ? 'Review updated ID Journey'
                                 : 'Refresh requirements',
                           ),
                         ),

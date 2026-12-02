@@ -57,7 +57,7 @@ void main() {
         );
         await tester.tap(find.text('Home').last);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Roadmap').last);
+        await tester.tap(find.text('Journey').last);
         await tester.pumpAndSettle();
         expect(find.text('Current step'), findsOneWidget);
         expect(find.text('Overall Progress'), findsOneWidget);

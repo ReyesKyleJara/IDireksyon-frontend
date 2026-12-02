@@ -313,7 +313,7 @@ void main() {
     await tester.tap(find.text('Home').last);
     await tester.pumpAndSettle();
     reloadGate = Completer<void>();
-    await tester.tap(find.text('Roadmap').last);
+    await tester.tap(find.text('Journey').last);
     await tester.pumpAndSettle();
     await complete(tester);
     expect(find.text('33%'), findsOneWidget);

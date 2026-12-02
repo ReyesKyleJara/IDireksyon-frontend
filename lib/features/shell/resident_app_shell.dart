@@ -9,9 +9,11 @@ import '../../core/widgets/app_motion.dart';
 import '../../core/auth/auth_service.dart';
 
 import '../home/home_screen.dart';
+import '../home/home_tutorial.dart';
 import '../roadmap/roadmap_screen.dart';
 import '../roadmap/active_journey_screen.dart';
 import '../roadmap/id_journey.dart';
+import '../roadmap/journey_tutorial.dart';
 import '../ids/ids_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../services/offline_store.dart';
@@ -50,14 +52,19 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   String? _loadError;
   DateTime? _offlineUpdated;
   int _generation = 0;
+  final List<int> _tabRefreshVersions = List.filled(4, 0);
   Timer? _offlineRetry;
   bool _foreground = true;
+  HomeTutorial? _tutorial;
+  JourneyTutorial? _journeyTutorial;
+  bool _journeyTutorialChecked = false;
 
   @override
   void initState() {
     super.initState();
     _session = _auth.token;
     _auth.addListener(_sessionChanged);
+    _initTutorial();
     WidgetsBinding.instance.addObserver(this);
     _syncDirectory();
     _offlineRetry = Timer.periodic(const Duration(minutes: 5), (_) {
@@ -73,14 +80,22 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   @override
   void dispose() {
     _auth.removeListener(_sessionChanged);
+    _tutorial?.removeListener(_tutorialChanged);
+    _tutorial?.dispose();
+    _journeyTutorial?.removeListener(_journeyTutorialChanged);
+    _journeyTutorial?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _offlineRetry?.cancel();
     super.dispose();
   }
 
   void _sessionChanged() {
-    if (_session == _auth.token) return;
+    if (_session == _auth.token) {
+      if (_tutorial?.account != _auth.offlineAccount) _initTutorial();
+      return;
+    }
     _session = _auth.token;
+    _initTutorial();
     _generation++;
     setState(() {
       _journeys.clear();
@@ -90,6 +105,52 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       _loading = false;
     });
     if (_session != null) _restore();
+  }
+
+  void _tutorialChanged() {
+    if (mounted)
+      setState(() {
+        if (_tutorial?.active == true) _currentIndex = 0;
+      });
+  }
+
+  void _initTutorial() {
+    _tutorial?.removeListener(_tutorialChanged);
+    _tutorial?.dispose();
+    _journeyTutorial?.removeListener(_journeyTutorialChanged);
+    _journeyTutorial?.dispose();
+    final account = _auth.offlineAccount;
+    _tutorial = account == null
+        ? null
+        : (HomeTutorial(account)..addListener(_tutorialChanged));
+    _journeyTutorialChecked = false;
+    _journeyTutorial = account == null
+        ? null
+        : (JourneyTutorial(account)..addListener(_journeyTutorialChanged));
+    if (_tutorial != null) unawaited(_tutorial!.startIfNeeded());
+  }
+
+  void _journeyTutorialChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _startJourneyTutorialIfNeeded() {
+    if (_journeyTutorialChecked || _journeyTutorial == null || _loading) return;
+    _journeyTutorialChecked = true;
+    unawaited(_journeyTutorial!.startIfNeeded());
+  }
+
+  void _restartJourneyTutorial() {
+    if (_journeyTutorial == null) return;
+    setState(() => _currentIndex = 1);
+    _journeyTutorialChecked = true;
+    _journeyTutorial!.start();
+  }
+
+  void _restartTutorial() {
+    if (_tutorial == null) return;
+    setState(() => _currentIndex = 0);
+    _tutorial!.start();
   }
 
   @override
@@ -158,7 +219,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       if (unreadable > 0) {
         showAppError(
           context,
-          'A saved Roadmap could not be loaded. Please try again.',
+          'A saved ID Journey could not be loaded. Please try again.',
         );
       }
       final existing = {
@@ -181,6 +242,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         _loading = false;
         _offlineUpdated = offlineUpdated;
       });
+      if (_currentIndex == 1) _startJourneyTutorialIfNeeded();
     } on Object catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -197,13 +259,20 @@ class _ResidentAppShellState extends State<ResidentAppShell>
 
   List<Widget> get _pages => [
     HomeScreen(
+      tutorial: _tutorial,
       journeys: _journeys,
-      onOpenJourney: (journey) => setState(() {
-        journey.minimized = false;
-        _selectedJourney = journey;
-        _currentIndex = 1;
-      }),
+      onOpenJourney: (journey) {
+        setState(() {
+          journey.minimized = false;
+          _selectedJourney = journey;
+          _currentIndex = 1;
+        });
+        _startJourneyTutorialIfNeeded();
+      },
       onOpenDirectory: () => _changeTab(2),
+      onOpenJourneys: _journeys.any((j) => !j.isCompleted)
+          ? () => _changeTab(1)
+          : null,
     ),
     _journeys.isNotEmpty
         ? ActiveJourneyScreen(
@@ -211,6 +280,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             journeys: _journeys,
             initialJourney: _selectedJourney,
             offlineUpdated: _offlineUpdated,
+            tutorial: _journeyTutorial,
             onJourneyChanged: () {
               _generation++; // An older list response must not overwrite a saved completion.
               setState(() => _loading = false);
@@ -220,20 +290,42 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         : RoadmapScreen(
             onOpenDirectory: () => setState(() => _currentIndex = 2),
             offlineUpdated: _offlineUpdated,
+            tutorial: _journeyTutorial,
           ),
     const IdsScreen(),
-    const ProfileScreen(),
+    ProfileScreen(
+      onRestartTutorial: _tutorial == null ? null : _restartTutorial,
+      onRestartJourneyTutorial: _journeyTutorial == null
+          ? null
+          : _restartJourneyTutorial,
+      onOpenJourneys: _journeys.any((j) => !j.isCompleted)
+          ? () => _changeTab(1)
+          : null,
+    ),
   ];
 
   void _changeTab(int index) {
-    if (_currentIndex == index) return;
+    if (_tutorial?.active == true) return;
+    if (_currentIndex == index) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() => _tabRefreshVersions[index]++);
+      if ((index == 0 || index == 1) && _session != null) {
+        unawaited(_restore());
+      }
+      if ((index == 0 || index == 3) && _session != null) {
+        unawaited(_auth.refreshProfile());
+      }
+      return;
+    }
 
     FocusManager.instance.primaryFocus?.unfocus();
 
     setState(() {
       _currentIndex = index;
     });
-    if (index == 1 && _session != null) _restore();
+    if (index == 1 && _session != null) {
+      _restore();
+    }
   }
 
   @override
@@ -242,7 +334,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       body: _currentIndex == 1 && _loading && _journeys.isEmpty
           ? const SafeArea(
               child: PageSkeleton(
-                label: 'Loading roadmap',
+                label: 'Loading ID journey',
                 layout: SkeletonLayout.roadmapLanding,
                 padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
               ),
@@ -268,12 +360,19 @@ class _ResidentAppShellState extends State<ResidentAppShell>
               index: _currentIndex,
               children: [
                 for (final (i, page) in _pages.indexed)
-                  MotionTab(active: i == _currentIndex, child: page),
+                  MotionTab(
+                    key: ValueKey((i, _tabRefreshVersions[i])),
+                    active: i == _currentIndex,
+                    child: page,
+                  ),
               ],
             ),
-      bottomNavigationBar: _ResidentBottomBar(
-        currentIndex: _currentIndex,
-        onTap: _changeTab,
+      bottomNavigationBar: Stack(
+        children: [
+          _ResidentBottomBar(currentIndex: _currentIndex, onTap: _changeTab),
+          if (_tutorial?.active == true)
+            const Positioned.fill(child: ColoredBox(color: Color(0xB8000000))),
+        ],
       ),
     );
   }
@@ -290,7 +389,7 @@ class _ResidentBottomBar extends StatelessWidget {
 
   static const List<_NavItemData> items = [
     _NavItemData(label: 'Home', icon: _NavIcon.home),
-    _NavItemData(label: 'Roadmap', icon: _NavIcon.roadmap),
+    _NavItemData(label: 'Journey', icon: _NavIcon.roadmap),
     _NavItemData(label: 'Directory', icon: _NavIcon.directory),
     _NavItemData(label: 'Profile', icon: _NavIcon.profile),
   ];

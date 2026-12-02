@@ -284,9 +284,9 @@ void main() {
       final journey = await open(tester, empty: true);
       refreshReady = true;
       await tapVisible(tester, find.text('See Suggested Options'));
-      expect(find.text('Review updated Roadmap'), findsOneWidget);
+      expect(find.text('Review updated ID Journey'), findsOneWidget);
       expect(requests.where((r) => r.method == 'PUT'), isEmpty);
-      await tapVisible(tester, find.text('Use Updated Roadmap'));
+      await tapVisible(tester, find.text('Use Updated ID Journey'));
       expect(
         journey.confirmedPlan!.steps.any((step) => step.isUnresolved),
         isFalse,

@@ -13,6 +13,7 @@ import '../profile/manage_inventory_screen.dart';
 import 'roadmap_widgets.dart';
 import 'suggested_roadmap_screen.dart';
 import 'id_journey.dart';
+import 'journey_tutorial.dart';
 
 class ConfirmDocumentsScreen extends StatefulWidget {
   const ConfirmDocumentsScreen({
@@ -22,12 +23,14 @@ class ConfirmDocumentsScreen extends StatefulWidget {
     this.targetDocumentIds = const [],
     this.existingJourneys = const [],
     this.loadCatalog,
+    this.tutorial,
   });
   final List<String> targetIds;
   final List<int> targetCatalogIds;
   final List<int> targetDocumentIds;
   final List<IdJourney> existingJourneys;
   final Future<List<GovernmentIdDetails>> Function(String type)? loadCatalog;
+  final JourneyTutorial? tutorial;
   @override
   State<ConfirmDocumentsScreen> createState() => _ConfirmDocumentsScreenState();
 }
@@ -170,6 +173,7 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
         targetDocumentIds: widget.targetDocumentIds,
         ownedItems: _owned.map((item) => item.name).toList(),
         existingJourneys: widget.existingJourneys,
+        tutorial: widget.tutorial,
       ),
     ),
   );
@@ -263,6 +267,11 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.tutorial?.active == true)
+              JourneyTutorialBanner(
+                tutorial: widget.tutorial!,
+                message: 'Review the IDs and documents you have. They help shape your journey. Edit them if needed, then tap Continue.',
+              ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
@@ -272,13 +281,13 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                     const RoadmapStepHeader(
                       step: 'STEP 2 OF 3',
                       title: 'Confirm your current documents',
-                      subtitle: 'Review your saved IDs and documents before we build your roadmap.',
+                      subtitle: 'Review your saved IDs and documents before we build your ID journey.',
                     ),
                     const SizedBox(height: 16),
                     Text.rich(
                       TextSpan(
                         children: [
-                          const TextSpan(text: 'Your roadmap will cover: '),
+                          const TextSpan(text: 'Your ID journey will cover: '),
                           TextSpan(
                             text: widget.targetIds.join(', '),
                             style: TextStyle(

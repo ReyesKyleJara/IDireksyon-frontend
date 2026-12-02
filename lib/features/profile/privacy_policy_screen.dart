@@ -45,10 +45,10 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   lead: 'IDs and documents you own',
                 ),
                 LegalItem(
-                  'your selected target IDs, saved roadmap progress, '
+                  'your selected target IDs, saved ID journey progress, '
                   'completed steps, choices you make, and requirements you '
                   'mark as prepared.',
-                  lead: 'Roadmap progress',
+                  lead: 'ID Journey progress',
                 ),
               ]),
               LegalParagraph(
@@ -102,7 +102,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             body: [
               LegalParagraph(
                 'We use this information to run your account, save your '
-                'inventory and roadmap progress, and show guidance based on '
+                'inventory and ID journey progress, and show guidance based on '
                 'what you enter. We also use your email address to send '
                 'sign-up verification codes and password reset links.',
               ),

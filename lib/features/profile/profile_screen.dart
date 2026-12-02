@@ -7,14 +7,23 @@ import '../../core/profile/profile_avatar.dart';
 
 import 'account_details_screen.dart';
 import 'password_security_screen.dart';
-import 'manage_inventory_screen.dart';
+import 'my_ids_documents_screen.dart';
 import 'about_idireksyon_screen.dart';
 import 'help_faq_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_of_service_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({
+    super.key,
+    this.onOpenJourneys,
+    this.onRestartTutorial,
+    this.onRestartJourneyTutorial,
+  });
+
+  final VoidCallback? onOpenJourneys;
+  final VoidCallback? onRestartTutorial;
+  final VoidCallback? onRestartJourneyTutorial;
 
   static const Color primaryBlue = Color(0xFF1E3A8A);
 
@@ -52,7 +61,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _openInventory() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
+      MaterialPageRoute(
+        builder: (_) =>
+            MyIdsDocumentsScreen(onOpenJourneys: widget.onOpenJourneys),
+      ),
     );
 
     if (mounted) {
@@ -61,11 +73,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // HELP & FAQS
-  void _openHelpFaq() {
-    Navigator.push(
+  Future<void> _openHelpFaq() async {
+    final restart = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => const HelpFaqScreen()),
+      MaterialPageRoute(
+        builder: (_) => HelpFaqScreen(
+          canRestartTutorial: widget.onRestartTutorial != null,
+          canRestartJourneyTutorial: widget.onRestartJourneyTutorial != null,
+        ),
+      ),
     );
+    if (!mounted) return;
+    if (restart == 'home') widget.onRestartTutorial?.call();
+    if (restart == 'journey') widget.onRestartJourneyTutorial?.call();
   }
 
   // ABOUT IDIREKSYON
