@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 class PageHeader extends StatelessWidget {
-  const PageHeader(this.title, {super.key});
+  const PageHeader(this.title, {super.key, this.color});
 
   final String title;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -12,7 +13,7 @@ class PageHeader extends StatelessWidget {
       style: TextStyle(
         fontSize: 24,
         fontWeight: FontWeight.w800,
-        color: Theme.of(context).colorScheme.onSurface,
+        color: color ?? Theme.of(context).colorScheme.onSurface,
       ),
     );
   }

@@ -574,7 +574,7 @@ class _IdsScreenState extends State<IdsScreen> {
           );
       final suggestions = rankedSuggestions(records, _readiness);
       final colors = Theme.of(context).colorScheme;
-      final title = categoryTitle ?? 'ID Directory';
+      final title = categoryTitle ?? 'Directory';
       final resultCount =
           '${visible.length} ${visible.length == 1 ? 'result' : 'results'}';
       return ColoredBox(
@@ -592,9 +592,9 @@ class _IdsScreenState extends State<IdsScreen> {
                         color: Theme.of(context).scaffoldBackgroundColor,
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(
-                            20,
-                            widget.showBack ? 10 : 14,
-                            20,
+                            widget.showBack ? 20 : AppTheme.pageGutter,
+                            widget.showBack ? 10 : AppTheme.pageTop,
+                            widget.showBack ? 20 : AppTheme.pageGutter,
                             8,
                           ),
                           child: Column(

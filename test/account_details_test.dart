@@ -100,7 +100,7 @@ void main() {
         await tester.pumpAndSettle();
         final directory = find.byType(IdsScreen);
         expect(directory, findsOneWidget);
-        expect(find.descendant(of: directory, matching: find.text('ID Directory')), findsOneWidget);
+        expect(find.descendant(of: directory, matching: find.text('Directory')), findsOneWidget);
         expect(find.descendant(of: directory, matching: find.byType(TextField)), findsOneWidget);
         if (offline) {
           expect(find.text('Could not load the ID directory.'), findsOneWidget);

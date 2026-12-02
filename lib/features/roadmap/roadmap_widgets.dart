@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_motion.dart';
 import '../../core/widgets/frosted.dart';
+import '../../core/widgets/page_header.dart';
 import '../../models/roadmap_plan.dart';
 import '../ids/id_details_screen.dart';
 import 'journey_step_screen.dart';
@@ -1456,22 +1457,15 @@ class JourneyHeader extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(
-            edgeToEdge ? 20 : 24,
-            22,
-            edgeToEdge ? 20 : 24,
+            edgeToEdge ? AppTheme.pageGutter : 24,
+            edgeToEdge ? AppTheme.pageTop : 22,
+            edgeToEdge ? AppTheme.pageGutter : 24,
             0,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'My Journey',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 25,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              const PageHeader('My Journey', color: Colors.white),
               const SizedBox(height: 16),
               JourneyStatusTabs(
                 showCompleted: showCompleted,

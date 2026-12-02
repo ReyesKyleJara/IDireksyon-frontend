@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/profile/profile_avatar.dart';
+import '../../core/widgets/page_header.dart';
 
 import 'account_details_screen.dart';
 import 'password_security_screen.dart';
@@ -268,20 +269,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     painter: _ProfileHeaderPainter(),
                                     child: Padding(
                                       padding: EdgeInsets.fromLTRB(
-                                        20,
-                                        18,
+                                        16,
+                                        16,
                                         40,
                                         0,
                                       ),
                                       child: Align(
                                         alignment: Alignment.topLeft,
-                                        child: Text(
+                                        child: PageHeader(
                                           'Profile',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 25,
-                                            fontWeight: FontWeight.w800,
-                                          ),
+                                          color: Colors.white,
                                         ),
                                       ),
                                     ),

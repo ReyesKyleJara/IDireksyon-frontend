@@ -177,7 +177,7 @@ void main() {
           home: Scaffold(body: IdsScreen(loadIds: () => pending.future)),
         ),
       );
-      expect(find.text('ID Directory'), findsOneWidget);
+      expect(find.text('Directory'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byType(PageSkeleton), findsOneWidget);
       pending.complete([]);
