@@ -14,9 +14,11 @@ class JourneyBanner extends StatefulWidget {
     super.key,
     required this.journeys,
     required this.onOpen,
+    this.tutorialTarget,
   });
   final List<IdJourney> journeys;
   final ValueChanged<IdJourney> onOpen;
+  final Key? tutorialTarget;
 
   @override
   State<JourneyBanner> createState() => _JourneyBannerState();
@@ -229,6 +231,7 @@ class _JourneyBannerState extends State<JourneyBanner> {
                           const Spacer(),
                           const SizedBox(height: 20),
                           FilledButton(
+                            key: index == _index ? widget.tutorialTarget : null,
                             onPressed: () {
                               journey.minimized = false;
                               widget.onOpen(journey);

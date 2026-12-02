@@ -16,6 +16,7 @@ import 'diro_poses.dart';
 import 'home_art.dart';
 import 'home_recommendations.dart';
 import 'journey_banner.dart';
+import 'home_tutorial.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -24,6 +25,7 @@ class HomeScreen extends StatelessWidget {
     this.onOpenJourney,
     this.onOpenDirectory,
     this.onOpenJourneys,
+    this.tutorial,
   });
 
   final List<IdJourney> journeys;
@@ -33,6 +35,7 @@ class HomeScreen extends StatelessWidget {
   /// directory opens as its own page.
   final VoidCallback? onOpenDirectory;
   final VoidCallback? onOpenJourneys;
+  final HomeTutorial? tutorial;
 
   void _openDirectory(BuildContext context) {
     if (onOpenDirectory != null) {
@@ -44,12 +47,21 @@ class HomeScreen extends StatelessWidget {
 
   static const primaryBlue = Color(0xFF174B85);
 
-  void _open(BuildContext context, Widget page) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  Future<void> _open(BuildContext context, Widget page) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
   @override
   Widget build(BuildContext context) {
+    final tutorial = this.tutorial;
+    if (tutorial == null) return _buildHome(context);
+    return AnimatedBuilder(
+      animation: tutorial,
+      builder: (context, _) => _buildHome(context),
+    );
+  }
+
+  Widget _buildHome(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
     // The same rule as the Roadmap's In Progress tab.
@@ -58,84 +70,119 @@ class HomeScreen extends StatelessWidget {
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+        child: Stack(
           children: [
-            AnimatedBuilder(
-              animation: AuthService.instance,
-              builder: (context, _) => _buildHeader(context),
-            ),
+            ListView(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+              children: [
+                AnimatedBuilder(
+                  animation: AuthService.instance,
+                  builder: (context, _) => _buildHeader(context),
+                ),
 
-            const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-            ongoing.isEmpty
-                ? _banner(context)
-                : JourneyBanner(
-                    // A finished journey leaves the list, so the banner must
-                    // not stay on a page that no longer exists.
-                    key: ValueKey(ongoing.length),
-                    journeys: ongoing,
-                    onOpen:
-                        onOpenJourney ??
-                        (journey) => _open(
-                          context,
-                          Scaffold(
-                            appBar: AppBar(title: const Text('My ID Journey')),
-                            body: ActiveJourneyScreen(
-                              journeys: journeys,
-                              initialJourney: journey,
+                ongoing.isEmpty
+                    ? _banner(context)
+                    : JourneyBanner(
+                        // A finished journey leaves the list, so the banner must
+                        // not stay on a page that no longer exists.
+                        key: ValueKey(ongoing.length),
+                        tutorialTarget: tutorial?.step == 0
+                            ? tutorial?.targets[0]
+                            : null,
+                        journeys: ongoing,
+                        onOpen: (journey) async {
+                          if (tutorial?.step != 0 && onOpenJourney != null) {
+                            onOpenJourney!(journey);
+                            return;
+                          }
+                          await _open(
+                            context,
+                            Scaffold(
+                              appBar: AppBar(
+                                title: const Text('My ID Journey'),
+                              ),
+                              body: ActiveJourneyScreen(
+                                journeys: journeys,
+                                initialJourney: journey,
+                              ),
+                            ),
+                          );
+                          if (tutorial?.step == 0) await tutorial?.advance();
+                        },
+                      ),
+
+                const SizedBox(height: 28),
+
+                const Text(
+                  'Quick actions',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                ),
+
+                const SizedBox(height: 14),
+
+                _quickActions(context),
+
+                const SizedBox(height: 28),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Recommended for you',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ),
-                  ),
-
-            const SizedBox(height: 28),
-
-            const Text(
-              'Quick actions',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-            ),
-
-            const SizedBox(height: 14),
-
-            _quickActions(context),
-
-            const SizedBox(height: 28),
-
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Recommended for you',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                        ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'A good place to start your journey',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'A good place to start your journey',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    TextButton(
+                      key: tutorial?.step == 3 ? tutorial?.targets[3] : null,
+                      onPressed: () async {
+                        if (tutorial?.step == 3) {
+                          await _open(
+                            context,
+                            Scaffold(body: const IdsScreen(showBack: true)),
+                          );
+                          if (tutorial?.step == 3) await tutorial?.advance();
+                        } else {
+                          _openDirectory(context);
+                        }
+                      },
+                      child: const Text('View all'),
+                    ),
+                  ],
                 ),
-                TextButton(
-                  onPressed: () => _openDirectory(context),
-                  child: const Text('View all'),
+
+                const SizedBox(height: 16),
+
+                IgnorePointer(
+                  ignoring: tutorial?.active ?? false,
+                  child: const HomeRecommendations(),
                 ),
               ],
             ),
-
-            const SizedBox(height: 16),
-
-            const HomeRecommendations(),
+            if (tutorial?.active == true)
+              Positioned.fill(
+                child: HomeTutorialOverlay(
+                  key: ValueKey(tutorial!.step),
+                  tutorial: tutorial!,
+                ),
+              ),
           ],
         ),
       ),
@@ -279,7 +326,7 @@ class HomeScreen extends StatelessWidget {
                         const SizedBox(height: 10),
 
                         const Text(
-                          'The right IDs. Clear steps.\nLet?s get you started.',
+                          'The right IDs. Clear steps.\nLet’s get you started.',
                           style: TextStyle(
                             color: Color(0xFFD5E7FA),
                             fontSize: 12,
@@ -290,6 +337,9 @@ class HomeScreen extends StatelessWidget {
                         const SizedBox(height: 20),
 
                         FilledButton(
+                          key: tutorial?.step == 0
+                              ? tutorial?.targets[0]
+                              : null,
                           style: FilledButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: primaryBlue,
@@ -301,10 +351,13 @@ class HomeScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: () => _open(
-                            context,
-                            BuildRoadmapScreen(existingJourneys: journeys),
-                          ),
+                          onPressed: () async {
+                            await _open(
+                              context,
+                              BuildRoadmapScreen(existingJourneys: journeys),
+                            );
+                            if (tutorial?.step == 0) await tutorial?.advance();
+                          },
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -340,21 +393,41 @@ class HomeScreen extends StatelessWidget {
 
     final actions = [
       _QuickAction(
+        key: tutorial?.step == 1 ? tutorial?.targets[1] : null,
         art: const InventoryArt(),
         glow: const Color(0xFF8DBDF5),
         title: 'My IDs & Docs',
         subtitle: 'View and manage your IDs and documents',
-        onTap: () => _open(
-          context,
-          MyIdsDocumentsScreen(onOpenJourneys: onOpenJourneys),
-        ),
+        highlighted: tutorial?.step == 1,
+        onTap: tutorial?.active == true && tutorial?.step != 1
+            ? null
+            : () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        MyIdsDocumentsScreen(onOpenJourneys: onOpenJourneys),
+                  ),
+                );
+                if (tutorial?.step == 1) await tutorial?.advance();
+              },
       ),
       _QuickAction(
+        key: tutorial?.step == 2 ? tutorial?.targets[2] : null,
         art: const OfficeFinderArt(),
         glow: const Color(0xFFF6B7C0),
         title: 'Office Finder',
         subtitle: 'Find ID offices and service locations',
-        onTap: () => _open(context, const OfficeFinderScreen()),
+        highlighted: tutorial?.step == 2,
+        onTap: tutorial?.active == true && tutorial?.step != 2
+            ? null
+            : () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const OfficeFinderScreen()),
+                );
+                if (tutorial?.step == 2) await tutorial?.advance();
+              },
       ),
     ];
 
@@ -388,11 +461,13 @@ class HomeScreen extends StatelessWidget {
 /// description and a round arrow button.
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
+    super.key,
     required this.art,
     required this.glow,
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.highlighted = false,
   });
 
   final Widget art;
@@ -401,7 +476,8 @@ class _QuickAction extends StatelessWidget {
   final Color glow;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
@@ -454,7 +530,10 @@ class _QuickAction extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: shape,
           side: BorderSide(
-            color: dark
+            width: highlighted ? 3 : 1,
+            color: highlighted
+                ? colors.primary
+                : dark
                 ? colors.outlineVariant.withValues(alpha: .35)
                 : const Color(0xFFE3ECF7),
           ),

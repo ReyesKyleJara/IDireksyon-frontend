@@ -14,6 +14,7 @@ import 'journey_step_screen.dart';
 import 'roadmap_plan_panel.dart';
 import 'roadmap_widgets.dart';
 import 'suggested_options_dialog.dart';
+import 'journey_tutorial.dart';
 
 class JourneyLoadingScreen extends StatelessWidget {
   const JourneyLoadingScreen({
@@ -53,11 +54,13 @@ class ActiveJourneyScreen extends StatefulWidget {
     this.initialJourney,
     this.onJourneyChanged,
     this.offlineUpdated,
+    this.tutorial,
   });
   final List<IdJourney> journeys;
   final IdJourney? initialJourney;
   final VoidCallback? onJourneyChanged;
   final DateTime? offlineUpdated;
+  final JourneyTutorial? tutorial;
 
   @override
   State<ActiveJourneyScreen> createState() => _ActiveJourneyScreenState();
@@ -191,6 +194,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         ),
       ),
     );
+    if (mounted &&
+        widget.tutorial?.active == true &&
+        widget.tutorial?.step == 1) {
+      widget.tutorial!.next();
+    }
   }
 
   Future<void> _complete(IdJourney journey, RoadmapPlanStep step) async {
@@ -500,6 +508,40 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     final ordered = _showCompleted || open == null
         ? shown
         : [open, ...shown.where((item) => item != open)];
+    final tutorial = widget.tutorial;
+    final completedOnly = inProgress.isEmpty;
+    final hasGuide =
+        open?.id != null &&
+        (open?.confirmedPlan?.steps.any(
+              (step) =>
+                  !step.isUnresolved &&
+                  (step.hasJourneyContent || step.applicationSteps.isNotEmpty),
+            ) ??
+            false);
+    final hasOptions = open?.id != null && widget.offlineUpdated == null;
+    String tutorialMessage() {
+      if (completedOnly)
+        return tutorial!.step == 0
+            ? 'Your completed journeys are listed here. Open one to review what you finished.'
+            : 'To plan another ID, switch to In Progress and use Add another ID journey.';
+      switch (tutorial!.step) {
+        case 0:
+          return 'This card shows your goal and journey progress: completed steps out of the total. Tap Got it to continue.';
+        case 1:
+          return hasGuide
+              ? 'Open an application or guide step to see its instructions, then return here.'
+              : 'No step guide is available to open here right now. You can review available details when they become available.';
+        case 2:
+          return 'The journey marks completed, current, and upcoming steps so you can see what to prepare next.';
+        case 3:
+          return widget.offlineUpdated != null
+              ? 'When you are online, use the journey options to refresh requirements after your documents change.'
+              : 'Tap the journey options to see where you can review or refresh requirements. You can dismiss the menu without making changes.';
+        default:
+          return 'When you actually receive an ID or document, use the received action to update your journey and inventory. You do not need to mark it received for this tutorial.';
+      }
+    }
+
     return SafeArea(
       child: ListView(
         padding: EdgeInsets.zero,
@@ -538,6 +580,24 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (tutorial?.active == true) ...[
+                      JourneyTutorialBanner(
+                        tutorial: tutorial!,
+                        message: tutorialMessage(),
+                        onGotIt: completedOnly
+                            ? (tutorial.step == 0
+                                  ? tutorial.next
+                                  : tutorial.finish)
+                            : tutorial.step == 1 && hasGuide
+                            ? null
+                            : tutorial.step == 3 && hasOptions
+                            ? null
+                            : tutorial.step >= 4
+                            ? tutorial.finish
+                            : tutorial.next,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (shown.isEmpty) ...[
                       JourneyLogEmpty(
                         title: _showCompleted
@@ -623,6 +683,12 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                         ActiveJourneyView(
                           key: ObjectKey(journey),
                           heroLayout: true,
+                          onOptionsOpened:
+                              journey == open &&
+                                  tutorial?.active == true &&
+                                  tutorial?.step == 3
+                              ? tutorial!.next
+                              : null,
                           structured:
                               (journey.confirmedPlan?.journeyVersion ?? 0) >= 2,
                           completedSteps: journey.completedSteps,

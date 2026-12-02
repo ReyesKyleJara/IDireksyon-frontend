@@ -14,9 +14,16 @@ import 'privacy_policy_screen.dart';
 import 'terms_of_service_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, this.onOpenJourneys});
+  const ProfileScreen({
+    super.key,
+    this.onOpenJourneys,
+    this.onRestartTutorial,
+    this.onRestartJourneyTutorial,
+  });
 
   final VoidCallback? onOpenJourneys;
+  final VoidCallback? onRestartTutorial;
+  final VoidCallback? onRestartJourneyTutorial;
 
   static const Color primaryBlue = Color(0xFF1E3A8A);
 
@@ -66,11 +73,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // HELP & FAQS
-  void _openHelpFaq() {
-    Navigator.push(
+  Future<void> _openHelpFaq() async {
+    final restart = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => const HelpFaqScreen()),
+      MaterialPageRoute(
+        builder: (_) => HelpFaqScreen(
+          canRestartTutorial: widget.onRestartTutorial != null,
+          canRestartJourneyTutorial: widget.onRestartJourneyTutorial != null,
+        ),
+      ),
     );
+    if (!mounted) return;
+    if (restart == 'home') widget.onRestartTutorial?.call();
+    if (restart == 'journey') widget.onRestartJourneyTutorial?.call();
   }
 
   // ABOUT IDIREKSYON

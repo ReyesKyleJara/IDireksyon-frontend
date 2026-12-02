@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 
 class HelpFaqScreen extends StatelessWidget {
-  const HelpFaqScreen({super.key});
+  const HelpFaqScreen({
+    super.key,
+    this.canRestartTutorial = false,
+    this.canRestartJourneyTutorial = false,
+  });
+
+  final bool canRestartTutorial;
+  final bool canRestartJourneyTutorial;
 
   static const _navy = Color(0xFF1E3A8A);
 
@@ -39,6 +46,22 @@ class HelpFaqScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 30),
+
+            if (canRestartTutorial)
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pop('home'),
+                icon: const Icon(Icons.replay_rounded),
+                label: const Text('Restart Home tutorial'),
+              ),
+            if (canRestartTutorial) const SizedBox(height: 20),
+            if (canRestartJourneyTutorial) ...[
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pop('journey'),
+                icon: const Icon(Icons.replay_rounded),
+                label: const Text('Restart ID Journey tutorial'),
+              ),
+              const SizedBox(height: 20),
+            ],
 
             const _FaqItem(
               question: 'What is IDireksyon?',

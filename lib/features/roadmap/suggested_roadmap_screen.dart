@@ -9,6 +9,7 @@ import 'roadmap_plan_panel.dart';
 import 'roadmap_widgets.dart';
 import '../../models/roadmap_plan.dart';
 import 'suggested_journey_view.dart';
+import 'journey_tutorial.dart';
 
 class SuggestedRoadmapScreen extends StatefulWidget {
   const SuggestedRoadmapScreen({
@@ -18,12 +19,14 @@ class SuggestedRoadmapScreen extends StatefulWidget {
     this.targetDocumentIds = const [],
     this.ownedItems = const [],
     this.existingJourneys = const [],
+    this.tutorial,
   });
   final List<String> targetIds;
   final List<int> targetCatalogIds;
   final List<int> targetDocumentIds;
   final List<String> ownedItems;
   final List<IdJourney> existingJourneys;
+  final JourneyTutorial? tutorial;
 
   @override
   State<SuggestedRoadmapScreen> createState() => _SuggestedRoadmapScreenState();
@@ -61,6 +64,9 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
           widget.targetDocumentIds,
         ),
       );
+      if (!mounted) return;
+      if (widget.tutorial?.active == true)
+        await widget.tutorial!.resumeAfterCreation();
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute(
@@ -111,6 +117,11 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.tutorial?.active == true)
+              JourneyTutorialBanner(
+                tutorial: widget.tutorial!,
+                message: 'This suggested order uses your goals, available documents, and requirements. Review the steps and choices, then confirm when you are ready.',
+              ),
             Expanded(
               child: SingleChildScrollView(
                 child: Stack(

@@ -9,6 +9,7 @@ import '../ids/ids_screen.dart';
 import 'confirm_documents_screen.dart';
 import 'id_journey.dart';
 import 'roadmap_widgets.dart';
+import 'journey_tutorial.dart';
 import '../../models/government_id.dart';
 import '../../services/api_service.dart';
 
@@ -17,9 +18,11 @@ class BuildRoadmapScreen extends StatefulWidget {
     super.key,
     this.existingJourneys = const [],
     this.loadIds,
+    this.tutorial,
   });
   final List<IdJourney> existingJourneys;
   final Future<List<GovernmentIdDetails>> Function()? loadIds;
+  final JourneyTutorial? tutorial;
 
   @override
   State<BuildRoadmapScreen> createState() => _BuildRoadmapScreenState();
@@ -79,6 +82,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
               if (record.recordType == 'document') record.id,
           ],
           existingJourneys: widget.existingJourneys,
+          tutorial: widget.tutorial,
         ),
       ),
     );
@@ -146,6 +150,13 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.tutorial?.active == true)
+                  JourneyTutorialBanner(
+                    tutorial: widget.tutorial!,
+                    message: records.isEmpty
+                        ? 'There are no available goals right now. Try again later or skip this tutorial.'
+                        : 'Choose the ID or document you want to get, then tap Continue. You can select more than one.',
+                  ),
                 Expanded(child: _body(context, records)),
                 _ContinueBar(
                   selected: selected,
