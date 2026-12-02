@@ -142,7 +142,7 @@ void main() {
     ]);
     expect(
       find.text(
-        'Your roadmap will cover: Philippine Passport, PSA Birth Certificate, PhilSys National ID',
+        'Your ID journey will cover: Philippine Passport, PSA Birth Certificate, PhilSys National ID',
       ),
       findsOneWidget,
     );
@@ -249,7 +249,7 @@ void main() {
       await tester.pumpWidget(suggested56());
       await tester.pumpAndSettle();
       expect(
-        find.text('You already have everything in this roadmap.'),
+        find.text('You already have everything in this ID journey.'),
         findsOneWidget,
       );
       expect(confirmAction(tester), isNull);
@@ -280,7 +280,7 @@ void main() {
     await tester.ensureVisible(find.text('See Suggested Options'));
     await tester.tap(find.text('See Suggested Options'));
     await tester.pumpAndSettle();
-    expect(find.text('Already in your Roadmap'), findsOneWidget);
+    expect(find.text('Already in your ID Journey'), findsOneWidget);
     expect(find.text('Use This Option'), findsOneWidget);
     expect(find.text('Add to Journey'), findsOneWidget);
     expect(find.text('3 days'), findsOneWidget);

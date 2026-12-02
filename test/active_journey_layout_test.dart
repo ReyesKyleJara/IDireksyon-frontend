@@ -181,7 +181,7 @@ void main() {
         expect(find.text('50%'), findsOneWidget);
         expect(find.text('1 of 2 completed'), findsOneWidget);
         expect(find.text('Overall Progress'), findsOneWidget);
-        expect(find.text('Your roadmap'), findsOneWidget);
+        expect(find.text('Your ID journey'), findsOneWidget);
         expect(find.text('Current step'), findsOneWidget);
         expect(journey.completedStepIdentities, {'document:1'});
         expect(tester.takeException(), isNull);

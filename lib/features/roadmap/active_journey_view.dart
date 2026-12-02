@@ -149,7 +149,7 @@ class ActiveJourneyView extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  heroLayout ? 'Your roadmap' : 'Your Roadmap',
+                  heroLayout ? 'Your ID journey' : 'Your ID Journey',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -159,7 +159,7 @@ class ActiveJourneyView extends StatelessWidget {
               ),
               if (onRefresh != null || onRemove != null)
                 PopupMenuButton<String>(
-                  tooltip: 'Roadmap options',
+                  tooltip: 'ID Journey options',
                   enabled: !saving,
                   icon: const Icon(Icons.more_horiz_rounded),
                   position: PopupMenuPosition.under,
@@ -185,7 +185,7 @@ class ActiveJourneyView extends StatelessWidget {
                           leading: const Icon(Icons.refresh_rounded),
                           title: Text(
                             hasCatalogUpdate
-                                ? 'Review updated Roadmap'
+                                ? 'Review updated ID Journey'
                                 : 'Refresh requirements',
                           ),
                         ),
@@ -200,7 +200,7 @@ class ActiveJourneyView extends StatelessWidget {
                             color: Theme.of(context).colorScheme.error,
                           ),
                           title: Text(
-                            'Remove this Roadmap',
+                            'Remove this ID Journey',
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.error,
                             ),

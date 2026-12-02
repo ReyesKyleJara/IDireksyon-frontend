@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class HelpFaqScreen extends StatelessWidget {
@@ -57,9 +56,9 @@ class HelpFaqScreen extends StatelessWidget {
                   'requirements and instructions.',
             ),
             const _FaqItem(
-              question: 'What is the Roadmap feature?',
+              question: 'What is the ID Journey feature?',
               answer:
-                  'The Roadmap suggests an order for preparing '
+                  'The ID Journey suggests an order for preparing '
                   'government IDs based on your available '
                   'documents and selected goal.',
             ),
@@ -110,11 +109,7 @@ class HelpFaqScreen extends StatelessWidget {
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    color: _navy,
-                    size: 22,
-                  ),
+                  Icon(Icons.info_outline_rounded, color: _navy, size: 22),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -139,10 +134,7 @@ class HelpFaqScreen extends StatelessWidget {
 }
 
 class _FaqItem extends StatelessWidget {
-  const _FaqItem({
-    required this.question,
-    required this.answer,
-  });
+  const _FaqItem({required this.question, required this.answer});
 
   final String question;
   final String answer;
@@ -154,13 +146,10 @@ class _FaqItem extends StatelessWidget {
     return Column(
       children: [
         Theme(
-          data: Theme.of(context).copyWith(
-            dividerColor: Colors.transparent,
-          ),
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            childrenPadding:
-                const EdgeInsets.fromLTRB(0, 0, 20, 18),
+            childrenPadding: const EdgeInsets.fromLTRB(0, 0, 20, 18),
             title: Text(
               question,
               style: TextStyle(
@@ -186,11 +175,7 @@ class _FaqItem extends StatelessWidget {
             ],
           ),
         ),
-        Divider(
-          height: 1,
-          thickness: 0.6,
-          color: colors.outlineVariant,
-        ),
+        Divider(height: 1, thickness: 0.6, color: colors.outlineVariant),
       ],
     );
   }

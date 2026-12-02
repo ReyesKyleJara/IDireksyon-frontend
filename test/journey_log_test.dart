@@ -180,6 +180,8 @@ void main() {
     await tester.pumpWidget(screen([journey(1, 'Passport')]));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Mark as Completed'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mark as Completed'));
     await tester.pumpAndSettle();
     await tester.tap(
@@ -214,11 +216,11 @@ void main() {
           home: const Scaffold(body: RoadmapScreen()),
         ),
       );
-      expect(find.text('No active roadmap yet'), findsOneWidget);
+      expect(find.text('No active ID journey yet'), findsOneWidget);
       await tester.tap(find.text('Completed'));
       await tester.pumpAndSettle();
       expect(find.text('No completed journeys yet'), findsOneWidget);
-      expect(find.text('No active roadmap yet'), findsNothing);
+      expect(find.text('No active ID journey yet'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

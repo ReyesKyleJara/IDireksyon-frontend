@@ -318,7 +318,7 @@ class AuthService extends ChangeNotifier {
       return plan;
     } catch (_) {
       throw const AuthException(
-        'The server returned an unexpected roadmap response.',
+        'The server returned an unexpected ID journey response.',
       );
     }
   }

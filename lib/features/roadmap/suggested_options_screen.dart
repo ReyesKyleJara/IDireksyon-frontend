@@ -1348,7 +1348,7 @@ class SuggestedOptionCard extends StatelessWidget {
                                 : Icons.route_rounded,
                             owned
                                 ? 'Already in Inventory'
-                                : 'Already in your Roadmap',
+                                : 'Already in your ID Journey',
                           ),
                         ],
                         for (final reason in reasons.take(2))
@@ -1437,13 +1437,13 @@ class _AddOptionDialog extends StatelessWidget {
         : 'Add $name to Journey?';
     final before = ownerName == null ? 'your target' : 'your $ownerName step';
     final message = path
-        ? 'IDireksyon will use this application checklist and recalculate your roadmap.'
+        ? 'IDireksyon will use this application checklist and recalculate your ID journey.'
         : remaining > 1
-        ? 'IDireksyon will use this option and recalculate your Roadmap. This accepted combination still needs ${remaining - 1} additional item${remaining == 2 ? '' : 's'}.'
+        ? 'IDireksyon will use this option and recalculate your ID Journey. This accepted combination still needs ${remaining - 1} additional item${remaining == 2 ? '' : 's'}.'
         : owned
         ? 'This is already in your Inventory. No new acquisition is needed.'
         : planned
-        ? 'This is already in your roadmap. It will be scheduled before what needs it.'
+        ? 'This is already in your ID journey. It will be scheduled before what needs it.'
         : 'IDireksyon will add $name before $before and recalculate the most efficient sequence based on your current documents.';
     // Named apart from the card's button behind this dialog.
     final action = path || planned || owned

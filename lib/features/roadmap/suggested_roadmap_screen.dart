@@ -45,8 +45,7 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
       targetCatalogIds.isNotEmpty || widget.targetDocumentIds.isNotEmpty;
 
   bool get _canConfirm =>
-      !_saving &&
-      (!_usesPlan || (_plan?.blocked == false && !_nothingToDo));
+      !_saving && (!_usesPlan || (_plan?.blocked == false && !_nothingToDo));
 
   /// True once the plan shows there is nothing left to obtain.
   bool get _nothingToDo =>
@@ -197,7 +196,7 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
             RoadmapBottomBar(
               note: _nothingToDo
                   ? Text(
-                      'You already have everything in this roadmap.',
+                      'You already have everything in this ID journey.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: colors.onSurfaceVariant,

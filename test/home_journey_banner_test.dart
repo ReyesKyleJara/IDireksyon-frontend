@@ -100,12 +100,12 @@ void main() {
       ),
     );
     expect(find.text('Get started'), findsNothing);
-    expect(find.text('Overall progress: 0%'), findsOneWidget);
+    expect(find.textContaining('Overall progress: 0%'), findsOneWidget);
     expect(find.text('Journey 1 of 2 · Swipe to browse'), findsOneWidget);
     await tester.drag(find.byType(PageView), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(find.text('Journey 2 of 2 · Swipe to browse'), findsOneWidget);
-    expect(find.text('Overall progress: 0%'), findsOneWidget);
+    expect(find.textContaining('Overall progress: 0%'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(

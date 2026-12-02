@@ -215,7 +215,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         ),
         content: Text(
           step.needsConfirmation
-              ? '$outOfOrder${step.message} This is saved to this Roadmap only. It does not change your Inventory or checklist, and it is not an official verification.'
+              ? '$outOfOrder${step.message} This is saved to this ID Journey only. It does not change your Inventory or checklist, and it is not an official verification.'
               : step.isManualPreparation
               ? '${outOfOrder}Mark ${step.name} as prepared? This updates your journey progress.'
               : '${outOfOrder}Confirm that you received ${step.name}? It will be added to your Inventory as acquired.',
@@ -244,16 +244,24 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       _savingStep = step.identity;
     });
     try {
-      final saved = IdJourney.fromJson(
-        await AuthService.instance.completeJourneyStep(
-          journey.id!,
-          step.identity,
-          acknowledgeOrder: waiting.isNotEmpty,
-        ),
+      final result = await AuthService.instance.completeJourneyStep(
+        journey.id!,
+        step.identity,
+        acknowledgeOrder: waiting.isNotEmpty,
       );
+      final saved = IdJourney.fromJson(result);
       if (!mounted) return;
       _applySaved(journey, saved);
       widget.onJourneyChanged?.call();
+      if (result['inventory_updated'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${step.name} was marked as received and added to your Inventory.',
+            ),
+          ),
+        );
+      }
     } on AuthException catch (error) {
       if (mounted) {
         showAppError(context, error.message);
@@ -360,7 +368,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       }
     } on FormatException {
       if (mounted) {
-        showAppError(context, 'Unable to read your Roadmap. Please reload it.');
+        showAppError(
+          context,
+          'Unable to read your ID Journey. Please reload it.',
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -430,9 +441,9 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
 
   Future<void> _refresh(IdJourney journey) async {
     if (!await _ask(
-          'Review updated Roadmap?',
-          'Your steps will use your current Inventory and the latest listed requirements. Steps you already completed stay saved.',
-          'Update Roadmap',
+          'Review updated ID Journey?',
+          'Your steps will use your current Inventory and the latest listed requirements. Steps you already completed stay saved. Your progress percentage may change if the number of journey steps changes.',
+          'Update ID Journey',
         ) ||
         !mounted) {
       return;
@@ -446,7 +457,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
   Future<void> _remove(IdJourney journey) async {
     if (_saving || _confirming) return;
     if (!await _ask(
-          'Remove this Roadmap?',
+          'Remove this ID Journey?',
           'This permanently removes ${journey.title}, its progress and its saved choices. Your Inventory and application checklists stay the same.',
           'Remove',
         ) ||

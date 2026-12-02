@@ -16,9 +16,9 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
     final apply = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Review updated Roadmap'),
+        title: const Text('Review updated ID Journey'),
         content: const Text(
-          'Your current Inventory and the latest requirements produce an updated Roadmap. Apply it to this journey? Existing completion history will be retained.',
+          'Your current Inventory and the latest requirements produce an updated ID Journey. Apply it to this journey? Existing completion history will be retained.',
         ),
         actions: [
           TextButton(
@@ -27,7 +27,7 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Use Updated Roadmap'),
+            child: const Text('Use Updated ID Journey'),
           ),
         ],
       ),

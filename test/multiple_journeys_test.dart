@@ -89,7 +89,7 @@ void main() {
           expect(original.minimized, isFalse);
           await tester.tap(find.text('Home').last);
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Roadmap').last);
+          await tester.tap(find.text('Journey').last);
           await tester.pumpAndSettle();
           expect(original.minimized, isFalse);
           expect(tester.takeException(), isNull);

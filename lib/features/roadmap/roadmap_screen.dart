@@ -47,7 +47,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             const SizedBox(height: 16),
             if (widget.offlineUpdated != null) ...[
               Text(
-                'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to create a roadmap.',
+                'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to create an ID journey.',
               ),
               const SizedBox(height: 16),
             ],
@@ -135,7 +135,7 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 180),
                       child: const Text(
-                        'No active roadmap yet',
+                        'No active ID journey yet',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 25,
@@ -178,7 +178,7 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                'Build My Roadmap',
+                                'Build My ID Journey',
                                 style: TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),

@@ -705,7 +705,7 @@ class _SignupFormState
                                               ),
                                               const TextSpan(
                                                 text:
-                                                    '. Your information is used to personalize ID guidance and improve your experience.',
+                                                    '. Your information helps us provide guidance based on your needs and improve your experience.',
                                               ),
                                             ],
                                           ),

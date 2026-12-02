@@ -8,7 +8,7 @@ import '../../core/profile/profile_avatar.dart';
 import '../../core/theme/app_theme.dart';
 import '../ids/ids_screen.dart';
 import '../office_finder/office_finder_screen.dart';
-import '../profile/manage_inventory_screen.dart';
+import '../profile/my_ids_documents_screen.dart';
 import '../roadmap/build_roadmap_screen.dart';
 import '../roadmap/id_journey.dart';
 import '../roadmap/active_journey_screen.dart';
@@ -23,6 +23,7 @@ class HomeScreen extends StatelessWidget {
     this.journeys = const [],
     this.onOpenJourney,
     this.onOpenDirectory,
+    this.onOpenJourneys,
   });
 
   final List<IdJourney> journeys;
@@ -31,6 +32,7 @@ class HomeScreen extends StatelessWidget {
   /// Switches to the IDirectory tab. Without it (Home shown on its own), the
   /// directory opens as its own page.
   final VoidCallback? onOpenDirectory;
+  final VoidCallback? onOpenJourneys;
 
   void _openDirectory(BuildContext context) {
     if (onOpenDirectory != null) {
@@ -277,7 +279,7 @@ class HomeScreen extends StatelessWidget {
                         const SizedBox(height: 10),
 
                         const Text(
-                          'The right IDs. Clear steps.\nLet’s get you started.',
+                          'The right IDs. Clear steps.\nLet?s get you started.',
                           style: TextStyle(
                             color: Color(0xFFD5E7FA),
                             fontSize: 12,
@@ -340,9 +342,12 @@ class HomeScreen extends StatelessWidget {
       _QuickAction(
         art: const InventoryArt(),
         glow: const Color(0xFF8DBDF5),
-        title: 'My Inventory',
+        title: 'My IDs & Docs',
         subtitle: 'View and manage your IDs and documents',
-        onTap: () => _open(context, const ManageInventoryScreen()),
+        onTap: () => _open(
+          context,
+          MyIdsDocumentsScreen(onOpenJourneys: onOpenJourneys),
+        ),
       ),
       _QuickAction(
         art: const OfficeFinderArt(),

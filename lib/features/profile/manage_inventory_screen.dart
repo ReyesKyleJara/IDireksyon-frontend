@@ -213,7 +213,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
         _errorMessage != null && _ids.isEmpty && _documents.isEmpty;
 
     const header = BackPageHeader(
-      'Manage Inventory',
+      'Edit IDs & Documents',
       subtitle: 'Mark the IDs and documents you already have.',
     );
     final loaded = !_isLoading && !loadFailed;

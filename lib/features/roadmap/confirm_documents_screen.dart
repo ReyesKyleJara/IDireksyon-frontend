@@ -272,13 +272,13 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                     const RoadmapStepHeader(
                       step: 'STEP 2 OF 3',
                       title: 'Confirm your current documents',
-                      subtitle: 'Review your saved IDs and documents before we build your roadmap.',
+                      subtitle: 'Review your saved IDs and documents before we build your ID journey.',
                     ),
                     const SizedBox(height: 16),
                     Text.rich(
                       TextSpan(
                         children: [
-                          const TextSpan(text: 'Your roadmap will cover: '),
+                          const TextSpan(text: 'Your ID journey will cover: '),
                           TextSpan(
                             text: widget.targetIds.join(', '),
                             style: TextStyle(

@@ -47,7 +47,13 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(completed ? 'Mark as completed?' : 'Undo completion?'),
+        title: Text(
+          parent && completed || finishesLegacy
+              ? 'Have you received ${widget.step.name}?'
+              : completed
+              ? 'Mark as completed?'
+              : 'Undo completion?',
+        ),
         content: Text(
           parent && completed
               ? (widget.step.explicitMilestone
@@ -75,7 +81,20 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
     setState(() => _saving = true);
     try {
       final saved = await onSave(identity, completed);
-      if (mounted) setState(() => _completed = {...saved});
+      if (mounted) {
+        setState(() => _completed = {...saved});
+        if (completed &&
+            (parent || finishesLegacy) &&
+            saved.contains(widget.step.identity)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${widget.step.name} was marked as received and added to your Inventory.',
+              ),
+            ),
+          );
+        }
+      }
     } catch (_) {
       if (mounted) {
         showAppError(context, 'Progress was not saved. Please try again.');
@@ -286,7 +305,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
               completed: finished,
               label: finished
                   ? 'Undo milestone completion'
-                  : 'Mark milestone completed',
+                  : 'I’ve received this ID or document',
               onPressed:
                   _saving ||
                       (step.explicitMilestone &&

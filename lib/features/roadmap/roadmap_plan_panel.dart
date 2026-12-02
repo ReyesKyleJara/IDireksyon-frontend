@@ -111,7 +111,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
         }
         if (plan.savedChoices.isNotEmpty) {
           throw const FormatException(
-            'Unable to clear previous roadmap choices',
+            'Unable to clear previous ID journey choices',
           );
         }
       }
@@ -176,7 +176,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
         _error = error is AuthException
             ? error.message
             : (widget.guidedPresentation || widget.activeJourneyTitle != null)
-            ? 'Unable to load your roadmap.'
+            ? 'Unable to load your ID journey.'
             : 'Unable to load the prerequisite plan.';
       });
     }
@@ -208,7 +208,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
     children: [
       if (_loading)
         const PageSkeleton(
-          label: 'Loading roadmap',
+          label: 'Loading ID journey',
           layout: SkeletonLayout.roadmap,
           scrollable: false,
           padding: EdgeInsets.symmetric(vertical: 12),

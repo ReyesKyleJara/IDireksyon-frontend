@@ -63,7 +63,7 @@ void main() {
   testWidgets('the header matches Office Finder and goes back', (tester) async {
     await _open(tester);
     final arrow = find.byIcon(Icons.arrow_back_rounded);
-    final title = find.text('Manage Inventory');
+    final title = find.text('Edit IDs & Documents');
     final subtitle = find.text('Mark the IDs and documents you already have.');
     expect(tester.getTopLeft(arrow).dx, 20);
     expect(tester.getTopLeft(title).dx, 56);

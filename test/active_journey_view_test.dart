@@ -130,7 +130,6 @@ void main() {
       expect(find.text('Current step'), findsOneWidget);
       expect(find.text('Upcoming'), findsNWidgets(3));
       expect(find.text('Manage Inventory'), findsNothing);
-      expect(find.text('Your next steps'), findsOneWidget);
       expect(journey.completedStepIdentities, isEmpty);
       expect(journey.minimized, isFalse);
       expect(calls, isEmpty);

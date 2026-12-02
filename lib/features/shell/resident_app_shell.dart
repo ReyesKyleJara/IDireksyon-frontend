@@ -158,7 +158,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       if (unreadable > 0) {
         showAppError(
           context,
-          'A saved Roadmap could not be loaded. Please try again.',
+          'A saved ID Journey could not be loaded. Please try again.',
         );
       }
       final existing = {
@@ -204,6 +204,9 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         _currentIndex = 1;
       }),
       onOpenDirectory: () => _changeTab(2),
+      onOpenJourneys: _journeys.any((j) => !j.isCompleted)
+          ? () => _changeTab(1)
+          : null,
     ),
     _journeys.isNotEmpty
         ? ActiveJourneyScreen(
@@ -222,7 +225,11 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             offlineUpdated: _offlineUpdated,
           ),
     const IdsScreen(),
-    const ProfileScreen(),
+    ProfileScreen(
+      onOpenJourneys: _journeys.any((j) => !j.isCompleted)
+          ? () => _changeTab(1)
+          : null,
+    ),
   ];
 
   void _changeTab(int index) {
@@ -242,7 +249,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       body: _currentIndex == 1 && _loading && _journeys.isEmpty
           ? const SafeArea(
               child: PageSkeleton(
-                label: 'Loading roadmap',
+                label: 'Loading ID journey',
                 layout: SkeletonLayout.roadmapLanding,
                 padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
               ),
@@ -290,7 +297,7 @@ class _ResidentBottomBar extends StatelessWidget {
 
   static const List<_NavItemData> items = [
     _NavItemData(label: 'Home', icon: _NavIcon.home),
-    _NavItemData(label: 'Roadmap', icon: _NavIcon.roadmap),
+    _NavItemData(label: 'Journey', icon: _NavIcon.roadmap),
     _NavItemData(label: 'Directory', icon: _NavIcon.directory),
     _NavItemData(label: 'Profile', icon: _NavIcon.profile),
   ];

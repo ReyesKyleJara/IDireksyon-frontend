@@ -127,7 +127,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Unable to load roadmap candidates.'),
+                    const Text('Unable to load ID journey candidates.'),
                     TextButton(
                       onPressed: () => setState(() {
                         _catalog = _loadCandidates();
@@ -231,7 +231,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     records.isEmpty
-                        ? 'No acquisition targets are currently available for roadmap planning.'
+                        ? 'No acquisition targets are currently available for ID journey planning.'
                         : 'No matching IDs or documents.',
                     textAlign: TextAlign.center,
                   ),
@@ -281,7 +281,7 @@ class _SearchHeader extends StatelessWidget {
     );
     return RoadmapStepHeader(
       step: 'STEP 1 OF 3',
-      title: 'Build My Roadmap',
+      title: 'Build My ID Journey',
       subtitle: 'Choose the IDs or documents you want to get. You can pick more than one.',
       child: TextField(
         controller: controller,

@@ -67,7 +67,7 @@ void main() {
     expect(shown(prepared), findsOneWidget);
     expect(
       shown(
-        'Keep your requirements in one place. I’ll guide you through what to prepare, step by step.',
+        'Check the requirements, see which documents you already have, and follow your ID journey step by step.',
       ),
       findsOneWidget,
     );

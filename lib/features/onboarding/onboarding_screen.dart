@@ -26,7 +26,7 @@ const _art = 'assets/onboarding pictures';
 const onboardingSlides = [
   OnboardingSlide(
     title: 'Hi! I’m Diro, your ID guide.',
-    body: 'I’ll help you find the government ID you need, where to go, and how to get there.',
+    body: 'I’ll help you get ready to apply for the government IDs you need.',
     mascot: '$_art/mascot-guide-cutout.png',
     orbitIcons: [
       Icons.badge_rounded,
@@ -37,7 +37,7 @@ const onboardingSlides = [
   ),
   OnboardingSlide(
     title: 'Let’s get you prepared.',
-    body: 'Keep your requirements in one place. I’ll guide you through what to prepare, step by step.',
+    body: 'Check the requirements, see which documents you already have, and follow your ID journey step by step.',
     mascot: '$_art/mascot-prepared-cutout.png',
     orbitIcons: [
       Icons.checklist_rounded,
