@@ -1,3 +1,4 @@
+import 'roadmap_dialog.dart';
 import '../../core/widgets/id_placeholder_icon.dart';
 
 import 'package:flutter/material.dart';
@@ -37,6 +38,31 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
   bool? _applies;
   bool _reviewCondition = false;
   bool _changeAlternative = false;
+  int? _selectedItemId;
+  Map<String, dynamic>? _selectedOption;
+  Map<String, dynamic>? _selectedWay;
+  Map? _selectedItem;
+
+  bool get _singleChoice {
+    if (_conditional ||
+        _chooseAlternative ||
+        widget.preparationItemId != null ||
+        step.preparationFinished ||
+        step.acceptedWays.length != 1)
+      return false;
+    final way = step.acceptedWays.single;
+    final items = (way['items'] as List? ?? const []).whereType<Map>().toList();
+    return way['required_count'] == 1 &&
+        items.length > 1 &&
+        items.every(
+          (item) =>
+              item['item_id'] is int &&
+              item['type'] != 'any_valid_id' &&
+              item['requestable_copy'] != true &&
+              item['confirmed'] != true &&
+              (item['inventory_candidates'] as List? ?? const []).isEmpty,
+        );
+  }
 
   bool get _notApplicable => step.preparationStatus == 'not_applicable';
   bool get _conditional =>
@@ -180,15 +206,48 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final singleItem =
         focused ?? (single ? (singleWay!['items'] as List).first as Map : null);
     final copy = !conditional && singleItem?['requestable_copy'] == true;
-    final copyDocument = copy && singleItem!['type'] == 'document'
-        ? singleItem['document_id'] as int?
+    final copyDocument =
+        (copy || conditional) && singleItem?['type'] == 'document'
+        ? singleItem!['document_id'] as int?
         : null;
     final copyActions =
         copy && copyDocument == null && singleItem!['confirmed'] != true;
     final manual = singleItem != null && _isManualTask(singleWay!, singleItem);
 
     return Scaffold(
-      bottomNavigationBar: copyDocument != null
+      bottomNavigationBar: _singleChoice
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: FilledButton(
+                  onPressed: _selectedItem == null
+                      ? null
+                      : () {
+                          if (_selectedItem!['can_confirm'] == true ||
+                              (_selectedItem!['type'] == 'custom' &&
+                                  !_selectedItem!.containsKey('can_confirm'))) {
+                            _confirmItem(_selectedWay!, _selectedItem!);
+                          } else if (_selectedOption != null) {
+                            _confirm(_selectedOption!);
+                          } else {
+                            _reviewInventory();
+                          }
+                        },
+                  child: Text(
+                    _selectedItem == null
+                        ? 'Choose an option'
+                        : (_selectedItem!['can_confirm'] == true ||
+                              (_selectedItem!['type'] == 'custom' &&
+                                  !_selectedItem!.containsKey('can_confirm')))
+                        ? 'Use selected item'
+                        : _selectedOption != null
+                        ? 'Add to Journey'
+                        : 'Review Inventory',
+                  ),
+                ),
+              ),
+            )
+          : copyDocument != null
           ? _documentActions(copyDocument, singleWay!, singleItem!)
           : conditional || copyActions || (manual && !step.preparationFinished)
           ? SafeArea(
@@ -241,9 +300,25 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (conditional) ...[
-                    Text(
-                      'Conditional Requirement',
-                      style: Theme.of(context).textTheme.labelLarge,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          'Conditional Requirement',
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: colors.onPrimaryContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -269,7 +344,8 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  if (step.conditionLabel?.trim().isNotEmpty == true) ...[
+                  if (copyDocument == null &&
+                      step.conditionLabel?.trim().isNotEmpty == true) ...[
                     Text(
                       'Why this is conditional',
                       style: Theme.of(context).textTheme.titleSmall,
@@ -279,7 +355,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                       'This requirement applies when: ${step.conditionLabel!.trim()}',
                     ),
                     const SizedBox(height: 16),
-                  ] else if (conditional) ...[
+                  ] else if (conditional && copyDocument == null) ...[
                     const Text(
                       'This requirement applies only in certain circumstances. The specific condition is not available; check with the issuing office before answering.',
                     ),
@@ -325,7 +401,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                       }),
                       child: const Text('Change applicability answer'),
                     ),
-                  if (conditional) ...[
+                  if (conditional && copyDocument == null) ...[
                     const SizedBox(height: 20),
                     Text(
                       'Does this apply to you?',
@@ -609,16 +685,50 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (description.isNotEmpty) ...[
+              if (!_conditional && description.isNotEmpty) ...[
                 Text(description, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 16),
               ],
               if (hasInstructions || qualification != null) ...[
-                if (hasInstructions) RoadmapRequirementInstructions(item: item),
-                if (qualification != null) ...[
-                  const SizedBox(height: 6),
-                  Text(qualification),
-                ],
+                Material(
+                  color: Color.alphaBlend(
+                    AppTheme.accentGold.withValues(
+                      alpha: theme.brightness == Brightness.dark ? .12 : .18,
+                    ),
+                    theme.colorScheme.surface,
+                  ),
+                  shape: AppTheme.cardShape(theme.colorScheme),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.description_outlined,
+                          size: 22,
+                          color: theme.brightness == Brightness.dark
+                              ? AppTheme.accentGold
+                              : const Color(0xFF805600),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (hasInstructions)
+                                RoadmapRequirementInstructions(item: item),
+                              if (qualification != null) ...[
+                                if (hasInstructions) const SizedBox(height: 6),
+                                Text(qualification),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 12),
               ],
               if (methods.isNotEmpty)
@@ -672,25 +782,64 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  confirmed
-                      ? 'Required copy confirmed'
-                      : 'Do you already have the required copy of $name?',
-                  style: Theme.of(context).textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 12),
-                if (confirmed)
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(context, {
-                      'item_id': item['item_id'],
-                      'way_id': way['way_id'],
-                      'has_required_copy': false,
-                    }),
-                    child: const Text('Undo'),
-                  )
-                else
-                  _copyActions(way, item),
+                if (_conditional) ...[
+                  Text(
+                    'Does this apply to you?',
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (step.conditionLabel?.trim().isNotEmpty == true)
+                    Text(step.conditionLabel!.trim())
+                  else
+                    const Text(
+                      'Check with the issuing office to see if this requirement applies.',
+                    ),
+                  RadioListTile<bool>(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Yes, this applies to me.'),
+                    value: true,
+                    groupValue: _applies,
+                    onChanged: (value) => setState(() => _applies = value),
+                  ),
+                  RadioListTile<bool>(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('No, this does not apply.'),
+                    value: false,
+                    groupValue: _applies,
+                    onChanged: (value) => setState(() => _applies = value),
+                  ),
+                  FilledButton(
+                    onPressed:
+                        _applies == null ||
+                            (_notApplicable && _applies == false) ||
+                            (_reviewCondition && _applies == true)
+                        ? null
+                        : () => Navigator.pop(context, {'applies': _applies}),
+                    child: const Text('Continue'),
+                  ),
+                ] else ...[
+                  Text(
+                    confirmed
+                        ? 'Required copy confirmed'
+                        : 'Do you already have the required copy of $name?',
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  if (confirmed)
+                    OutlinedButton(
+                      onPressed: () => Navigator.pop(context, {
+                        'item_id': item['item_id'],
+                        'way_id': way['way_id'],
+                        'has_required_copy': false,
+                      }),
+                      child: const Text('Undo'),
+                    )
+                  else
+                    _copyActions(way, item),
+                ],
                 const SizedBox(height: 8),
                 TextButton.icon(
                   onPressed: () => _openDirectory(id, 'document', name),
@@ -764,6 +913,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     Map<String, dynamic>? option, {
     required bool single,
   }) {
+    if (_singleChoice) return _selectableAcceptedItem(way, item, option);
     final owned = item['already_owned'] == true;
     final acquired = item['acquisition_completed'] == true;
     final confirmed = item['confirmed'] == true;
@@ -968,10 +1118,136 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     );
   }
 
+  Widget _selectableAcceptedItem(
+    Map<String, dynamic> way,
+    Map item,
+    Map<String, dynamic>? option,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final type = item['type'];
+    final id = type == 'document'
+        ? item['document_id']
+        : item['government_id_id'];
+    final linked = id is int && (type == 'document' || type == 'government_id');
+    final imagePath = option?['image_url'] as String? ?? _images['$type:$id'];
+    final selected = _selectedItemId == item['item_id'];
+    final time = _meaningfulOptionTime(option?['processing_time'] as String?);
+    final owned = item['already_owned'] == true;
+    final acquired = item['acquisition_completed'] == true;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: colors.brightness == Brightness.dark
+            ? colors.surfaceContainer
+            : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? colors.primary : AppTheme.cardBorder(colors),
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: () => setState(() {
+                _selectedItemId = item['item_id'] as int;
+                _selectedItem = item;
+                _selectedWay = way;
+                _selectedOption = option;
+              }),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    if (imagePath != null && imagePath.trim().isNotEmpty) ...[
+                      SizedBox(
+                        width: 76,
+                        height: 64,
+                        child: Image.network(
+                          Uri.parse(ApiConfig.baseUrl)
+                              .resolve(imagePath)
+                              .toString(),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item['name']}',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          if (RoadmapRequirementInstructions.hasContent(item))
+                            RoadmapRequirementInstructions(
+                              item: item,
+                              labelFormat: false,
+                            ),
+                          if (owned || acquired || option != null)
+                            Text(
+                              owned
+                                  ? 'In your Inventory'
+                                  : acquired
+                                  ? 'Acquisition completed'
+                                  : option?['in_journey'] == true
+                                  ? 'In your journey'
+                                  : 'Guided acquisition available',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          if (time != null)
+                            Text(
+                              time,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                    Radio<bool>(
+                      value: true,
+                      groupValue: selected,
+                      onChanged: (_) => setState(() {
+                        _selectedItemId = item['item_id'] as int;
+                        _selectedItem = item;
+                        _selectedWay = way;
+                        _selectedOption = option;
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (linked) ...[
+              Divider(height: 1, color: colors.outlineVariant),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => _openDirectory(
+                    id,
+                    type as String,
+                    item['name'] as String,
+                  ),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: const Text('View Details in Directory'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _reviewInventory() async {
     final review = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => RoadmapDialog(
         title: const Text('Review your Inventory'),
         content: const Text(
           'Record the ID or document you already have in Inventory, then return here to confirm its use for this requirement.',
@@ -1027,7 +1303,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     }
     final qualifies = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => RoadmapDialog(
         title: Text(
           manualTask
               ? 'Mark as prepared?'
@@ -1207,7 +1483,7 @@ class _ManualIdConfirmationDialogState
   bool checked = false;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => RoadmapDialog(
     title: const Text('Check your actual ID'),
     content: Column(
       mainAxisSize: MainAxisSize.min,

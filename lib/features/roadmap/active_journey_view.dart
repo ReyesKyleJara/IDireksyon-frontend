@@ -27,7 +27,6 @@ class ActiveJourneyView extends StatelessWidget {
     this.onUndo,
     this.savedChoices = const [],
     this.onChangeChoice,
-    this.onRefresh,
     this.onRemove,
     this.saving = false,
     this.savingStep,
@@ -35,13 +34,11 @@ class ActiveJourneyView extends StatelessWidget {
     this.structured = false,
     this.totalSteps,
     this.completedSteps,
-    this.onManageInventory,
     this.onOptionsOpened,
   });
 
   final bool heroLayout, structured;
   final int? totalSteps, completedSteps;
-  final VoidCallback? onManageInventory;
   final VoidCallback? onOptionsOpened;
   final String title;
   final List<RoadmapPlanStep> steps;
@@ -58,7 +55,6 @@ class ActiveJourneyView extends StatelessWidget {
   final ValueChanged<RoadmapPlanStep>? onUndo;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
-  final VoidCallback? onRefresh;
   final VoidCallback? onRemove;
   final bool saving;
 
@@ -113,7 +109,6 @@ class ActiveJourneyView extends StatelessWidget {
             .where((step) => completedStepIdentities.contains(step.identity))
             .length;
     final progress = count == 0 ? 0.0 : completed / count;
-    final hasCatalogUpdate = steps.any((step) => step.catalogNotice != null);
     final current = steps.isEmpty ? 0 : steps.indexWhere(_isOpen);
     final goals = steps
         .where((step) => step.selected && !step.isUnresolved)
@@ -152,7 +147,7 @@ class ActiveJourneyView extends StatelessWidget {
               const SizedBox(height: 14),
           ],
         ],
-        if (expanded && (heroLayout || onRefresh != null || onRemove != null))
+        if (expanded && (heroLayout || onRemove != null))
           Row(
             children: [
               Expanded(
@@ -165,7 +160,7 @@ class ActiveJourneyView extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onRefresh != null || onRemove != null)
+              if (onRemove != null)
                 PopupMenuButton<String>(
                   onOpened: onOptionsOpened,
                   tooltip: 'ID Journey options',
@@ -182,8 +177,6 @@ class ActiveJourneyView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   onSelected: (action) {
-                    if (action == 'review') onRefresh?.call();
-                    if (action == 'inventory') onManageInventory?.call();
                     if (action == 'remove') onRemove?.call();
                   },
                   itemBuilder: (context) {
@@ -191,6 +184,7 @@ class ActiveJourneyView extends StatelessWidget {
                     Widget menuItem(String label, {bool destructive = false}) {
                       return Text(
                         label,
+                        textAlign: TextAlign.start,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: destructive ? colors.error : colors.onSurface,
                         ),
@@ -198,27 +192,6 @@ class ActiveJourneyView extends StatelessWidget {
                     }
 
                     return [
-                      if (structured && onManageInventory != null)
-                        PopupMenuItem(
-                          value: 'inventory',
-                          height: 44,
-                          child: menuItem('Manage Inventory'),
-                        ),
-                      if ((structured || hasCatalogUpdate) && onRefresh != null)
-                        PopupMenuItem(
-                          value: 'review',
-                          height: 44,
-                          child: menuItem(
-                            hasCatalogUpdate
-                                ? 'Review updated ID Journey'
-                                : 'Refresh requirements',
-                          ),
-                        ),
-                      if (onRemove != null &&
-                          ((structured && onManageInventory != null) ||
-                              ((structured || hasCatalogUpdate) &&
-                                  onRefresh != null)))
-                        const PopupMenuDivider(),
                       if (onRemove != null)
                         PopupMenuItem(
                           value: 'remove',

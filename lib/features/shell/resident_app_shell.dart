@@ -76,7 +76,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         unawaited(_restore());
       }
     });
-    if (_session != null) _restore();
+    if (_session != null) _restore(refreshRequirements: _currentIndex == 1);
   }
 
   @override
@@ -111,7 +111,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       _offlineUpdated = null;
       _loading = false;
     });
-    if (_session != null) _restore();
+    if (_session != null) _restore(refreshRequirements: _currentIndex == 1);
   }
 
   void _tutorialChanged() {
@@ -171,7 +171,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
 
   void _syncDirectory() => unawaited(ApiService.refreshOfflineDirectory());
 
-  Future<void> _restore() async {
+  Future<void> _restore({bool refreshRequirements = false}) async {
     if (_auth.token == null) return;
     final generation = ++_generation;
     setState(() {
@@ -183,6 +183,27 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       DateTime? offlineUpdated;
       try {
         rows = await _auth.getJourneys();
+        if (refreshRequirements) {
+          final session = _auth.token;
+          final updated = <Map<String, dynamic>>[];
+          for (final row in rows) {
+            if (!mounted || generation != _generation || _auth.token != session)
+              return;
+            IdJourney journey;
+            try {
+              journey = IdJourney.fromJson(row);
+            } on FormatException {
+              updated.add(row);
+              continue;
+            }
+            updated.add(
+              journey.id != null && !journey.isCompleted
+                  ? await _auth.refreshJourney(journey.id!)
+                  : row,
+            );
+          }
+          rows = updated;
+        }
       } on AuthException catch (error) {
         if (!error.connectionFailure || _auth.offlineAccount == null) rethrow;
         final cached = await OfflineStore.journeys(_auth.offlineAccount!);
@@ -317,7 +338,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() => _tabRefreshVersions[index]++);
       if ((index == 0 || index == 1) && _session != null) {
-        unawaited(_restore());
+        unawaited(_restore(refreshRequirements: index == 1));
       }
       if ((index == 0 || index == 3) && _session != null) {
         unawaited(_auth.refreshProfile());
@@ -331,7 +352,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       _currentIndex = index;
     });
     if (index == 1 && _session != null) {
-      _restore();
+      _restore(refreshRequirements: true);
     }
   }
 

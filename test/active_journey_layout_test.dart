@@ -21,6 +21,34 @@ import 'package:idireksyon_frontend/features/roadmap/suggested_journey_view.dart
 import 'fixtures/roadmap_auth.dart';
 
 void main() {
+  testWidgets(
+    'requirement instructions expose embedded links as tappable text',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: RoadmapRequirementInstructions(
+              item: {
+                'instructions':
+                    'Official form: https://example.gov.ph/form.pdf.',
+              },
+            ),
+          ),
+        ),
+      );
+      final text = tester.widget<Text>(find.byType(Text));
+      final spans = (text.textSpan as TextSpan).children!;
+      expect(
+        spans.map((span) => span.toPlainText()).join(),
+        'Official form: https://example.gov.ph/form.pdf.',
+      );
+      final link = spans.whereType<TextSpan>().firstWhere(
+        (span) => span.text == 'https://example.gov.ph/form.pdf',
+      );
+      expect(link.recognizer, isNotNull);
+    },
+  );
+
   setUpAll(() async {
     final font = FontLoader('Google Sans')
       ..addFont(rootBundle.load('assets/fonts/GoogleSans-Regular.woff2'));

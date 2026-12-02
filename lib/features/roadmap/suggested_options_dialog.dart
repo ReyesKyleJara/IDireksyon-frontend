@@ -1,3 +1,5 @@
+import 'roadmap_dialog.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../models/roadmap_plan.dart';
@@ -16,7 +18,7 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
   if (step.resolutionReady) {
     final apply = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => RoadmapDialog(
         title: const Text('Review updated ID Journey'),
         content: const Text(
           'Your current Inventory and the latest requirements produce an updated ID Journey. Apply it to this journey? Existing completion history will be retained.',
@@ -26,7 +28,7 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Use Updated ID Journey'),
           ),
@@ -62,7 +64,7 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
       final prepared = item['confirmed'] == true;
       final accepted = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => RoadmapDialog(
           title: Text(prepared ? 'Undo preparation?' : 'Mark as prepared?'),
           content: Text(
             '${prepared ? 'Mark “$name” as pending again?' : 'Confirm “$name” is ready to use for this requirement.'}\n\n'

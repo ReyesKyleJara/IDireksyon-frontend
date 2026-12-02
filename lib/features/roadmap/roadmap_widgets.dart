@@ -1,6 +1,9 @@
+import 'roadmap_dialog.dart';
 import '../../core/widgets/id_placeholder_icon.dart';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_motion.dart';
@@ -121,7 +124,7 @@ class RoadmapSavedChoices extends StatelessWidget {
 Future<bool> confirmChangeChoice(BuildContext context) async =>
     await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => RoadmapDialog(
         title: const Text('Change this choice?'),
         content: const Text(
           'Your ID Journey will be updated so you can choose again. Steps you already completed stay saved.',
@@ -131,7 +134,7 @@ Future<bool> confirmChangeChoice(BuildContext context) async =>
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Change'),
           ),
@@ -233,14 +236,74 @@ class RoadmapRequirementInstructions extends StatelessWidget {
         ],
         if (instructions != null) ...[
           if (format != null) const SizedBox(height: 10),
-          Text(
-            instructions,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          _RequirementInstructionsText(text: instructions),
         ],
       ],
+    );
+  }
+}
+
+class _RequirementInstructionsText extends StatefulWidget {
+  const _RequirementInstructionsText({required this.text});
+
+  final String text;
+
+  @override
+  State<_RequirementInstructionsText> createState() =>
+      _RequirementInstructionsTextState();
+}
+
+class _RequirementInstructionsTextState
+    extends State<_RequirementInstructionsText> {
+  final _recognizers = <TapGestureRecognizer>[];
+  static final _urlPattern = RegExp(r'https?://[^\s<>]+');
+
+  void _clearRecognizers() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void dispose() {
+    _clearRecognizers();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _clearRecognizers();
+    final theme = Theme.of(context);
+    final text = widget.text;
+    final spans = <InlineSpan>[];
+    var position = 0;
+    for (final match in _urlPattern.allMatches(text)) {
+      final raw = match.group(0)!;
+      final url = raw.replaceFirst(RegExp(r'[.,;:!?]+$'), '');
+      if (!CatalogOfficialLink.isSafe(url)) continue;
+      spans.add(TextSpan(text: text.substring(position, match.start)));
+      final recognizer = TapGestureRecognizer()
+        ..onTap = () => CatalogOfficialLink.open(context, url);
+      _recognizers.add(recognizer);
+      spans.add(
+        TextSpan(
+          text: url,
+          style: TextStyle(
+            color: theme.colorScheme.primary,
+            decoration: TextDecoration.underline,
+          ),
+          recognizer: recognizer,
+        ),
+      );
+      position = match.start + url.length;
+    }
+    spans.add(TextSpan(text: text.substring(position)));
+    return Text.rich(
+      TextSpan(children: spans),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurface,
+      ),
     );
   }
 }
@@ -630,23 +693,6 @@ class RoadmapJourneySections extends StatelessWidget {
         : null,
   );
 
-  Widget _rowTitle(BuildContext context, String title, IconData icon) {
-    if (!timeline) return Text(title);
-    return Row(
-      children: [
-        _RoadmapIcon(icon: icon, size: 30),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget? _checkbox(
     String name,
     bool checked,
@@ -788,10 +834,13 @@ class RoadmapJourneySections extends StatelessWidget {
       contentPadding: timeline
           ? const EdgeInsets.symmetric(horizontal: 8)
           : null,
-      title: _rowTitle(
-        context,
+      title: Text(
         row['title'] as String,
-        Icons.edit_note_rounded,
+        style: timeline
+            ? Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              )
+            : null,
       ),
       leading: _checkbox(
         row['title'] as String,
@@ -846,6 +895,7 @@ class RoadmapJourneySections extends StatelessWidget {
     return _RoadmapSection(
       key: ValueKey('roadmap-application-${step.identity}'),
       number: number,
+      useLogo: true,
       title: step.isInformational ? step.name : 'Apply for ${step.name}',
       subtitle: finished
           ? 'Completed'
@@ -878,17 +928,40 @@ class RoadmapJourneySections extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right, size: 20),
             onTap: saving ? null : () => _openDetails(context, step),
           ),
-        if (canOpenApplication)
-          ListTile(
+        if (canOpenApplication && !step.isInformational)
+          _checklistSurface(context, ListTile(
             dense: true,
-            title: Text(
+            minLeadingWidth: timeline ? 24 : null,
+            horizontalTitleGap: timeline ? 6 : null,
+            contentPadding: timeline
+                ? const EdgeInsets.symmetric(horizontal: 8)
+                : null,
+            leading: _checkbox(
+              'receipt of ${step.name}',
+              finished,
               finished
-                  ? 'Review application milestone'
-                  : 'Application milestone',
+                  ? (onUndo == null ? null : () => onUndo!(step))
+                  : (onComplete == null ||
+                            (step.explicitMilestone && guideDone < guide.length)
+                        ? null
+                        : () => onComplete!(step)),
+              completedLabel: 'Completed',
             ),
-            trailing: const Icon(Icons.chevron_right, size: 20),
-            onTap: saving ? null : () => onOpenApplication!(step),
-          ),
+            title: Text(
+              'Confirm you received ${step.name}',
+            ),
+            subtitle: !finished && step.explicitMilestone && guideDone < guide.length
+                ? const Text('Complete the guide steps first')
+                : null,
+            onTap: saving
+                ? null
+                : finished
+                ? (onUndo == null ? null : () => onUndo!(step))
+                : (onComplete == null ||
+                          (step.explicitMilestone && guideDone < guide.length)
+                      ? null
+                      : () => onComplete!(step)),
+          )),
         if (step.catalogNotice != null || step.issues.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -911,11 +984,13 @@ class _RoadmapSection extends StatelessWidget {
     this.current = false,
     this.last = false,
     this.icon = Icons.edit_note_rounded,
+    this.useLogo = false,
     this.showStatus = true,
   }) : showIcon = true;
 
   final bool timeline, current, last, showStatus, showIcon;
   final IconData icon;
+  final bool useLogo;
   final int number;
   final String title;
   final String? subtitle;
@@ -978,8 +1053,9 @@ class _RoadmapSection extends StatelessWidget {
                       offset: Offset(0, showStatus ? 0 : 6),
                       child: _RoadmapIcon(
                         icon: icon,
-                        size: showStatus ? 34 : 40,
-                        highlighted: !showStatus,
+                        size: 40,
+                        highlighted: true,
+                        useLogo: useLogo,
                       ),
                     )
                   : null)
@@ -1097,11 +1173,13 @@ class _RoadmapIcon extends StatelessWidget {
     required this.icon,
     required this.size,
     this.highlighted = false,
+    this.useLogo = false,
   });
 
   final IconData icon;
   final double size;
   final bool highlighted;
+  final bool useLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -1113,11 +1191,22 @@ class _RoadmapIcon extends StatelessWidget {
         color: highlighted ? AppTheme.primaryBlue : _roadmapBorder(colors, .24),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(
-        icon,
-        size: size * .6,
-        color: highlighted ? Colors.white : colors.onSurface,
-      ),
+      child: useLogo
+          ? Center(
+              child: SvgPicture.asset(
+                'assets/idireksyon-logo.svg',
+                width: size * .6,
+                colorFilter: const ColorFilter.mode(
+                  Colors.white,
+                  BlendMode.srcIn,
+                ),
+              ),
+            )
+          : Icon(
+              icon,
+              size: size * .6,
+              color: highlighted ? Colors.white : colors.onSurface,
+            ),
     );
   }
 }
