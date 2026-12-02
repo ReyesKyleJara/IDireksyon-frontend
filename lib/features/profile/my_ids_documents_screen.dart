@@ -178,7 +178,7 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
                 children: [
                   const Text(
                     'My IDs & Documents',

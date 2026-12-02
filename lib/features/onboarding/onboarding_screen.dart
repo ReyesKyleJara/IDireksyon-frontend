@@ -286,10 +286,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 AnimatedSwitcher(
                   duration: AppMotion.duration(context, AppMotion.enter),
                   switchInCurve: AppMotion.curve,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SizeTransition(sizeFactor: animation, child: child),
-                  ),
+                  // Keep the button area at its full height while the two
+                  // states cross-fade, so the sheet and hero do not jump.
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
                   child: _onWelcome ? _authButtons() : _nextButton(),
                 ),
                 const SizedBox(height: 14),

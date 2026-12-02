@@ -65,9 +65,8 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
         builder: (context) => AlertDialog(
           title: Text(prepared ? 'Undo preparation?' : 'Mark as prepared?'),
           content: Text(
-            prepared
-                ? 'Mark “$name” as pending again?'
-                : 'Confirm “$name” is ready to use for this requirement.',
+            '${prepared ? 'Mark “$name” as pending again?' : 'Confirm “$name” is ready to use for this requirement.'}\n\n'
+            'This also updates the Requirements checklist for this application.',
           ),
           actions: [
             TextButton(

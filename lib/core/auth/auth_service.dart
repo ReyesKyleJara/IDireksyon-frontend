@@ -184,11 +184,16 @@ class AuthService extends ChangeNotifier {
     String recordType,
     int recordId,
     int itemId,
-    bool prepared,
-  ) => _requirementPreparation(
+    bool prepared, {
+    bool addToInventory = false,
+  }) => _requirementPreparation(
     recordType,
     recordId,
-    change: {'item_id': itemId, 'prepared': prepared},
+    change: {
+      'item_id': itemId,
+      'prepared': prepared,
+      'add_to_inventory': addToInventory,
+    },
   );
 
   Future<Map<String, dynamic>> _requirementPreparation(
@@ -249,6 +254,7 @@ class AuthService extends ChangeNotifier {
           throw const FormatException();
         }
         preparationRevision++;
+        if (data['inventory_updated'] == true) inventoryRevision++;
         notifyListeners();
       }
       return data;
@@ -340,6 +346,7 @@ class AuthService extends ChangeNotifier {
           !listEquals(plan.targetDocumentIds, documentTargets)) {
         throw const FormatException();
       }
+      _preparationResolved(resolution);
       return plan;
     } catch (_) {
       throw const AuthException(
@@ -645,7 +652,16 @@ class AuthService extends ChangeNotifier {
     if (response['data'] is! Map) {
       throw const AuthException('The server returned unexpected journey data.');
     }
+    _preparationResolved(resolution);
     return Map<String, dynamic>.from(response['data'] as Map);
+  }
+
+  void _preparationResolved(Map<String, dynamic>? resolution) {
+    if (resolution?['item_id'] == null && resolution?['type'] != 'manual') {
+      return;
+    }
+    preparationRevision++;
+    notifyListeners();
   }
 
   Future<Map<String, dynamic>> completeJourneyStep(

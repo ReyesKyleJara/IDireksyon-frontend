@@ -47,6 +47,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
 
   late final AuthService _auth = AuthService.instance;
   String? _session;
+  late int _preparationRevision;
   IdJourney? _selectedJourney;
   bool _loading = false;
   String? _loadError;
@@ -63,6 +64,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   void initState() {
     super.initState();
     _session = _auth.token;
+    _preparationRevision = _auth.preparationRevision;
     _auth.addListener(_sessionChanged);
     _initTutorial();
     WidgetsBinding.instance.addObserver(this);
@@ -92,9 +94,14 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   void _sessionChanged() {
     if (_session == _auth.token) {
       if (_tutorial?.account != _auth.offlineAccount) _initTutorial();
+      if (_preparationRevision != _auth.preparationRevision) {
+        _preparationRevision = _auth.preparationRevision;
+        if (_session != null) unawaited(_restore());
+      }
       return;
     }
     _session = _auth.token;
+    _preparationRevision = _auth.preparationRevision;
     _initTutorial();
     _generation++;
     setState(() {

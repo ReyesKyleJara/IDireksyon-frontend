@@ -111,6 +111,119 @@ void main() {
     },
   );
 
+  testWidgets(
+    'saving a checklist refreshes preparation in the open saved journey',
+    (tester) async {
+      var prepared = false;
+      var reads = 0;
+      final auth = AuthService(
+        baseUrl: 'http://localhost/api',
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/journeys')) {
+            reads++;
+            return http.Response(
+              jsonEncode({
+                'data': [
+                  {
+                    'id': 1,
+                    'plan': {
+                      ...planData(
+                        [55],
+                        [
+                          {
+                            ...planStep(55, 'Target'),
+                            'journey_version': 3,
+                            'preparation_readiness': {
+                              'prepared': prepared ? 1 : 0,
+                              'total': 1,
+                              'percentage': prepared ? 100 : 0,
+                            },
+                          },
+                        ],
+                      ),
+                      'journey_version': 3,
+                    },
+                    'completed_step_identities': <String>[],
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          if (request.method == 'PUT') {
+            prepared = jsonDecode(request.body)['prepared'] as bool;
+          }
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'record_type': 'government_id',
+                'record_id': 55,
+                'items': [
+                  {'item_id': 551, 'prepared': prepared},
+                ],
+              },
+            }),
+            200,
+          );
+        }),
+      )..token = 'resident';
+      AuthService.instance = auth;
+      await http.runWithClient(
+        () async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const ResidentAppShell(initialIndex: 1),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final original = tester
+              .widget<ActiveJourneyScreen>(find.byType(ActiveJourneyScreen))
+              .journeys
+              .single;
+          expect(
+            original
+                .confirmedPlan!
+                .steps
+                .single
+                .preparationReadiness['percentage'],
+            0,
+          );
+          for (final ready in [true, false]) {
+            final previousReads = reads;
+            await auth.saveRequirementPreparation(
+              'government_id',
+              55,
+              551,
+              ready,
+            );
+            await tester.pumpAndSettle();
+            final current = tester
+                .widget<ActiveJourneyScreen>(find.byType(ActiveJourneyScreen))
+                .journeys
+                .single;
+            expect(reads, greaterThan(previousReads));
+            expect(current, same(original));
+            expect(
+              current
+                  .confirmedPlan!
+                  .steps
+                  .single
+                  .preparationReadiness['percentage'],
+              ready ? 100 : 0,
+            );
+            expect(current.completedStepIdentities, isEmpty);
+          }
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+        },
+        () => MockClient(
+          (request) async => http.Response(jsonEncode({'data': []}), 200),
+        ),
+      );
+    },
+  );
+
   testWidgets('canceling another journey preserves the original card', (
     tester,
   ) async {

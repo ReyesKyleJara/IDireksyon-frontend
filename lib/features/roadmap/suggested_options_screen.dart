@@ -1040,6 +1040,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                 : 'Confirm that you have this item and intend to use it for ${step.name}.',
             if (validity) 'Confirm that this is a valid government-issued ID.',
             ?qualification,
+            'Preparation also updates the Requirements checklist for this application.',
           ].join('\n\n'),
         ),
         actions: [

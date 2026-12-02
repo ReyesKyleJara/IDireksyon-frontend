@@ -43,18 +43,26 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
   int _generation = 0;
   late final AuthService _auth = AuthService.instance;
   late int _revision;
+  late int _preparationRevision;
 
   @override
   void initState() {
     super.initState();
     _revision = _auth.inventoryRevision;
+    _preparationRevision = _auth.preparationRevision;
     _auth.addListener(_inventoryChanged);
     Future.microtask(() => _reload(startFresh: widget.startFresh));
   }
 
   void _inventoryChanged() {
-    if (_revision == _auth.inventoryRevision) return;
+    if (_revision == _auth.inventoryRevision &&
+        _preparationRevision == _auth.preparationRevision) {
+      return;
+    }
     _revision = _auth.inventoryRevision;
+    _preparationRevision = _auth.preparationRevision;
+    // The in-flight resolution already returns the updated plan.
+    if (_loading) return;
     _reload();
   }
 

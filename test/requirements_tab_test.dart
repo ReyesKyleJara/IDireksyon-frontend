@@ -41,7 +41,75 @@ Future<void> showRequirements(WidgetTester tester, GovernmentIdDetails data) =>
       ),
     );
 
+Future<void> openRequirement(WidgetTester tester, String title) async {
+  final heading = find.text(title).hitTestable();
+  await tester.scrollUntilVisible(
+    heading,
+    100,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(heading);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets('compact progress and clean section counts in $brightness', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          home: Scaffold(
+            body: RequirementsTab(
+              governmentId: record(
+                sets: [
+                  scenario(1, 'Adult', [
+                    requirement('Birth certificate', [
+                      {...item('Birth certificate'), 'id': 1},
+                    ]),
+                    requirement('Application form', [
+                      {...item('Application form'), 'id': 2},
+                    ]),
+                  ]),
+                ],
+              ),
+              loadPreparation: () async => {
+                'items': [
+                  {'item_id': 1, 'prepared': true},
+                ],
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 2 prepared'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .value,
+        .5,
+      );
+      expect(
+        tester.getSize(find.byKey(const ValueKey('checklist-progress'))).height,
+        lessThan(90),
+      );
+      expect(find.text('Required items'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.textContaining(' ? '), findsNothing);
+      expect(find.byIcon(Icons.fact_check_outlined), findsNothing);
+      expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'inventory availability does not automatically select an OR path',
     (tester) async {
@@ -286,6 +354,8 @@ void main() {
         ],
       ),
     );
+    expect(find.text('Accepted item 0'), findsNothing);
+    await openRequirement(tester, 'Proof of identity');
     expect(find.text('Choose 2 accepted items'), findsOneWidget);
     expect(find.text('Accepted item 0'), findsNothing);
     expect(find.text('View 6 accepted items'), findsOneWidget);
@@ -338,6 +408,8 @@ void main() {
         ],
       ),
     );
+    expect(find.text('When the name differs'), findsNothing);
+    await openRequirement(tester, 'Proof of identity');
     expect(find.text('When the name differs'), findsOneWidget);
     expect(find.text('Option 1'), findsOneWidget);
     expect(find.text('OR'), findsOneWidget);
@@ -387,7 +459,10 @@ void main() {
         ),
       ),
     );
-    expect(find.byKey(const ValueKey('detail-loading-skeleton')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('detail-loading-skeleton')),
+      findsOneWidget,
+    );
     pending.completeError(Exception('Offline'));
     await tester.pumpAndSettle();
     expect(find.text('Could not load this record.'), findsOneWidget);
@@ -541,6 +616,7 @@ void main() {
           ],
         ),
       );
+      await openRequirement(tester, 'Proof of address');
       expect(find.text('Choose 1 accepted item'), findsOneWidget);
       expect(
         find.text('Each selected item must: Show current address'),
@@ -571,10 +647,12 @@ void main() {
           ],
         ),
       );
+      expect(find.text('Birth Certificate'), findsNothing);
+      await openRequirement(tester, 'Supporting documents');
       expect(find.text('Provide all listed items'), findsOneWidget);
       expect(find.text('Birth Certificate'), findsOneWidget);
       expect(find.text('Application Form'), findsOneWidget);
-      expect(find.byType(ExpansionTile), findsOneWidget);
+      expect(find.byType(ExpansionTile), findsNWidgets(2));
       expect(find.text('Choose 2 accepted items'), findsNothing);
     },
   );
@@ -593,6 +671,7 @@ void main() {
         ),
       );
       expect(find.text('Proof of birth'), findsOneWidget);
+      await openRequirement(tester, 'Proof of birth');
       expect(find.text('Birth Certificate'), findsOneWidget);
     },
   );
@@ -636,6 +715,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await openRequirement(
+        tester,
+        'Proof of identity with a long descriptive heading',
+      );
       final toggle = find.text('View 2 accepted items');
       final list = find.descendant(
         of: find.byType(RequirementsTab),
@@ -704,6 +787,7 @@ void main() {
         expect(find.text('To prepare'), findsOneWidget);
 
         expect(find.text('Accepted ID 1'), findsNothing);
+        await openRequirement(tester, 'Accepted identity documents');
         await tester.tap(find.text('View 3 accepted items'));
         await tester.pumpAndSettle();
         expect(find.text('Accepted ID 1'), findsOneWidget);

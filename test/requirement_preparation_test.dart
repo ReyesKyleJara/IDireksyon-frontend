@@ -10,6 +10,7 @@ import 'package:idireksyon_frontend/core/auth/auth_service.dart';
 import 'package:idireksyon_frontend/core/theme/app_theme.dart';
 import 'package:idireksyon_frontend/features/ids/requirements_tab.dart';
 import 'package:idireksyon_frontend/features/ids/inventory_readiness_card.dart';
+import 'package:idireksyon_frontend/features/profile/my_ids_documents_screen.dart';
 import 'package:idireksyon_frontend/models/government_id.dart';
 
 GovernmentIdDetails fixture({int id = 55, String type = 'government_id'}) =>
@@ -72,16 +73,25 @@ void main() {
     auth = AuthService(
       baseUrl: 'http://localhost/api',
       client: MockClient((request) async {
+        if (request.url.path.endsWith('/journeys/1/resolution')) {
+          if (fail) return http.Response('{}', 503);
+          final change = jsonDecode(request.body)['resolution'];
+          stored.putIfAbsent(
+            'government_id:55',
+            () => {},
+          )[change['item_id'] as int] = change['unconfirm'] != true;
+          return http.Response(jsonEncode({'data': <String, dynamic>{}}), 200);
+        }
         if (request.url.path.endsWith('/inventory')) {
           expectSync(
             request.method,
             'GET',
-          ); // This screen must NEVER write Inventory.
+          ); // Ownership is added atomically by the preparation endpoint.
           return http.Response(
             jsonEncode({
               'data': {
                 'government_ids': [
-                  {'id': 1, 'owned': owned.contains(1)},
+                  {'id': 1, 'name': 'National ID', 'owned': owned.contains(1)},
                 ],
                 'documents': [],
               },
@@ -95,12 +105,20 @@ void main() {
         final id = int.parse(parts[4]);
         final key = '$type:$id';
         final selections = stored.putIfAbsent(key, () => {});
+        var inventoryUpdated = false;
         if (request.method == 'PUT') {
           writes.add(request);
           if (pending != null) return pending!.future;
           if (fail) return http.Response('{}', 503);
           final body = jsonDecode(request.body);
           selections[body['item_id'] as int] = body['prepared'] as bool;
+          if (body['item_id'] == id * 10 &&
+              body['prepared'] == true &&
+              body['add_to_inventory'] == true &&
+              !owned.contains(1)) {
+            owned.add(1);
+            inventoryUpdated = true;
+          }
         }
         final effective = <int, bool>{
           if (owned.contains(1)) id * 10: true,
@@ -111,6 +129,7 @@ void main() {
             'data': {
               'record_type': type,
               'record_id': id,
+              'inventory_updated': inventoryUpdated,
               'items': [
                 for (final entry in effective.entries)
                   {'item_id': entry.key, 'prepared': entry.value},
@@ -128,6 +147,21 @@ void main() {
     AuthService.instance = previous;
     auth.dispose();
   });
+
+  Future<void> openGroup(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text('Supporting requirements').hitTestable(),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(RequirementsTab),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('Supporting requirements').hitTestable());
+    await tester.pumpAndSettle();
+  }
 
   Future<void> show(
     WidgetTester tester, {
@@ -168,6 +202,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await openGroup(tester);
   }
 
   Checkbox box(WidgetTester tester, int id) =>
@@ -196,6 +231,10 @@ void main() {
     await tester.ensureVisible(action);
     await tester.tap(action);
     await tester.pumpAndSettle();
+    if (find.text('Yes, add it').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Yes, add it'));
+      await tester.pumpAndSettle();
+    }
   }
 
   testWidgets(
@@ -243,7 +282,7 @@ void main() {
   );
 
   testWidgets(
-    'confirmation and Cancel preserve readiness; confirming autosaves and reloads without Inventory writes',
+    'Cancel preserves state; confirming saves preparation and linked inventory together',
     (tester) async {
       await show(tester);
       expect(find.text('In your inventory'), findsNothing);
@@ -258,7 +297,7 @@ void main() {
       );
       expect(
         find.text(
-          'This only updates your checklist for this application. It will not change your saved Inventory.',
+          'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Documents stay saved.',
         ),
         findsOneWidget,
       );
@@ -272,8 +311,9 @@ void main() {
       expect(box(tester, 550).value, isTrue);
       expect(find.text('1 of 2 prepared'), findsOneWidget);
       expect(writes, hasLength(1));
-      expect(auth.inventoryRevision, 0);
-      expect(owned, isEmpty);
+      expect(auth.inventoryRevision, 1);
+      expect(owned, [1]);
+      expect(find.text('In your inventory'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await show(tester);
       expect(box(tester, 550).value, isTrue);
@@ -315,7 +355,9 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Your saved Inventory will not be changed.'),
+        find.text(
+          'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Documents stay saved.',
+        ),
         findsOneWidget,
       );
       await tester.tap(find.text('Cancel'));
@@ -350,12 +392,12 @@ void main() {
         AppTheme.accentGold,
       );
       expect(find.text('0 of 1 required groups prepared'), findsOneWidget);
-      expect(find.text('0 of 1 requirements prepared'), findsOneWidget);
+      expect(find.text('0 of 1 prepared'), findsOneWidget);
       await tapItem(tester, 551);
       await confirm(tester);
-      expect(find.text('Prepared'), findsOneWidget);
+      expect(box(tester, 551).value, isTrue);
       expect(find.text('1 of 1 required groups prepared'), findsOneWidget);
-      expect(find.text('1 of 1 requirements prepared'), findsOneWidget);
+      expect(find.text('1 of 1 prepared'), findsOneWidget);
       expect(stored['government_id:55']![551], isTrue);
       expect(find.text('100%'), findsOneWidget);
       expect(
@@ -369,7 +411,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await show(tester);
       expect(box(tester, 551).value, isTrue);
-      expect(find.text('Prepared'), findsOneWidget);
+      expect(box(tester, 551).value, isTrue);
     },
   );
 
@@ -428,6 +470,91 @@ void main() {
     expect(stored['government_id:55']![550], isTrue);
     expect(owned, isEmpty);
   });
+
+  testWidgets(
+    'checking a requirement refreshes an already mounted My IDs and Documents screen',
+    (tester) async {
+      final selected = ValueNotifier(0);
+      addTearDown(selected.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: ValueListenableBuilder<int>(
+            valueListenable: selected,
+            builder: (context, index, child) => IndexedStack(
+              index: index,
+              children: [
+                Scaffold(body: RequirementsTab(governmentId: fixture())),
+                const MyIdsDocumentsScreen(),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openGroup(tester);
+      await tapItem(tester, 550);
+      await confirm(tester);
+      expect(box(tester, 550).value, isTrue);
+      selected.value = 1;
+      await tester.pumpAndSettle();
+      expect(find.text('National ID'), findsOneWidget);
+      expect(owned, [1]);
+      expect(auth.inventoryRevision, 1);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'declining inventory still saves preparation, while dismissing cancels',
+    (tester) async {
+      await show(tester);
+      await tapItem(tester, 550);
+      await tester.tap(find.text('Yes, mark as prepared'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add to My IDs & Documents?'), findsOneWidget);
+      expect(writes, isEmpty);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(box(tester, 550).value, isFalse);
+      expect(writes, isEmpty);
+      await tapItem(tester, 550);
+      await tester.tap(find.text('Yes, mark as prepared'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('No, just mark prepared'));
+      await tester.pumpAndSettle();
+      expect(box(tester, 550).value, isTrue);
+      expect(owned, isEmpty);
+      expect(auth.inventoryRevision, 0);
+      expect(auth.preparationRevision, 1);
+      expect(jsonDecode(writes.single.body)['add_to_inventory'], isFalse);
+    },
+  );
+
+  testWidgets(
+    'journey preparation and undo refresh a mounted checklist and Overview',
+    (tester) async {
+      await show(tester, overview: true);
+      for (final prepared in [true, false]) {
+        await auth.resolveJourneyStep(1, {
+          'key': 'government_id:55:set:55:group:55',
+          'item_id': 551,
+          if (!prepared) 'unconfirm': true,
+        });
+        await tester.pumpAndSettle();
+        expect(box(tester, 551).value, prepared);
+        expect(find.text(prepared ? '50%' : '0%'), findsOneWidget);
+      }
+      final revision = auth.preparationRevision;
+      fail = true;
+      await expectLater(
+        auth.resolveJourneyStep(1, {'item_id': 551}),
+        throwsA(isA<AuthException>()),
+      );
+      expect(auth.preparationRevision, revision);
+      expect(auth.inventoryRevision, 0);
+    },
+  );
 
   testWidgets('narrow large-text layout and both dialogs remain usable', (
     tester,

@@ -156,6 +156,9 @@ class _RequirementsTabState extends State<RequirementsTab> {
     if (_saving || before == null || item.id == null) return;
     final generation = _generation;
     final prepared = before.owns(item);
+    final linked =
+        (item.type == 'government_id' && item.governmentIdId != null) ||
+        (item.type == 'document' && item.documentId != null);
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -207,7 +210,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
             ],
             const SizedBox(height: 12),
             Text(
-              prepared ? 'Your saved Inventory will not be changed.' : 'This only updates your checklist for this application. It will not change your saved Inventory.',
+              'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Documents stay saved.',
               style: const TextStyle(
                 fontFamily: 'Google Sans',
                 fontSize: 12,
@@ -254,6 +257,33 @@ class _RequirementsTabState extends State<RequirementsTab> {
       ),
     );
     if (confirm != true || !mounted || generation != _generation) return;
+    var addToInventory = false;
+    if (!prepared &&
+        linked &&
+        _inventory?.owns(item) != true &&
+        widget.savePreparation == null) {
+      final choice = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Add to My IDs & Documents?'),
+          content: Text(
+            'Would you also like to add ${item.name} to My IDs & Documents? Your requirement will be marked as prepared either way.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('No, just mark prepared'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Yes, add it'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || !mounted || generation != _generation) return;
+      addToInventory = choice;
+    }
     final record = widget.governmentId;
     setState(() {
       _preparation = before.withItem(item.id!, !prepared);
@@ -267,6 +297,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
                 record.id,
                 item.id!,
                 !prepared,
+                addToInventory: addToInventory,
               ));
       final saved = ApplicationPreparation.fromJson(data);
       if (saved.owns(item) != !prepared) {
@@ -274,6 +305,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
       }
       if (mounted && generation == _generation) {
         setState(() => _preparation = saved);
+        if (data['inventory_updated'] == true) await _load();
       }
     } catch (_) {
       if (mounted && generation == _generation) {
@@ -294,63 +326,140 @@ class _RequirementsTabState extends State<RequirementsTab> {
     bool canSave,
   ) {
     final colors = Theme.of(context).colorScheme;
-    final result = <Widget>[];
-    final simple = <RequirementGroup>[];
-    Widget section(RequirementGroup group, {bool compact = false}) =>
+    final entries = groups.toList();
+    if (entries.isEmpty) return [];
+    return [
+      Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: colors.brightness == Brightness.dark
+              ? colors.surfaceContainer
+              : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: colors.outlineVariant.withValues(alpha: .35),
+          ),
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < entries.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  color: colors.outlineVariant.withValues(alpha: .3),
+                ),
+              _checklistGroup(entries[i], preparation, canSave),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _checklistGroup(
+    RequirementGroup group,
+    ApplicationPreparation? preparation,
+    bool canSave,
+  ) {
+    final single =
+        group.ways.length == 1 &&
+        group.ways.single.items.length == 1 &&
+        group.displayName == group.ways.single.items.single.name;
+    if (single && group.conditionType == 'always') {
+      return _RequirementSection(
+        key: ObjectKey(group),
+        group: group,
+        preparation: preparation,
+        inventory: _inventory,
+        onToggle: canSave ? _toggle : null,
+        compact: true,
+      );
+    }
+    final colors = Theme.of(context).colorScheme;
+    final progress = preparation?.group(group) ?? 0;
+    final prepared = preparation != null && progress == 1;
+    final best = group.ways.fold<RequirementWay?>(
+      null,
+      (best, way) =>
+          best == null ||
+              (preparation?.way(way) ?? 0) > (preparation?.way(best) ?? 0)
+          ? way
+          : best,
+    );
+    final count = best == null ? 0 : (progress * best.requiredCount).round();
+    return ExpansionTile(
+      key: ObjectKey(group),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      iconColor: _accent(context),
+      collapsedIconColor: colors.onSurfaceVariant,
+      title: Text(
+        group.displayName,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: colors.onSurface,
+        ),
+      ),
+      subtitle: Text(
+        prepared
+            ? 'Prepared'
+            : count > 0
+            ? '$count of ${best!.requiredCount} prepared'
+            : group.conditionType != 'always'
+            ? 'If needed'
+            : group.ways.length > 1
+            ? 'Choose an option'
+            : 'To prepare',
+        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+      ),
+      children: [
         _RequirementSection(
-          key: ObjectKey(group),
           group: group,
           preparation: preparation,
           inventory: _inventory,
           onToggle: canSave ? _toggle : null,
-          compact: compact,
-        );
-    void flush() {
-      if (simple.isEmpty) return;
-      result.add(
-        Container(
-          margin: const EdgeInsets.only(top: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: colors.brightness == Brightness.dark
-                ? colors.surfaceContainer
-                : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: colors.outlineVariant.withValues(alpha: .35),
+          compact: true,
+          hideHeading: true,
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionHeading(String title, int count) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurface,
             ),
           ),
-          child: Column(
-            children: [
-              for (var i = 0; i < simple.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    color: colors.outlineVariant.withValues(alpha: .3),
-                  ),
-                section(simple[i], compact: true),
-              ],
-            ],
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          decoration: BoxDecoration(
+            color: colors.primary.withValues(alpha: .08),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: _accent(context),
+            ),
           ),
         ),
-      );
-      simple.clear();
-    }
-
-    for (final group in groups) {
-      final single =
-          group.ways.length == 1 &&
-          group.ways.single.items.length == 1 &&
-          group.displayName == group.ways.single.items.single.name;
-      if (single) {
-        simple.add(group);
-      } else {
-        flush();
-        result.add(section(group));
-      }
-    }
-    flush();
-    return result;
+      ],
+    );
   }
 
   @override
@@ -385,66 +494,25 @@ class _RequirementsTabState extends State<RequirementsTab> {
       key: ValueKey((record.recordType, record.id)),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: colors.primary.withValues(
-              alpha: colors.brightness == Brightness.dark ? .12 : .07,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: colors.primary.withValues(alpha: .14)),
-          ),
+        Padding(
+          key: const ValueKey('checklist-progress'),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.fact_check_outlined,
-                      color: _accent(context),
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Your checklist',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
               Text(
-                'Tick each item when it’s ready to bring.',
+                _saving
+                    ? 'Saving…'
+                    : summary != null && summary.total > 0
+                    ? '${summary.complete} of ${summary.total} prepared'
+                    : 'Your checklist',
                 style: TextStyle(
                   fontSize: 13,
-                  height: 1.4,
-                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  color: _accent(context),
                 ),
               ),
               if (summary != null && summary.total > 0) ...[
-                const SizedBox(height: 14),
-                Text(
-                  _saving
-                      ? 'Saving…'
-                      : '${summary.complete} of ${summary.total} requirements prepared',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _accent(context),
-                  ),
-                ),
                 const SizedBox(height: 8),
                 LinearProgressIndicator(
                   value: summary.complete / summary.total,
@@ -452,8 +520,18 @@ class _RequirementsTabState extends State<RequirementsTab> {
                   borderRadius: BorderRadius.circular(8),
                   color: _accent(context),
                   backgroundColor: colors.primary.withValues(alpha: .14),
+                  semanticsLabel: 'Requirements prepared',
                 ),
               ],
+              const SizedBox(height: 8),
+              Text(
+                'Tick each item when it’s ready to bring.',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ),
@@ -491,28 +569,13 @@ class _RequirementsTabState extends State<RequirementsTab> {
             ),
           ),
         if (required.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          Text(
-            'Required items',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: colors.onSurface,
-            ),
-          ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 20),
+          _sectionHeading('Required items', required.length),
           ..._sections(required, preparation, canSave),
         ],
         if (conditional.isNotEmpty) ...[
           const SizedBox(height: 24),
-          Text(
-            'If applicable',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: colors.onSurface,
-            ),
-          ),
+          _sectionHeading('If applicable', conditional.length),
           const SizedBox(height: 4),
           Text(
             'Check whether these apply to you.',
@@ -523,9 +586,12 @@ class _RequirementsTabState extends State<RequirementsTab> {
         const SizedBox(height: 12),
         ExpansionTile(
           key: const ValueKey('readiness-explanation'),
-          tilePadding: EdgeInsets.zero,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+          childrenPadding: const EdgeInsets.symmetric(horizontal: 4),
           shape: const Border(),
           collapsedShape: const Border(),
+          iconColor: colors.onSurfaceVariant,
+          collapsedIconColor: colors.onSurfaceVariant,
           title: Text(
             'About this checklist',
             style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
@@ -534,7 +600,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                '“In your inventory” means you already own the item. Tick it when it’s prepared for this application. Your inventory is saved separately. The issuing office checks your documents.',
+                'Tick an item when it is prepared for this application. You can also choose to add linked IDs and documents to My IDs & Documents. Preparation is shared with your ID Journeys. Some requirements still need an applicability or validity review in your journey. The issuing office checks your documents.',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.45,
@@ -556,6 +622,7 @@ class _RequirementSection extends StatelessWidget {
   final Future<void> Function(RequirementItem)? onToggle;
   final bool checklist;
   final bool compact;
+  final bool hideHeading;
   const _RequirementSection({
     super.key,
     required this.group,
@@ -564,6 +631,7 @@ class _RequirementSection extends StatelessWidget {
     this.onToggle,
     this.checklist = true,
     this.compact = false,
+    this.hideHeading = false,
   });
 
   @override
@@ -615,7 +683,7 @@ class _RequirementSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!single)
+          if (!single && !hideHeading)
             Text(
               group.displayName,
               style: TextStyle(
@@ -625,19 +693,11 @@ class _RequirementSection extends StatelessWidget {
                 color: _accent(context),
               ),
             ),
-          if (checklist && (!single || met))
+          if (checklist && !hideHeading && !single)
             Padding(
               padding: EdgeInsets.only(top: single ? 0 : 4, bottom: 6),
               child: Row(
                 children: [
-                  Icon(
-                    met
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 16,
-                    color: statusColor,
-                  ),
-                  const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       status,
@@ -871,7 +931,7 @@ class _ItemView extends StatelessWidget {
         (item.type == 'document' && item.documentId != null) ||
         (item.type == 'government_id' && item.governmentIdId != null);
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -883,6 +943,11 @@ class _ItemView extends StatelessWidget {
                 key: ValueKey('prepare-item-${item.id}'),
                 value: checked,
                 activeColor: _accent(context),
+                checkColor: colors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                side: BorderSide(color: colors.onSurfaceVariant, width: 1.5),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 semanticLabel:
                     '${checked ? 'Unprepare' : 'Prepare'} ${item.name}',
@@ -896,26 +961,37 @@ class _ItemView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.only(top: checklist ? 12 : 4, bottom: 2),
+                  padding: EdgeInsets.only(top: checklist ? 11 : 4, bottom: 4),
                   child: Text(
                     item.name,
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.3,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       color: colors.onSurface,
                     ),
                   ),
                 ),
                 if (owned)
-                  Text(
-                    'In your inventory',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.brightness == Brightness.dark
-                          ? const Color(0xFF81C784)
-                          : AppTheme.completedGreen,
-                      height: 1.3,
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.completedGreen.withValues(alpha: .1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'In your inventory',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.brightness == Brightness.dark
+                            ? const Color(0xFF81C784)
+                            : AppTheme.completedGreen,
+                        height: 1.3,
+                      ),
                     ),
                   ),
                 if (item.quantity != null)
@@ -941,15 +1017,13 @@ class _ItemView extends StatelessWidget {
                 if (item.instructions != null)
                   Text(item.instructions!, style: style),
                 if (linked)
-                  TextButton(
+                  TextButton.icon(
                     style: TextButton.styleFrom(
                       padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 40),
+                      minimumSize: const Size(0, 32),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      textStyle: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -962,7 +1036,12 @@ class _ItemView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: Text('View ${item.name}'),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 14),
+                    iconAlignment: IconAlignment.end,
+                    label: Text(
+                      item.type == 'document' ? 'View document' : 'View ID',
+                      semanticsLabel: 'View ${item.name}',
+                    ),
                   ),
               ],
             ),

@@ -112,6 +112,25 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Welcome transition keeps the sheet in place during animation', (
+    tester,
+  ) async {
+    phone(tester);
+    await openApp(tester);
+    await tester.tap(find.text('Next'));
+    await settle(tester);
+    final top = tester.getTopLeft(find.bySemanticsLabel('Page 2 of 3')).dy;
+
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tester.getTopLeft(find.bySemanticsLabel('Page 3 of 3')).dy, top);
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Returning users also see the disclaimer on Welcome', (
     tester,
   ) async {
