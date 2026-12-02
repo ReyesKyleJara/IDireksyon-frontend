@@ -1,3 +1,5 @@
+import 'roadmap_dialog.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -46,7 +48,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
         );
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => RoadmapDialog(
         title: Text(
           parent && completed || finishesLegacy
               ? 'Have you received ${widget.step.name}?'

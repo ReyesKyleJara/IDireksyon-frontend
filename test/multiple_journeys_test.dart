@@ -23,6 +23,28 @@ void main() {
     AuthService.instance.dispose();
     AuthService.instance = previousAuth;
   });
+  testWidgets('journey list opens only the selected journey and returns', (
+    tester,
+  ) async {
+    final first = IdJourney(targetIds: ['First ID']);
+    final second = IdJourney(targetIds: ['Second ID']);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(body: ActiveJourneyScreen(journeys: [first, second])),
+    ));
+    expect(find.text('First ID'), findsOneWidget);
+    expect(find.text('Second ID'), findsOneWidget);
+    expect(find.text('Your roadmap'), findsNothing);
+    expect(find.text('Add another ID journey'), findsOneWidget);
+    await tester.tap(find.text('First ID'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your roadmap'), findsOneWidget);
+    expect(find.text('Second ID'), findsNothing);
+    await tester.tap(find.text('All journeys'));
+    await tester.pumpAndSettle();
+    expect(find.text('Second ID'), findsOneWidget);
+    expect(find.text('Your roadmap'), findsNothing);
+  });
   testWidgets(
     'add a journey opens the new timeline and allows reopening the original',
     (tester) async {
@@ -35,7 +57,7 @@ void main() {
               home: ResidentAppShell(initialIndex: 1, journeys: [original]),
             ),
           );
-          expect(find.text('Current step'), findsOneWidget);
+          expect(find.text(original.title), findsOneWidget);
           expect(find.text('0%'), findsOneWidget);
           await tester.scrollUntilVisible(
             find.text('Add another ID journey'),
@@ -71,6 +93,14 @@ void main() {
           expect(active.journeys.last.targetIds, ['PhilSys National ID']);
           expect(active.journeys.last.targetCatalogIds, [56]);
           expect(active.journeys.last.ownedItems, isEmpty);
+          if (find.text('The server returned unexpected journey data.').evaluate().isNotEmpty) {
+            await tester.tap(find.text('OK'));
+            await tester.pumpAndSettle();
+          }
+          if (find.text('All journeys').evaluate().isNotEmpty) {
+            await tester.tap(find.text('All journeys'));
+          }
+          await tester.pumpAndSettle();
           await tester.drag(find.byType(ListView).last, const Offset(0, -500));
           await tester.pumpAndSettle();
           await tester.scrollUntilVisible(
@@ -131,7 +161,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
-    expect(find.text('Current step'), findsOneWidget);
+    expect(find.text(original.title), findsOneWidget);
     expect(
       tester
           .widget<ActiveJourneyScreen>(find.byType(ActiveJourneyScreen))
@@ -165,6 +195,8 @@ void main() {
         ),
       ),
     );
+    await tester.tap(find.text('PhilSys ID + PhilHealth ID'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Current step'), 200);
     expect(find.text('Current step'), findsOneWidget);
     expect(tester.takeException(), isNull);

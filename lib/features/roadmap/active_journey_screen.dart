@@ -1,3 +1,4 @@
+import 'roadmap_dialog.dart';
 import '../../core/widgets/app_error_dialog.dart';
 
 import 'package:flutter/material.dart';
@@ -9,7 +10,6 @@ import '../../models/roadmap_plan.dart';
 import '../shell/resident_app_shell.dart';
 import 'build_roadmap_screen.dart';
 import 'id_journey.dart';
-import '../profile/manage_inventory_screen.dart';
 import 'journey_step_screen.dart';
 import 'roadmap_plan_panel.dart';
 import 'roadmap_widgets.dart';
@@ -67,6 +67,7 @@ class ActiveJourneyScreen extends StatefulWidget {
 }
 
 class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
+  late bool _showList = widget.initialJourney == null;
   late final List<IdJourney> _journeys = widget.journeys.isEmpty
       ? [IdJourney()]
       : widget.journeys;
@@ -298,7 +299,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         : 'The suggested order is to finish ${waiting.map((item) => item.name).join(', ')} first. If this already happened, you can still record it.\n\n';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => RoadmapDialog(
         title: Text(
           step.needsConfirmation
               ? 'Confirm ${step.name}?'
@@ -316,7 +317,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Mark as Completed'),
           ),
@@ -474,7 +475,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
   Future<bool> _ask(String title, String message, String action) async =>
       await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => RoadmapDialog(
           title: Text(title),
           content: Text(message),
           actions: [
@@ -482,7 +483,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel'),
             ),
-            TextButton(
+            FilledButton(
               onPressed: () => Navigator.pop(context, true),
               child: Text(action),
             ),
@@ -520,33 +521,6 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     );
   }
 
-  Future<void> _manageInventory(IdJourney journey) async {
-    if (_saving || _confirming || journey.id == null) return;
-    final updated = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
-    );
-    if (updated != true || !mounted) return;
-    await _save(
-      journey,
-      () => AuthService.instance.refreshJourney(journey.id!),
-    );
-  }
-
-  Future<void> _refresh(IdJourney journey) async {
-    if (!await _ask(
-          'Review updated ID Journey?',
-          'Your steps will use your current Inventory and the latest listed requirements. Steps you already completed stay saved. Your progress percentage may change if the number of journey steps changes.',
-          'Update ID Journey',
-        ) ||
-        !mounted) {
-      return;
-    }
-    await _save(
-      journey,
-      () => AuthService.instance.refreshJourney(journey.id!),
-    );
-  }
-
   Future<void> _remove(IdJourney journey) async {
     if (_saving || _confirming) return;
     if (!await _ask(
@@ -562,6 +536,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       await AuthService.instance.removeJourney(journey.id!);
       if (!mounted) return;
       setState(() => _journeys.remove(journey));
+      if (mounted) setState(() => _showList = true);
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
@@ -574,15 +549,83 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
 
   void _open(IdJourney journey) => setState(() {
     _openJourney = journey;
+    _showList = false;
     for (final item in _journeys) {
       item.minimized = item != journey;
     }
   });
 
+  Widget _journeyList(List<IdJourney> inProgress, List<IdJourney> completed) {
+    final shown = _showCompleted ? completed : inProgress;
+    return SafeArea(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          JourneyHeader(
+            edgeToEdge: true,
+            showCompleted: _showCompleted,
+            inProgress: inProgress.length,
+            completed: completed.length,
+            onChanged: (value) => setState(() => _showCompleted = value),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.offlineUpdated != null) ...[
+                  const Text('Offline copy. Connect to update progress.'),
+                  const SizedBox(height: 12),
+                ],
+                if (shown.isEmpty)
+                  JourneyLogEmpty(
+                    title: _showCompleted
+                        ? 'No completed journeys yet'
+                        : 'No journeys in progress',
+                    message: _showCompleted
+                        ? 'Journeys you finish will be saved here.'
+                        : 'Start a new journey whenever you need another ID or document.',
+                  ),
+                for (final journey in shown) ...[
+                  ActiveJourneyView(
+                    key: ObjectKey(journey),
+                    heroLayout: true,
+                    expanded: false,
+                    title: journey.title,
+                    steps: journey.confirmedPlan?.steps ?? const [],
+                    fallbackTitles: journey.targetIds,
+                    completedSteps: journey.completedSteps,
+                    totalSteps: journey.totalSteps,
+                    onOpen: () => _open(journey),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (widget.offlineUpdated == null) ...[
+                  const SizedBox(height: 4),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            BuildRoadmapScreen(existingJourneys: _journeys),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add another ID journey'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final inProgress = _inProgress;
     final completed = _completed;
+    if (_showList) return _journeyList(inProgress, completed);
     final shown = _showCompleted ? completed : inProgress;
     // The log opens collapsed; In Progress always has one journey open.
     final open = shown.contains(_openJourney)
@@ -590,9 +633,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         : _showCompleted
         ? null
         : inProgress.lastOrNull;
-    final ordered = _showCompleted || open == null
-        ? shown
-        : [open, ...shown.where((item) => item != open)];
+    final ordered = open == null ? <IdJourney>[] : [open];
     final tutorial = widget.tutorial;
     final completedOnly = inProgress.isEmpty;
     final hasGuide =
@@ -620,8 +661,8 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
           return 'The journey marks completed, current, and upcoming steps so you can see what to prepare next.';
         case 3:
           return widget.offlineUpdated != null
-              ? 'When you are online, use the journey options to refresh requirements after your documents change.'
-              : 'Tap the journey options to see where you can review or refresh requirements. You can dismiss the menu without making changes.';
+              ? 'When you are online, reopen your journey to load the latest requirements.'
+              : 'Tap the journey options to see how you can remove this journey. You can dismiss the menu without making changes.';
         default:
           return 'When you actually receive an ID or document, use the received action to update your journey and inventory. You do not need to mark it received for this tutorial.';
       }
@@ -631,6 +672,14 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _showList = true),
+              icon: const Icon(Icons.arrow_back_rounded),
+              label: const Text('All journeys'),
+            ),
+          ),
           if (widget.offlineUpdated != null) ...[
             Text(
               'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to update progress.',
@@ -642,7 +691,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
             showCompleted: _showCompleted,
             inProgress: inProgress.length,
             completed: completed.length,
-            onChanged: (value) => setState(() => _showCompleted = value),
+            onChanged: (value) => setState(() {
+              _showCompleted = value;
+              _showList = true;
+            }),
           ),
           Stack(
             children: [
@@ -778,11 +830,6 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                               (journey.confirmedPlan?.journeyVersion ?? 0) >= 2,
                           completedSteps: journey.completedSteps,
                           totalSteps: journey.totalSteps,
-                          onManageInventory:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
-                              ? null
-                              : () => _manageInventory(journey),
                           title: journey.title,
                           steps: journey.confirmedPlan?.steps ?? const [],
                           fallbackTitles: journey.targetIds,
@@ -838,11 +885,6 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                                   widget.offlineUpdated != null
                               ? null
                               : (choice) => _changeChoice(journey, choice),
-                          onRefresh:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
-                              ? null
-                              : () => _refresh(journey),
                           onRemove:
                               journey.id == null ||
                                   widget.offlineUpdated != null
@@ -866,40 +908,6 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                         ),
                       const SizedBox(height: 18),
                     ],
-                    if (!_showCompleted && widget.offlineUpdated == null)
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .surface,
-                            foregroundColor: Theme.of(context)
-                                .colorScheme
-                                .primary,
-                            side: BorderSide(
-                              color: Theme.of(context).colorScheme.primary
-                                  .withValues(alpha: .45),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            textStyle: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => BuildRoadmapScreen(
-                                existingJourneys: _journeys,
-                              ),
-                            ),
-                          ),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Add another ID journey'),
-                        ),
-                      ),
                   ],
                 ),
               ),

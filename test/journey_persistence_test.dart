@@ -98,6 +98,12 @@ void main() {
             ? http.Response('{}', 503)
             : http.Response(jsonEncode({'data': savedJourney(completed)}), 201);
       }
+      if (request.url.path.endsWith('/refresh')) {
+        return http.Response(
+          jsonEncode({'data': savedJourney(completed)}),
+          200,
+        );
+      }
       if (request.url.path.endsWith('/completion')) {
         expect(request.method, 'PUT');
         expect(request.headers['Authorization'], 'Bearer account-session');
@@ -128,7 +134,9 @@ void main() {
   }
 
   Future<void> openCompletionDialog(WidgetTester tester) async {
-    final button = find.widgetWithText(OutlinedButton, 'Mark as Completed').first;
+    final button = find
+        .widgetWithText(OutlinedButton, 'Mark as Completed')
+        .first;
     // The header can put this below the viewport. Settle the scroll layout
     // before hit testing so the tap cannot land on the bottom navigation.
     await Scrollable.ensureVisible(tester.element(button), alignment: 0.5);
@@ -149,6 +157,21 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'opening Journey refreshes active requirements without changing progress',
+    (tester) async {
+      completed.add('document:1');
+      AuthService.instance = account();
+      await open(tester);
+      expect(
+        requests.where((request) => request.url.path.endsWith('/refresh')),
+        hasLength(1),
+      );
+      expect(find.text('33%'), findsOneWidget);
+      expect(completed, {'document:1'});
+    },
+  );
 
   testWidgets(
     'confirmed completion advances 0/33/67/100 and survives reload and login without Inventory writes',
@@ -174,6 +197,12 @@ void main() {
         ..token = null; // Fresh service simulates a new app/device.
       await AuthService.instance.login('resident@example.com', 'Password123!');
       await open(tester);
+      if (find.text('Skip tutorial').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Skip tutorial'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Journey').last);
+        await tester.pumpAndSettle();
+      }
       expect(find.text('100%'), findsOneWidget);
       expect(AuthService.instance.inventoryRevision, 0);
       expect(
@@ -185,7 +214,10 @@ void main() {
         ),
         isEmpty,
       );
-      expect(requests.where((r) => r.method == 'PUT').length, 3);
+      expect(
+        requests.where((r) => r.url.path.endsWith('/completion')).length,
+        3,
+      );
     },
   );
 
@@ -197,7 +229,10 @@ void main() {
       await openCompletionDialog(tester);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(requests.where((r) => r.method == 'PUT'), isEmpty);
+      expect(
+        requests.where((r) => r.url.path.endsWith('/completion')),
+        isEmpty,
+      );
       expect(find.text('0%'), findsOneWidget);
       failCompletion = true;
       await complete(tester);
@@ -298,7 +333,7 @@ void main() {
     expect(find.text('Saving…'), findsOneWidget);
     await tester.tap(find.text('Saving…'));
     await tester.pump();
-    expect(requests.where((r) => r.method == 'PUT').length, 1);
+    expect(requests.where((r) => r.url.path.endsWith('/completion')).length, 1);
     expect(find.text('0%'), findsOneWidget);
     completionGate!.complete();
     await tester.pumpAndSettle();

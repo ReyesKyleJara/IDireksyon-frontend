@@ -96,6 +96,112 @@ void main() {
     expect(find.text('Change applicability answer'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'conditional document shows request methods and saves applicability only',
+    (tester) async {
+      final data = {
+        ...unresolved(),
+        'name': 'Conditional certificate',
+        'condition_needs_review': true,
+        'condition_label': 'When the original cannot be read.',
+        'suggestions': [],
+        'accepted_ways': [
+          {
+            'way_id': 8,
+            'required_count': 1,
+            'items': [
+              {
+                'item_id': 91,
+                'type': 'document',
+                'document_id': 25,
+                'name': 'Conditional certificate',
+                'submission_label': 'Original',
+                'can_confirm': false,
+              },
+            ],
+          },
+        ],
+      };
+      final plan = RoadmapPlan.fromJson(
+        planData([1], [data, planStep(1, 'Target')]),
+      );
+      Map<String, dynamic>? result;
+      await http.runWithClient(
+        () async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: TextButton(
+                    onPressed: () async =>
+                        result = await Navigator.push<Map<String, dynamic>>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => SuggestedOptionsScreen(
+                              plan: plan,
+                              step: plan.steps.first,
+                            ),
+                          ),
+                        ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+          expect(find.text('Ways to Request'), findsOneWidget);
+          expect(find.text('Original'), findsOneWidget);
+          expect(
+            find.text('When the original cannot be read.'),
+            findsOneWidget,
+          );
+          expect(find.text('Why this is conditional'), findsNothing);
+          expect(
+            tester
+                .widget<FilledButton>(
+                  find.widgetWithText(FilledButton, 'Continue'),
+                )
+                .onPressed,
+            isNull,
+          );
+          await tester.tap(find.text('Online request'));
+          await tester.pumpAndSettle();
+          expect(result, isNull);
+          await tester.ensureVisible(find.text('Yes, this applies to me.'));
+          await tester.tap(find.text('Yes, this applies to me.'));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Continue'));
+          await tester.tap(find.text('Continue'));
+          await tester.pumpAndSettle();
+          expect(result, {'applies': true});
+        },
+        () => MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'data': request.url.path.endsWith('/documents/25')
+                  ? {
+                      'id': 25,
+                      'name': 'Conditional certificate',
+                      'request_paths': [
+                        {
+                          'id': 4,
+                          'label': 'Online request',
+                          'is_request_method': true,
+                          'channel': 'online',
+                        },
+                      ],
+                    }
+                  : [],
+            }),
+            200,
+          ),
+        ),
+      );
+    },
+  );
+
   for (final copyFirst in [false, true]) {
     testWidgets(
       'saves with pending decisions and prepares evidence in Active Journey, copy first=$copyFirst',
@@ -504,7 +610,7 @@ void main() {
           lessThan(tester.getTopLeft(find.text('2 accepted options')).dy),
         );
         expect(find.text('See how to request'), findsNothing);
-        await tester.tap(find.text('Civil document'));
+        await tester.tap(find.text('View Details in Directory'));
         await tester.pumpAndSettle();
         final details = tester.widget<IdDetailsScreen>(
           find.byType(IdDetailsScreen),
@@ -517,6 +623,8 @@ void main() {
         await tester.tap(find.text('School ID'));
         await tester.pump();
         expect(find.byType(IdDetailsScreen), findsNothing);
+        await tester.tap(find.text('Civil document'));
+        await tester.pump();
         await tester.tap(find.text('Add to Journey'));
         await tester.pumpAndSettle();
         expect(find.byType(Dialog), findsOneWidget);
@@ -569,7 +677,9 @@ void main() {
     expect(find.text('Accepted 18'), findsOneWidget);
     expect(find.text('Suggested acquisitions'), findsNothing);
     expect(find.text('In your Inventory'), findsOneWidget);
-    expect(find.text('Use this ID'), findsWidgets);
+    expect(find.text('Choose an option'), findsOneWidget);
+    await tester.tap(find.text('Guided ID'));
+    await tester.pump();
     expect(find.text('Add to Journey'), findsOneWidget);
     await tester.ensureVisible(find.text('Add to Journey'));
     await tester.tap(find.text('Add to Journey'));
@@ -924,9 +1034,10 @@ void main() {
         expect(find.text('Accepted item $i'), findsOneWidget);
       }
       expect(selection, isNull);
-      await tester.ensureVisible(find.text('Use this ID').first);
+      await tester.ensureVisible(find.text('Accepted item 18'));
+      await tester.tap(find.text('Accepted item 18'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Use this ID').first);
+      await tester.tap(find.text('Use selected item'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
