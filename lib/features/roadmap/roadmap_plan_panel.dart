@@ -182,7 +182,11 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
     }
   }
 
-  Future<void> _showOptions(RoadmapPlanStep step, [int? itemId]) async {
+  Future<void> _showOptions(
+    RoadmapPlanStep step, [
+    int? itemId,
+    bool fromCheckbox = false,
+  ]) async {
     final plan = _plan;
     if (plan == null) return;
     final resolution = await showSuggestedRoadmapOptions(
@@ -190,12 +194,16 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
       plan: plan,
       step: step,
       preparationItemId: itemId,
+      fromCheckbox: fromCheckbox,
     );
     if (resolution == null || !mounted) return;
     await _reload(
       resolution: resolution['refresh_inventory'] == true ? null : resolution,
     );
   }
+
+  void _confirmPreparation(RoadmapPlanStep step, int? itemId) =>
+      _showOptions(step, itemId, true);
 
   Future<void> _changeChoice(Map<String, dynamic> choice) async {
     if (!await confirmChangeChoice(context) || !mounted) return;
@@ -235,12 +243,14 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
             completedStepIdentities: widget.completedStepIdentities,
             onResolve: _showOptions,
             onResolveItem: _showOptions,
+            onCheckItem: _confirmPreparation,
           )
         else if (widget.guidedPresentation || _plan!.journeyVersion >= 2)
           SuggestedJourneyView(
             plan: _plan!,
             onResolve: _showOptions,
             onResolveItem: _showOptions,
+            onCheckItem: _confirmPreparation,
             onChangeChoice: _changeChoice,
           )
         else

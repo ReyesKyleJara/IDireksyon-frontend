@@ -43,7 +43,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const PageHeader('My ID Journey'),
+            const PageHeader('My Journey'),
             const SizedBox(height: 16),
             if (widget.offlineUpdated != null) ...[
               Text(

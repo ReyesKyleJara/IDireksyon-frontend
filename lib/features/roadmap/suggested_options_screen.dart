@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/api_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/catalog_image.dart';
+import '../../models/government_id.dart';
 import '../../models/roadmap_plan.dart';
 import '../../services/api_service.dart';
 import '../ids/id_details_screen.dart';
@@ -45,7 +46,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
       step.acceptedWays.length > 1 &&
       (!step.alternativeSelected || _changeAlternative);
 
-  final Map<int, bool> _guides = {};
+  final _documents = <int, Future<GovernmentIdDetails>>{};
   final Map<String, String> _images = {};
 
   @override
@@ -66,32 +67,13 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
             if (!mounted) return;
             setState(() {
               for (final record in records) {
-                if (record.imageUrl != null)
+                if (record.imageUrl != null) {
                   _images['$type:${record.raw['id']}'] = record.imageUrl!;
+                }
               }
             });
           })
           .catchError((_) {});
-    }
-    for (final way in widget.step.acceptedWays) {
-      for (final item in (way['items'] as List? ?? const []).whereType<Map>()) {
-        final id = item['document_id'];
-        if (widget.step.acceptedWays.length == 1 &&
-            (way['items'] as List).length == 1 &&
-            item['type'] == 'document' &&
-            id is int &&
-            !_guides.containsKey(id)) {
-          _guides[id] = false;
-          ApiService.getDocument(id)
-              .then((detail) {
-                if (mounted)
-                  setState(
-                    () => _guides[id] = detail.requestMethods.isNotEmpty,
-                  );
-              })
-              .catchError((_) {});
-        }
-      }
     }
   }
 
@@ -198,12 +180,17 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final singleItem =
         focused ?? (single ? (singleWay!['items'] as List).first as Map : null);
     final copy = !conditional && singleItem?['requestable_copy'] == true;
-    final copyActions = copy && singleItem!['confirmed'] != true;
+    final copyDocument = copy && singleItem!['type'] == 'document'
+        ? singleItem['document_id'] as int?
+        : null;
+    final copyActions =
+        copy && copyDocument == null && singleItem!['confirmed'] != true;
     final manual = singleItem != null && _isManualTask(singleWay!, singleItem);
 
     return Scaffold(
-      bottomNavigationBar:
-          conditional || copyActions || (manual && !step.preparationFinished)
+      bottomNavigationBar: copyDocument != null
+          ? _documentActions(copyDocument, singleWay!, singleItem!)
+          : conditional || copyActions || (manual && !step.preparationFinished)
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -298,7 +285,9 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  if (!conditional && _chooseAlternative) ...[
+                  if (copyDocument != null)
+                    _documentPreparation(copyDocument, singleWay!, singleItem!)
+                  else if (!conditional && _chooseAlternative) ...[
                     Text(
                       'Choose one way to meet this requirement.',
                       style: Theme.of(context).textTheme.titleMedium,
@@ -485,8 +474,9 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         onPressed: () => _confirmItem(way, item, requiredCopy: true),
         child: const Text('Yes, I have the required copy'),
       ),
-      if (item['copy_answer'] != false)
-        TextButton(
+      if (item['copy_answer'] != false) ...[
+        const SizedBox(height: 6),
+        OutlinedButton(
           onPressed: () => Navigator.pop(context, {
             'item_id': item['item_id'],
             'way_id': way['way_id'],
@@ -494,6 +484,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
           }),
           child: const Text('No, I need to request a copy'),
         ),
+      ],
     ],
   );
 
@@ -584,6 +575,10 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
           ),
         for (final (_, item) in indexed) ...[
           _unifiedItem(way, item, suggestion(item), single: single),
+          if (single &&
+              item['type'] == 'document' &&
+              item['document_id'] is int)
+            _requestMethods(item['document_id'] as int),
           if (item['type'] == 'any_valid_id' && !_conditional)
             for (final option in step.suggestions.where(
               (option) =>
@@ -595,6 +590,162 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
       ],
     );
   }
+
+  Future<GovernmentIdDetails> _document(int id) =>
+      _documents.putIfAbsent(id, () => ApiService.getDocument(id));
+
+  Widget _documentPreparation(int id, Map<String, dynamic> way, Map item) =>
+      FutureBuilder<GovernmentIdDetails>(
+        future: _document(id),
+        builder: (context, snapshot) {
+          final theme = Theme.of(context);
+          final record = snapshot.data;
+          final description = record?.description?.trim() ?? '';
+          final hasInstructions = RoadmapRequirementInstructions.hasContent(
+            item,
+          );
+          final qualification = way['qualification_label'] as String?;
+          final methods = _documentMethods(record);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (description.isNotEmpty) ...[
+                Text(description, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 16),
+              ],
+              if (hasInstructions || qualification != null) ...[
+                if (hasInstructions) RoadmapRequirementInstructions(item: item),
+                if (qualification != null) ...[
+                  const SizedBox(height: 6),
+                  Text(qualification),
+                ],
+                const SizedBox(height: 12),
+              ],
+              if (methods.isNotEmpty)
+                RoadmapCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Ways to Request',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'You can request a copy through any of the methods below.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        for (final method in methods)
+                          RequestMethodCard(
+                            record: record!,
+                            method: method,
+                            compact: true,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+
+  Widget _documentActions(int id, Map<String, dynamic> way, Map item) {
+    final name = item['name'] as String;
+    final confirmed = item['confirmed'] == true;
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .45,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  confirmed
+                      ? 'Required copy confirmed'
+                      : 'Do you already have the required copy of $name?',
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                if (confirmed)
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(context, {
+                      'item_id': item['item_id'],
+                      'way_id': way['way_id'],
+                      'has_required_copy': false,
+                    }),
+                    child: const Text('Undo'),
+                  )
+                else
+                  _copyActions(way, item),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => _openDirectory(id, 'document', name),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: const Text('View Details in Directory'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _documentMethods(GovernmentIdDetails? record) =>
+      record?.requestMethods
+          .where(
+            (method) =>
+                method['label'] is String &&
+                (method['label'] as String).trim().isNotEmpty,
+          )
+          .toList() ??
+      const [];
+
+  Widget _requestMethods(int documentId) => FutureBuilder<GovernmentIdDetails>(
+    future: _document(documentId),
+    builder: (context, snapshot) {
+      final record = snapshot.data;
+      final methods = _documentMethods(record);
+      if (methods.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 10),
+            child: Text(
+              'Ways to Request',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          for (final method in methods)
+            RequestMethodCard(record: record!, method: method),
+        ],
+      );
+    },
+  );
+
+  void _openDirectory(int id, String type, String name) =>
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              IdDetailsScreen(governmentId: id, recordType: type, idName: name),
+        ),
+      );
 
   Widget _genericAcquisition(Map<String, dynamic> option) => _unifiedItem(
     {'way_id': option['way_id']},
@@ -627,25 +778,15 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         option?['image_url'] as String? ?? _images['${item['type']}:$recordId'];
     final time = _meaningfulOptionTime(option?['processing_time'] as String?);
     final cost = _knownOptionCost(option?['known_cost']);
-    final id = item['document_id'];
-    final requestGuide = item['request_guide'];
     final copy = item['requestable_copy'] == true;
     final hasDetails =
-        (item['submission_label'] is String &&
-            (item['submission_label'] as String).trim().isNotEmpty) ||
-        (item['instructions'] is String &&
-            (item['instructions'] as String).trim().isNotEmpty) ||
+        RoadmapRequirementInstructions.hasContent(item) ||
         owned ||
         acquired ||
         confirmed ||
         option != null ||
         time != null ||
         cost != null;
-    final showGuide =
-        single &&
-        document &&
-        id is int &&
-        (requestGuide is Map || _guides[id] == true);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -660,17 +801,13 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: !linked
-              ? null
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => IdDetailsScreen(
-                      governmentId: recordId,
-                      recordType: item['type'] as String,
-                      idName: item['name'] as String,
-                    ),
-                  ),
-                ),
+          onTap: linked
+              ? () => _openDirectory(
+                  recordId,
+                  item['type'] as String,
+                  item['name'] as String,
+                )
+              : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Column(
@@ -704,14 +841,11 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
-                          if (item['submission_label']
-                              case final String format) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              format,
-                              style: Theme.of(context).textTheme.bodyMedium,
+                          if (RoadmapRequirementInstructions.hasContent(item))
+                            RoadmapRequirementInstructions(
+                              item: item,
+                              labelFormat: single,
                             ),
-                          ],
                           if (owned ||
                               acquired ||
                               option != null ||
@@ -745,40 +879,24 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                               cost,
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
-                          if (item['instructions']
-                              case final String instructions)
-                            if (instructions.trim().isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                instructions,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
                         ],
                       ),
                     ),
                   ],
                 ),
-                if (!hasDetails) ...[
-                  Text(
-                    linked
-                        ? 'Open the record details to learn more about this requirement.'
-                        : 'No additional instructions are available. Check with the issuing office for details.',
+                if (!hasDetails && !linked)
+                  const Text(
+                    'No additional instructions are available. Check with the issuing office for details.',
                   ),
-                ],
                 if (linked)
                   TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => IdDetailsScreen(
-                          governmentId: recordId,
-                          recordType: item['type'] as String,
-                          idName: item['name'] as String,
-                        ),
-                      ),
+                    onPressed: () => _openDirectory(
+                      recordId,
+                      item['type'] as String,
+                      item['name'] as String,
                     ),
                     icon: const Icon(Icons.info_outline_rounded, size: 18),
-                    label: const Text('View details'),
+                    label: const Text('View Details in Directory'),
                   ),
                 const SizedBox(height: 6),
                 if (!_conditional && copy && !confirmed) ...[
@@ -833,20 +951,6 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                     onPressed: _reviewInventory,
                     child: Text(document ? 'Use this document' : 'Use this ID'),
                   ),
-                if (showGuide)
-                  TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => IdDetailsScreen(
-                          governmentId: id,
-                          recordType: 'document',
-                          idName: item['name'] as String,
-                          showRequestMethodsFirst: true,
-                        ),
-                      ),
-                    ),
-                    child: const Text('See how to request'),
-                  ),
                 if (!_conditional && !confirmed && !step.preparationFinished)
                   for (final candidate
                       in (item['inventory_candidates'] as List? ?? const [])
@@ -888,8 +992,9 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
     );
-    if (saved == true && mounted)
+    if (saved == true && mounted) {
       Navigator.pop(context, <String, dynamic>{'refresh_inventory': true});
+    }
   }
 
   bool _isManualTask(Map<String, dynamic> way, Map item) =>

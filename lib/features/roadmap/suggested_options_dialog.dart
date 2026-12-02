@@ -11,6 +11,7 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
   required RoadmapPlan plan,
   required RoadmapPlanStep step,
   int? preparationItemId,
+  bool fromCheckbox = false,
 }) async {
   if (step.resolutionReady) {
     final apply = await showDialog<bool>(
@@ -35,6 +36,60 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
     return apply == true && context.mounted
         ? {'key': step.resolutionKey}
         : null;
+  }
+  if (fromCheckbox &&
+      !step.conditionNeedsReview &&
+      step.preparationStatus != 'not_applicable') {
+    final way = step.acceptedWays
+        .where((way) => way['way_id'] == step.selectedWayId)
+        .firstOrNull;
+    final item = preparationItemId == null
+        ? (step.preparationItems.length == 1
+              ? step.preparationItems.first
+              : null)
+        : step.preparationItems
+              .where((item) => item['item_id'] == preparationItemId)
+              .firstOrNull;
+    if (item != null &&
+        way != null &&
+        way['qualification_label'] == null &&
+        item['requestable_copy'] != true &&
+        item['request_guide'] == null &&
+        item['requires_validity_confirmation'] != true &&
+        (item['inventory_candidates'] as List?)?.isNotEmpty != true &&
+        item['can_confirm'] == true) {
+      final name = item['name'];
+      final prepared = item['confirmed'] == true;
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(prepared ? 'Undo preparation?' : 'Mark as prepared?'),
+          content: Text(
+            prepared
+                ? 'Mark “$name” as pending again?'
+                : 'Confirm “$name” is ready to use for this requirement.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(prepared ? 'Undo' : 'Mark as prepared'),
+            ),
+          ],
+        ),
+      );
+      return accepted == true && context.mounted
+          ? {
+              'key': step.resolutionKey,
+              'item_id': item['item_id'],
+              'way_id': way['way_id'],
+              if (prepared) 'unconfirm': true,
+            }
+          : null;
+    }
   }
   final path = step.resolutionKind == 'path';
   // The page asks for confirmation itself and pops only with a confirmed option.

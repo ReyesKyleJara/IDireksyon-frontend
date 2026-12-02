@@ -14,11 +14,13 @@ class SuggestedJourneyView extends StatelessWidget {
     required this.plan,
     this.onResolve,
     this.onResolveItem,
+    this.onCheckItem,
     this.onChangeChoice,
   });
   final RoadmapPlan plan;
   final ValueChanged<RoadmapPlanStep>? onResolve;
   final void Function(RoadmapPlanStep, int)? onResolveItem;
+  final void Function(RoadmapPlanStep, int?)? onCheckItem;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
 
   bool _isGoal(RoadmapPlanStep step) => step.type == 'government_id'
@@ -179,6 +181,7 @@ class SuggestedJourneyView extends StatelessWidget {
             savedChoices: plan.savedChoices,
             onResolve: onResolve,
             onResolveItem: onResolveItem,
+            onCheckItem: onCheckItem,
             onChangeChoice: onChangeChoice,
           )
         else

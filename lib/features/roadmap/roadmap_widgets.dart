@@ -198,6 +198,52 @@ class RoadmapCard extends StatelessWidget {
   }
 }
 
+class RoadmapRequirementInstructions extends StatelessWidget {
+  const RoadmapRequirementInstructions({
+    super.key,
+    required this.item,
+    this.labelFormat = true,
+  });
+
+  final Map<dynamic, dynamic> item;
+  final bool labelFormat;
+
+  static bool hasContent(Map<dynamic, dynamic> item) =>
+      _text(item['submission_label']) != null ||
+      _text(item['instructions']) != null;
+
+  static String? _text(Object? value) =>
+      value is String && value.trim().isNotEmpty ? value.trim() : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final format = _text(item['submission_label']);
+    final instructions = _text(item['instructions']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (format != null) ...[
+          if (labelFormat) ...[
+            Text('Submission format', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 2),
+          ],
+          Text(format, style: theme.textTheme.bodyMedium),
+        ],
+        if (instructions != null) ...[
+          if (format != null) const SizedBox(height: 10),
+          Text(
+            instructions,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 ({int prepared, int required}) roadmapPreparationCounts(
   Iterable<RoadmapPlanStep> groups, {
   Set<String> completed = const {},
@@ -235,6 +281,8 @@ class RoadmapJourneySections extends StatelessWidget {
     this.savedChoices = const [],
     this.onResolve,
     this.onResolveItem,
+    this.onCheckItem,
+    this.onToggleGuide,
     this.onChangeChoice,
     this.onComplete,
     this.onUndo,
@@ -248,7 +296,8 @@ class RoadmapJourneySections extends StatelessWidget {
   final Set<String> targetKeys, completed;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<RoadmapPlanStep>? onResolve, onComplete, onUndo;
-  final void Function(RoadmapPlanStep, int)? onResolveItem;
+  final void Function(RoadmapPlanStep, int)? onResolveItem, onToggleGuide;
+  final void Function(RoadmapPlanStep, int?)? onCheckItem;
   final ValueChanged<Map<String, dynamic>>? onChangeChoice;
   final ValueChanged<RoadmapPlanStep>? onOpenApplication;
   final void Function(RoadmapPlanStep, int)? onOpenGuide;
@@ -308,6 +357,8 @@ class RoadmapJourneySections extends StatelessWidget {
             number: 1,
             title: 'Prepare your requirements',
             subtitle: _preparationProgress(preparation),
+            icon: Icons.folder_open_outlined,
+            showStatus: false,
             finished: prepFinished,
             timeline: timeline,
             current: !prepFinished,
@@ -346,11 +397,35 @@ class RoadmapJourneySections extends StatelessWidget {
     );
   }
 
-  Widget _sectionLabel(BuildContext context, String label) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+  Widget _sectionLabel(
+    BuildContext context,
+    String label, {
+    bool conditional = false,
+  }) => Padding(
+    padding: EdgeInsets.fromLTRB(timeline && conditional ? 0 : 16, 12, 16, 4),
     child: Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+      child: timeline && conditional
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            )
+          : Text(label, style: Theme.of(context).textTheme.labelLarge),
     ),
   );
 
@@ -359,18 +434,19 @@ class RoadmapJourneySections extends StatelessWidget {
     List<RoadmapPlanStep> items,
   ) => [
     for (final item in items.where((item) => !_conditional(item)))
-      ..._requirementRows(item),
+      ..._requirementRows(context, item),
     if (items.any(_conditional)) ...[
-      _sectionLabel(context, 'Conditional requirements'),
-      for (final item in items.where(_conditional)) ..._requirementRows(item),
+      _sectionLabel(context, 'Conditional requirements', conditional: true),
+      for (final item in items.where(_conditional))
+        ..._requirementRows(context, item),
     ],
   ];
 
-  List<Widget> _requirementRows(RoadmapPlanStep group) {
+  List<Widget> _requirementRows(BuildContext context, RoadmapPlanStep group) {
     if (group.conditionNeedsReview ||
         group.preparationStatus == 'not_applicable' ||
         group.preparationItems.isEmpty) {
-      return [_requirementRow(group)];
+      return [_requirementRow(context, group)];
     }
 
     final items = group.preparationItems;
@@ -378,13 +454,13 @@ class RoadmapJourneySections extends StatelessWidget {
         items.length > 1 &&
         !items.every((item) => item['required_in_combination'] == true);
     return [
-      if (chooseItems) _requirementRow(group),
+      if (chooseItems) _requirementRow(context, group),
       for (final item in items)
         if (!chooseItems ||
             item['confirmed'] == true ||
             item['copy_answer'] is bool ||
             item['planned_identity'] != null)
-          _preparationItemRow(group, item),
+          _preparationItemRow(context, group, item),
       if (!chooseItems && group.acceptedWays.length > 1 && onResolve != null)
         ListTile(
           dense: true,
@@ -395,9 +471,16 @@ class RoadmapJourneySections extends StatelessWidget {
     ];
   }
 
-  Widget _preparationItemRow(RoadmapPlanStep group, Map<String, dynamic> item) {
+  Widget _preparationItemRow(
+    BuildContext context,
+    RoadmapPlanStep group,
+    Map<String, dynamic> item,
+  ) {
     final itemId = item['item_id'] as int;
     final prepared = item['confirmed'] == true;
+    if (_canExpandPreparation(group, item)) {
+      return _expandablePreparation(context, group, item, itemId, prepared);
+    }
     final type = item['type'];
     final id = item['${type}_id'];
     final hasAcquisition = group.suggestions.any(
@@ -420,22 +503,164 @@ class RoadmapJourneySections extends StatelessWidget {
         ? 'See Suggested Options'
         : 'View accepted evidence';
     final canOpen = onResolveItem != null || onResolve != null;
-    return ListTile(
-      key: ValueKey('roadmap-preparation-${group.identity}-$itemId'),
-      dense: true,
-      title: Text(item['name'] as String),
-      subtitle: Text(action),
-      leading: prepared ? const _PreparedCheck() : null,
-      trailing: canOpen ? const Icon(Icons.chevron_right, size: 20) : null,
-      onTap: saving || !canOpen
-          ? null
-          : () {
-              if (onResolveItem case final open?) {
-                open(group, itemId);
-              } else {
-                onResolve!(group);
-              }
-            },
+    final name = item['name'] as String;
+    return _checklistSurface(
+      context,
+      ListTile(
+        key: ValueKey('roadmap-preparation-${group.identity}-$itemId'),
+        dense: true,
+        minLeadingWidth: timeline ? 24 : null,
+        horizontalTitleGap: timeline ? 6 : null,
+        contentPadding: timeline
+            ? const EdgeInsets.symmetric(horizontal: 8)
+            : null,
+        title: _requirementTitle(context, name),
+        subtitle:
+            timeline &&
+                action != 'Required copy pending' &&
+                action != 'Acquisition planned'
+            ? null
+            : Text(action),
+        leading: _checkbox(
+          name,
+          prepared,
+          onCheckItem == null ? null : () => onCheckItem!(group, itemId),
+        ),
+        trailing: canOpen ? const Icon(Icons.chevron_right, size: 20) : null,
+        onTap: saving || !canOpen
+            ? null
+            : () {
+                if (onResolveItem case final open?) {
+                  open(group, itemId);
+                } else {
+                  onResolve!(group);
+                }
+              },
+      ),
+    );
+  }
+
+  bool _canExpandPreparation(RoadmapPlanStep group, Map<String, dynamic> item) {
+    if (_conditional(group) ||
+        group.resolutionReady ||
+        group.suggestions.isNotEmpty ||
+        group.acceptedWays.length != 1 ||
+        item['type'] != 'custom' ||
+        item['request_guide'] != null ||
+        item['requestable_copy'] == true ||
+        item['requires_validity_confirmation'] == true ||
+        (item['inventory_candidates'] as List?)?.isNotEmpty == true ||
+        !RoadmapRequirementInstructions.hasContent(item)) {
+      return false;
+    }
+    final way = group.acceptedWays.single;
+    return way['way_id'] == group.selectedWayId &&
+        (way['items'] as List?)?.length == 1 &&
+        way['qualification_label'] == null;
+  }
+
+  Widget _expandablePreparation(
+    BuildContext context,
+    RoadmapPlanStep group,
+    Map<String, dynamic> item,
+    int itemId,
+    bool prepared,
+  ) {
+    final name = item['name'] as String;
+    final check = onCheckItem;
+    final VoidCallback? confirm = check != null && item['can_confirm'] == true
+        ? () => check(group, itemId)
+        : null;
+    return _checklistSurface(
+      context,
+      _ExpandablePreparationTile(
+        key: ValueKey('roadmap-preparation-${group.identity}-$itemId'),
+        title: _requirementTitle(context, name),
+        leading: _checkbox(name, prepared, confirm),
+        children: [
+          RoadmapRequirementInstructions(item: item),
+          if (confirm != null) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: saving ? null : confirm,
+              child: Text(prepared ? 'Undo preparation' : 'Mark as prepared'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _checklistSurface(BuildContext context, Widget child) {
+    if (!timeline) return child;
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Material(
+        color: colors.brightness == Brightness.light
+            ? Colors.white
+            : colors.surfaceContainer,
+        elevation: colors.brightness == Brightness.light ? 1 : 0,
+        shadowColor: colors.primary.withValues(alpha: .16),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: _roadmapBorder(colors, .19)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTileTheme.merge(
+          titleAlignment: ListTileTitleAlignment.center,
+          minLeadingWidth: 24,
+          horizontalTitleGap: 6,
+          child: IconTheme.merge(
+            data: const IconThemeData(size: 20),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _requirementTitle(BuildContext context, String title) => Text(
+    title,
+    style: timeline
+        ? Theme.of(context).textTheme.titleSmall
+              ?.copyWith(fontWeight: FontWeight.w600)
+        : null,
+  );
+
+  Widget _rowTitle(BuildContext context, String title, IconData icon) {
+    if (!timeline) return Text(title);
+    return Row(
+      children: [
+        _RoadmapIcon(icon: icon, size: 30),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget? _checkbox(
+    String name,
+    bool checked,
+    VoidCallback? action, {
+    String completedLabel = 'Prepared',
+  }) {
+    if (!timeline || action == null) {
+      return checked ? _PreparedCheck(label: completedLabel) : null;
+    }
+    return Semantics(
+      label: checked ? 'Undo $name' : 'Check $name',
+      child: Checkbox(
+        value: checked,
+        onChanged: saving ? null : (_) => action(),
+      ),
     );
   }
 
@@ -445,8 +670,9 @@ class RoadmapJourneySections extends StatelessWidget {
     if (item.conditionNeedsReview) return 'Check if this applies';
     if (item.decisionReason == 'alternative') return 'Choose an alternative';
     if (item.resolutionKind == 'path') return 'Choose application requirements';
-    if (item.isManualPreparation && onComplete != null)
+    if (item.isManualPreparation && onComplete != null) {
       return 'Mark as prepared';
+    }
 
     final accepted = item.acceptedWays
         .expand((way) => (way['items'] as List? ?? const []).whereType<Map>())
@@ -473,7 +699,7 @@ class RoadmapJourneySections extends StatelessWidget {
     return 'View instructions';
   }
 
-  Widget _requirementRow(RoadmapPlanStep item) {
+  Widget _requirementRow(BuildContext context, RoadmapPlanStep item) {
     final prepared = _prepared(item);
     final choice = savedChoices
         .where((choice) => choice['key'] == item.identity)
@@ -481,34 +707,56 @@ class RoadmapJourneySections extends StatelessWidget {
     final action = item.isManualPreparation
         ? (prepared ? onUndo : onComplete)
         : onResolve;
-    return ListTile(
-      key: ValueKey('roadmap-requirement-${item.identity}'),
-      dense: true,
-      title: Text(item.name),
-      subtitle: Text(
-        item.preparationItems.length > 1
-            ? '${_preparationAction(item)} · ${item.preparedItemCount} of ${item.requiredItemCount} prepared'
-            : _preparationAction(item),
-      ),
-      leading: prepared ? const _PreparedCheck() : null,
-      trailing:
-          choice != null &&
-              onChangeChoice != null &&
+    final check = item.isManualPreparation
+        ? (action == null ? null : () => action(item))
+        : onCheckItem != null &&
+              item.resolutionKind != 'path' &&
               item.preparationStatus != 'not_applicable'
-          ? PopupMenuButton<void>(
-              enabled: !saving,
-              tooltip: 'Options for ${item.name}',
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  onTap: () => onChangeChoice!(choice),
-                  child: const Text('Change choice'),
-                ),
-              ],
-            )
-          : action != null
-          ? const Icon(Icons.chevron_right, size: 20)
-          : null,
-      onTap: saving || action == null ? null : () => action(item),
+        ? () => onCheckItem!(item, null)
+        : null;
+    return _checklistSurface(
+      context,
+      ListTile(
+        key: ValueKey('roadmap-requirement-${item.identity}'),
+        dense: true,
+        minLeadingWidth: timeline ? 24 : null,
+        horizontalTitleGap: timeline ? 6 : null,
+        contentPadding: timeline
+            ? const EdgeInsets.symmetric(horizontal: 8)
+            : null,
+        title: _requirementTitle(context, item.name),
+        subtitle:
+            timeline &&
+                item.preparationStatus != 'not_applicable' &&
+                item.preparationItems.length <= 1
+            ? null
+            : Text(
+                item.preparationItems.length > 1
+                    ? '${_preparationAction(item)} · ${item.preparedItemCount} of ${item.requiredItemCount} prepared'
+                    : _preparationAction(item),
+              ),
+        leading: item.preparationStatus == 'not_applicable'
+            ? null
+            : _checkbox(item.name, prepared, check),
+        trailing:
+            choice != null &&
+                onChangeChoice != null &&
+                item.preparationStatus != 'not_applicable'
+            ? PopupMenuButton<void>(
+                enabled: !saving,
+                tooltip: 'Options for ${item.name}',
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    onTap: () => onChangeChoice!(choice),
+                    child: const Text('Change choice'),
+                  ),
+                ],
+              )
+            : action != null
+            ? const Icon(Icons.chevron_right, size: 20)
+            : null,
+        onTap: saving || action == null ? null : () => action(item),
+      ),
     );
   }
 
@@ -522,6 +770,58 @@ class RoadmapJourneySections extends StatelessWidget {
           showRequestMethodsFirst: step.type == 'document',
         ),
       ),
+    );
+  }
+
+  Widget _guideRow(
+    BuildContext context,
+    RoadmapPlanStep step,
+    Map<String, dynamic> row,
+  ) {
+    final canOpenApplication = onOpenApplication != null && step.isActionable;
+    return ListTile(
+      key: ValueKey('roadmap-guide-${step.identity}-${row['id']}'),
+      dense: true,
+      minLeadingWidth: timeline ? 24 : null,
+      horizontalTitleGap: timeline ? 6 : null,
+      contentPadding: timeline
+          ? const EdgeInsets.symmetric(horizontal: 8)
+          : null,
+      title: _rowTitle(
+        context,
+        row['title'] as String,
+        Icons.edit_note_rounded,
+      ),
+      leading: _checkbox(
+        row['title'] as String,
+        completed.contains('${step.identity}:guide:${row['id']}'),
+        onToggleGuide != null && step.isActionable && row['id'] is int
+            ? () => onToggleGuide!(step, row['id'] as int)
+            : null,
+        completedLabel: 'Completed',
+      ),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: saving
+          ? null
+          : () {
+              final id = row['id'];
+              if (canOpenApplication && onOpenGuide != null && id is int) {
+                onOpenGuide!(step, id);
+                return;
+              }
+              if (canOpenApplication) {
+                onOpenApplication!(step);
+                return;
+              }
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => JourneyStepScreen(
+                    step: step,
+                    guideId: id is int ? id : null,
+                  ),
+                ),
+              );
+            },
     );
   }
 
@@ -563,38 +863,7 @@ class RoadmapJourneySections extends StatelessWidget {
           ..._preparationRows(context, requirements),
         ],
         for (final row in guide)
-          ListTile(
-            key: ValueKey('roadmap-guide-${step.identity}-${row['id']}'),
-            dense: true,
-            title: Text(row['title'] as String),
-            leading: completed.contains('${step.identity}:guide:${row['id']}')
-                ? const _PreparedCheck(label: 'Completed')
-                : null,
-            trailing: const Icon(Icons.chevron_right, size: 20),
-            onTap: saving
-                ? null
-                : () {
-                    final id = row['id'];
-                    if (canOpenApplication &&
-                        onOpenGuide != null &&
-                        id is int) {
-                      onOpenGuide!(step, id);
-                      return;
-                    }
-                    if (canOpenApplication) {
-                      onOpenApplication!(step);
-                      return;
-                    }
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => JourneyStepScreen(
-                          step: step,
-                          guideId: id is int ? id : null,
-                        ),
-                      ),
-                    );
-                  },
-          ),
+          _checklistSurface(context, _guideRow(context, step, row)),
         if (isDocument || guide.isEmpty)
           ListTile(
             dense: true,
@@ -640,9 +909,12 @@ class _RoadmapSection extends StatelessWidget {
     this.timeline = false,
     this.current = false,
     this.last = false,
-  });
+    this.icon = Icons.edit_note_rounded,
+    this.showStatus = true,
+  }) : showIcon = true;
 
-  final bool timeline, current, last;
+  final bool timeline, current, last, showStatus, showIcon;
+  final IconData icon;
   final int number;
   final String title;
   final String? subtitle;
@@ -652,13 +924,28 @@ class _RoadmapSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final tile = RoadmapCard(
+    final tile = ListTileTheme.merge(
+      titleAlignment: ListTileTitleAlignment.top,
       child: ExpansionTile(
         initiallyExpanded: timeline && current,
+        backgroundColor: Colors.transparent,
+        collapsedBackgroundColor: Colors.transparent,
         shape: const Border(),
         collapsedShape: const Border(),
-        title: Text(title, style: Theme.of(context).textTheme.titleSmall),
-        subtitle: timeline
+        tilePadding: timeline
+            ? const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 4)
+            : null,
+        childrenPadding: timeline
+            ? const EdgeInsets.fromLTRB(10, 0, 10, 10)
+            : null,
+        title: Text(
+          title,
+          style: timeline
+              ? Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)
+              : Theme.of(context).textTheme.titleSmall,
+        ),
+        subtitle: timeline && showStatus
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -670,7 +957,7 @@ class _RoadmapSection extends StatelessWidget {
                         : 'Upcoming',
                     style: TextStyle(
                       color: finished
-                          ? Colors.green.shade700
+                          ? AppTheme.completedGreen
                           : current
                           ? colors.primary
                           : colors.onSurfaceVariant,
@@ -685,7 +972,16 @@ class _RoadmapSection extends StatelessWidget {
             ? null
             : Text(subtitle!),
         leading: timeline
-            ? null
+            ? (showIcon
+                  ? Transform.translate(
+                      offset: Offset(0, showStatus ? 0 : 6),
+                      child: _RoadmapIcon(
+                        icon: icon,
+                        size: showStatus ? 34 : 40,
+                        highlighted: !showStatus,
+                      ),
+                    )
+                  : null)
             : CircleAvatar(
                 radius: 14,
                 backgroundColor: finished
@@ -706,92 +1002,201 @@ class _RoadmapSection extends StatelessWidget {
                       )
                     : Text('$number', semanticsLabel: 'Step $number'),
               ),
-        children: timeline
-            ? [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 10, 10),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          color: colors.outlineVariant,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: children,
-                      ),
-                    ),
-                  ),
-                ),
-              ]
-            : children,
+        children: children,
       ),
     );
-    if (!timeline)
-      return Padding(padding: const EdgeInsets.only(bottom: 10), child: tile);
-    final markerColor = finished
-        ? Colors.green.shade700
-        : current
-        ? colors.primary
-        : colors.outline;
+    if (!timeline) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: RoadmapCard(child: tile),
+      );
+    }
+    return _RoadmapTimelineEntry(
+      number: number,
+      current: current,
+      finished: finished,
+      last: last,
+      child: _RoadmapTimelineCard(child: tile),
+    );
+  }
+}
+
+Color _roadmapBorder(ColorScheme colors, double alpha) => Color.alphaBlend(
+  colors.primary.withValues(alpha: alpha),
+  colors.surfaceContainerLow,
+);
+
+class _RoadmapTimelineCard extends StatelessWidget {
+  const _RoadmapTimelineCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: dark ? const Color(0xFF203146) : Colors.white,
+      elevation: dark ? 2 : 3,
+      shadowColor: dark ? Colors.black54 : const Color(0x33405B7A),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(
+          color: dark ? const Color(0xFF425267) : const Color(0xFFDCE5EF),
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
+
+class _ExpandablePreparationTile extends StatefulWidget {
+  const _ExpandablePreparationTile({
+    super.key,
+    required this.title,
+    required this.leading,
+    required this.children,
+  });
+
+  final Widget title;
+  final Widget? leading;
+  final List<Widget> children;
+
+  @override
+  State<_ExpandablePreparationTile> createState() =>
+      _ExpandablePreparationTileState();
+}
+
+class _ExpandablePreparationTileState
+    extends State<_ExpandablePreparationTile> {
+  bool expanded = false;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    dense: true,
+    tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+    shape: const Border(),
+    collapsedShape: const Border(),
+    title: widget.title,
+    leading: widget.leading,
+    trailing: Icon(
+      expanded ? Icons.keyboard_arrow_down : Icons.chevron_right,
+      size: 20,
+    ),
+    onExpansionChanged: (value) => setState(() => expanded = value),
+    childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    children: widget.children,
+  );
+}
+
+class _RoadmapIcon extends StatelessWidget {
+  const _RoadmapIcon({
+    required this.icon,
+    required this.size,
+    this.highlighted = false,
+  });
+
+  final IconData icon;
+  final double size;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: highlighted ? AppTheme.primaryBlue : _roadmapBorder(colors, .24),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(
+        icon,
+        size: size * .6,
+        color: highlighted ? Colors.white : colors.onSurface,
+      ),
+    );
+  }
+}
+
+class _RoadmapTimelineEntry extends StatelessWidget {
+  const _RoadmapTimelineEntry({
+    required this.number,
+    required this.current,
+    required this.finished,
+    required this.last,
+    required this.child,
+  });
+
+  final int number;
+  final bool current, finished, last;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final green = AppTheme.completedGreen;
     return Stack(
       children: [
-        if (!last)
-          Positioned(
-            left: 16,
-            top: 26,
-            bottom: 0,
-            child: Container(
-              width: 2,
-              color: markerColor.withValues(alpha: .55),
-            ),
+        PositionedDirectional(
+          start: 15,
+          top: number == 1 ? 29 : 0,
+          bottom: last ? null : 0,
+          height: last ? (number == 1 ? 0 : 29) : null,
+          child: ColoredBox(
+            color: colors.primary.withValues(alpha: .65),
+            child: const SizedBox(width: 2),
           ),
+        ),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 34,
-              child: Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 15),
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: finished || current ? markerColor : colors.surface,
-                    border: Border.all(color: markerColor, width: 2),
-                  ),
-                  child: finished
-                      ? const Icon(
-                          Icons.check,
-                          size: 14,
-                          color: Colors.white,
-                          semanticLabel: 'Completed',
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 13, end: 12),
+              child: Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: finished
+                      ? Color.alphaBlend(
+                          green.withValues(alpha: .15),
+                          Colors.white,
                         )
                       : current
-                      ? Center(
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        )
-                      : null,
+                      ? colors.primary
+                      : colors.primaryContainer,
+                  border: Border.all(
+                    color: finished ? green : _roadmapBorder(colors, .5),
+                    width: 1.5,
+                  ),
                 ),
+                child: finished
+                    ? Icon(
+                        Icons.check_rounded,
+                        size: 20,
+                        color: green,
+                        semanticLabel: 'Completed',
+                      )
+                    : Text(
+                        '$number',
+                        semanticsLabel: 'Step $number',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: current
+                              ? colors.onPrimary
+                              : colors.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
               ),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: tile,
+                padding: const EdgeInsets.only(bottom: 12),
+                child: child,
               ),
             ),
           ],
@@ -1060,20 +1465,11 @@ class JourneyHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'My ID Journey',
+                'My Journey',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 25,
                   fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Track your progress and get to the IDs you need.',
-                style: TextStyle(
-                  color: Color(0xFFE2EEFF),
-                  fontSize: 14,
-                  height: 1.4,
                 ),
               ),
               const SizedBox(height: 16),

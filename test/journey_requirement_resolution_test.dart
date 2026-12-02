@@ -274,37 +274,94 @@ void main() {
                 .onPressed !=
             null;
 
-        Future<void> answerCopy(bool hasCopy) async {
-          await expandPreparation(certificate);
-          await tapText(certificate);
-          expect(find.text('Original and photocopy'), findsOneWidget);
-          expect(find.text('See how to request'), findsOneWidget);
-          expect(find.text('Add to Journey'), findsNothing);
-          final actionCount = actions.length;
-          await tapText('See how to request');
-          final details = tester.widget<IdDetailsScreen>(
-            find.byType(IdDetailsScreen),
-          );
-          expect(details.governmentId, 25);
-          expect(details.recordType, 'document');
-          expect(details.showRequestMethodsFirst, isTrue);
-          tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-          await tester.pumpAndSettle();
-          expect(actions, hasLength(actionCount));
-          await tapText(
-            hasCopy
-                ? 'Yes, I have the required copy'
-                : 'No, I need to request a copy',
-          );
-          if (hasCopy) await tapText('Confirm it qualifies');
-          expect(actions.last, {
-            'key': key,
-            'item_id': 90,
-            'way_id': 8,
-            'has_required_copy': hasCopy,
-            if (hasCopy) 'qualifies': true,
-          });
-        }
+        Future<void> answerCopy(bool hasCopy) => http.runWithClient(
+          () async {
+            await expandPreparation(certificate);
+            await tapText(certificate);
+            expect(find.text('Original and photocopy'), findsOneWidget);
+            expect(find.text('See how to request'), findsNothing);
+            expect(
+              find.text('A copy of a civil registry record.'),
+              findsOneWidget,
+            );
+            expect(find.text('About this requirement'), findsNothing);
+            expect(find.text('Ways to Request'), findsOneWidget);
+            expect(
+              tester.getTopLeft(find.text('Ways to Request')).dy,
+              lessThan(
+                tester
+                    .getTopLeft(find.text('Yes, I have the required copy'))
+                    .dy,
+              ),
+            );
+            expect(
+              tester.getTopLeft(find.text('Yes, I have the required copy')).dy,
+              lessThan(
+                tester.getTopLeft(find.text('View Details in Directory')).dy,
+              ),
+            );
+            expect(find.text('Online request portal'), findsOneWidget);
+            expect(find.text('Request at an outlet'), findsOneWidget);
+            expect(find.text('Add to Journey'), findsNothing);
+            final actionCount = actions.length;
+            await tapText('Online request portal');
+            expect(
+              find.text('Submit the official request form.'),
+              findsOneWidget,
+            );
+            expect(find.byType(IdDetailsScreen), findsNothing);
+            expect(actions, hasLength(actionCount));
+            await tapText('View Details in Directory');
+            final details = tester.widget<IdDetailsScreen>(
+              find.byType(IdDetailsScreen),
+            );
+            expect(details.governmentId, 25);
+            expect(details.recordType, 'document');
+            expect(details.showRequestMethodsFirst, isFalse);
+            tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+            await tester.pumpAndSettle();
+            expect(actions, hasLength(actionCount));
+            await tapText(
+              hasCopy
+                  ? 'Yes, I have the required copy'
+                  : 'No, I need to request a copy',
+            );
+            if (hasCopy) await tapText('Confirm it qualifies');
+            expect(actions.last, {
+              'key': key,
+              'item_id': 90,
+              'way_id': 8,
+              'has_required_copy': hasCopy,
+              if (hasCopy) 'qualifies': true,
+            });
+          },
+          () => MockClient((request) async {
+            final data = request.url.path.endsWith('/documents/25')
+                ? {
+                    'id': 25,
+                    'name': certificate,
+                    'description': 'A copy of a civil registry record.',
+                    'request_paths': [
+                      {
+                        'id': 11,
+                        'label': 'Online request portal',
+                        'channel': 'online',
+                        'is_request_method': true,
+                        'application_guide_text':
+                            'Submit the official request form.',
+                      },
+                      {
+                        'id': 12,
+                        'label': 'Request at an outlet',
+                        'channel': 'outlet',
+                        'is_request_method': true,
+                      },
+                    ],
+                  }
+                : [];
+            return http.Response(jsonEncode({'data': data}), 200);
+          }),
+        );
 
         Future<void> confirmId() async {
           await expandPreparation(customId);
@@ -753,12 +810,15 @@ void main() {
         }
         expect(find.byType(JourneyResolutionCard), findsNothing);
         expect(find.text('YOUR CHOICE'), findsNothing);
-        expect(find.text('View instructions'), findsOneWidget);
-        expect(find.text('Confirm item to use'), findsOneWidget);
-        expect(find.text('Check if this applies'), findsOneWidget);
-        expect(find.text('See Suggested Options'), findsOneWidget);
-        await tester.ensureVisible(find.text('Confirm item to use'));
-        await tester.tap(find.text('Confirm item to use'));
+        if (!active) {
+          expect(find.text('View instructions'), findsOneWidget);
+          expect(find.text('Confirm item to use'), findsOneWidget);
+          expect(find.text('Check if this applies'), findsOneWidget);
+          expect(find.text('See Suggested Options'), findsOneWidget);
+        }
+        final evidenceRow = find.text('Valid ID / Supporting Document');
+        await tester.ensureVisible(evidenceRow);
+        await tester.tap(evidenceRow);
         expect(openedRequirement, identity['resolution_key']);
         await tester.ensureVisible(find.text('Apply for Philippine Passport'));
         await tester.tap(find.text('Apply for Philippine Passport'));
@@ -772,6 +832,12 @@ void main() {
           tester.getTopLeft(firstGuide).dy,
           lessThan(tester.getTopLeft(find.text('Collect passport')).dy),
         );
+        if (active) {
+          expect(
+            tester.getTopLeft(firstGuide).dy,
+            greaterThan(tester.getBottomLeft(prepare).dy),
+          );
+        }
         await tester.ensureVisible(firstGuide);
         await tester.tap(firstGuide);
         await tester.pumpAndSettle();

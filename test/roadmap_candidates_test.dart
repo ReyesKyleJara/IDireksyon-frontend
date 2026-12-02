@@ -48,7 +48,7 @@ void main() {
       const MaterialApp(home: Scaffold(body: RoadmapScreen())),
     );
     await tester.pumpAndSettle();
-    expect(find.text('My ID Journey'), findsOneWidget);
+    expect(find.text('My Journey'), findsOneWidget);
     expect(find.text('No active roadmap yet'), findsOneWidget);
     expect(find.text('Build My Roadmap'), findsOneWidget);
     await tester.ensureVisible(find.text('Open ID Directory'));

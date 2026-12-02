@@ -128,11 +128,12 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     } on AuthException catch (error) {
       if (mounted) showAppError(context, error.message);
     } on FormatException {
-      if (mounted)
+      if (mounted) {
         showAppError(
           context,
           'Unable to update this journey. Please try again.',
         );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -170,27 +171,109 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                     );
                     if (!accepted) return journey.completedStepIdentities;
                   }
-                  final result = completed
-                      ? await AuthService.instance.completeJourneyStep(
-                          journey.id!,
-                          identity,
-                          acknowledgeOrder: waiting.isNotEmpty,
-                        )
-                      : await AuthService.instance.undoJourneyStep(
-                          journey.id!,
-                          identity,
-                        );
-                  if (!mounted || AuthService.instance.token != session) {
-                    throw StateError('Session changed');
-                  }
-                  final saved = IdJourney.fromJson(result);
-                  _applySaved(journey, saved);
-                  widget.onJourneyChanged?.call();
-                  return saved.completedStepIdentities;
+                  return _saveGuideProgress(
+                    journey,
+                    identity,
+                    completed,
+                    session,
+                    acknowledgeOrder: waiting.isNotEmpty,
+                  );
                 },
         ),
       ),
     );
+  }
+
+  Future<Set<String>> _saveGuideProgress(
+    IdJourney journey,
+    String identity,
+    bool done,
+    String? session, {
+    required bool acknowledgeOrder,
+  }) async {
+    final auth = AuthService.instance;
+    if (auth.token != session) throw StateError('Session changed');
+    final result = done
+        ? await auth.completeJourneyStep(
+            journey.id!,
+            identity,
+            acknowledgeOrder: acknowledgeOrder,
+          )
+        : await auth.undoJourneyStep(journey.id!, identity);
+    if (!mounted || auth.token != session) throw StateError('Session changed');
+    final saved = IdJourney.fromJson(result);
+    _applySaved(journey, saved);
+    widget.onJourneyChanged?.call();
+    return saved.completedStepIdentities;
+  }
+
+  Future<void> _toggleGuide(
+    IdJourney journey,
+    RoadmapPlanStep step,
+    int guideId,
+  ) async {
+    if (_saving ||
+        _confirming ||
+        journey.id == null ||
+        widget.offlineUpdated != null) {
+      return;
+    }
+    final auth = AuthService.instance;
+    final session = auth.token;
+    final identity = '${step.identity}:guide:$guideId';
+    final done = !journey.completedStepIdentities.contains(identity);
+    final name = step.applicationSteps.firstWhere(
+      (row) => row['id'] == guideId,
+    )['title'];
+    final waiting = done
+        ? waitingOnSteps(
+            step,
+            journey.confirmedPlan?.steps ?? const [],
+            journey.completedStepIdentities,
+          )
+        : <RoadmapPlanStep>[];
+    _confirming = true;
+    try {
+      final accepted = await _ask(
+        done ? 'Mark as done?' : 'Undo completion?',
+        [
+          done ? 'Mark “$name” as done?' : 'Reopen “$name”?',
+          if (waiting.isNotEmpty)
+            'Earlier tasks are still pending. Suggested first: ${waiting.map((row) => row.name).join(', ')}.',
+          if (done &&
+              !step.explicitMilestone &&
+              step.applicationSteps.every(
+                (row) =>
+                    row['id'] == guideId ||
+                    journey.completedStepIdentities.contains(
+                      '${step.identity}:guide:${row['id']}',
+                    ),
+              ))
+            'This is the last guide step. Confirm that you received ${step.name} so it can be added to your Inventory.',
+        ].join('\n\n'),
+        done ? 'Mark as done' : 'Undo',
+      );
+      if (!accepted || !mounted || auth.token != session) return;
+      setState(() => _saving = true);
+      await _saveGuideProgress(
+        journey,
+        identity,
+        done,
+        session,
+        acknowledgeOrder: waiting.isNotEmpty,
+      );
+    } on AuthException catch (error) {
+      if (mounted) showAppError(context, error.message);
+    } on FormatException {
+      if (mounted) showAppError(context, 'Unable to read saved progress.');
+    } on StateError {
+      if (mounted) {
+        showAppError(context, 'Your session changed. Please reload.');
+      }
+    } finally {
+      _confirming = false;
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _complete(IdJourney journey, RoadmapPlanStep step) async {
@@ -279,6 +362,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     IdJourney journey,
     RoadmapPlanStep requested, [
     int? itemId,
+    bool fromCheckbox = false,
   ]) async {
     if (_saving || _confirming || journey.id == null) return;
     _confirming = true;
@@ -306,6 +390,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         plan: plan,
         step: step,
         preparationItemId: itemId,
+        fromCheckbox: fromCheckbox,
       );
       if (resolution == null || !mounted || auth.token != session) return;
       setState(() {
@@ -640,10 +725,23 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                                   widget.offlineUpdated != null
                               ? null
                               : (step) => _resolve(journey, step),
-                          onResolveItem: journey.id == null
+                          onResolveItem:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
                               ? null
                               : (step, itemId) =>
                                     _resolve(journey, step, itemId),
+                          onCheckItem:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
+                              ? null
+                              : (step, itemId) =>
+                                    _resolve(journey, step, itemId, true),
+                          onToggleGuide:
+                              journey.id == null ||
+                                  widget.offlineUpdated != null
+                              ? null
+                              : (step, id) => _toggleGuide(journey, step, id),
                           saving: _saving,
                           savingStep: _savingStep,
                           onComplete:

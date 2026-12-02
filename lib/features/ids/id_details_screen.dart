@@ -444,7 +444,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                   ),
                 ),
                 for (final method in group.value)
-                  _RequestMethodCard(record: record, method: method),
+                  RequestMethodCard(record: record, method: method),
               ],
           ]),
         ));
@@ -1237,11 +1237,17 @@ class _HeroTexture extends CustomPainter {
 }
 
 /// A request method opens inline while its portal link opens the saved website.
-class _RequestMethodCard extends StatelessWidget with CatalogDetailContent {
-  _RequestMethodCard({required this.record, required this.method});
+class RequestMethodCard extends StatelessWidget with CatalogDetailContent {
+  RequestMethodCard({
+    super.key,
+    required this.record,
+    required this.method,
+    this.compact = false,
+  });
 
   final GovernmentIdDetails record;
   final Map<String, dynamic> method;
+  final bool compact;
 
   final PageStorageBucket _detailsStorage = PageStorageBucket();
 
@@ -1250,6 +1256,15 @@ class _RequestMethodCard extends StatelessWidget with CatalogDetailContent {
     final colors = Theme.of(context).colorScheme;
     final label = '${method['label']}';
     final channel = '${method['channel'] ?? ''}'.trim().toLowerCase();
+    final channelIcon = switch (channel) {
+      'outlet' ||
+      'in_person' ||
+      'in-person' ||
+      'in person' ||
+      'physical' => Icons.account_balance_outlined,
+      'online' || 'web' || 'website' || 'portal' => Icons.laptop_outlined,
+      _ => Icons.description_outlined,
+    };
     final summary = _has(method['applicability'])
         ? '${method['applicability']}'
         : switch (channel) {
@@ -1267,7 +1282,7 @@ class _RequestMethodCard extends StatelessWidget with CatalogDetailContent {
           };
     final portal = '${method['portal_url'] ?? ''}';
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: EdgeInsets.only(bottom: compact ? 8 : 16),
       elevation: colors.brightness == Brightness.dark ? 0 : 1,
       shadowColor: Colors.black.withValues(alpha: .08),
       color: colors.brightness == Brightness.dark
@@ -1287,7 +1302,25 @@ class _RequestMethodCard extends StatelessWidget with CatalogDetailContent {
           method['id'],
           label,
         )),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        tilePadding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 16,
+          vertical: compact ? 4 : 12,
+        ),
+        leading: compact
+            ? Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  channelIcon,
+                  size: 22,
+                  color: colors.onPrimaryContainer,
+                ),
+              )
+            : null,
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         shape: const Border(),
         collapsedShape: const Border(),
@@ -1305,7 +1338,7 @@ class _RequestMethodCard extends StatelessWidget with CatalogDetailContent {
                 ),
               ),
             ),
-            if (CatalogOfficialLink.isSafe(portal))
+            if (!compact && CatalogOfficialLink.isSafe(portal))
               IconButton(
                 tooltip: 'Open $label website',
                 onPressed: () => CatalogOfficialLink.open(context, portal),

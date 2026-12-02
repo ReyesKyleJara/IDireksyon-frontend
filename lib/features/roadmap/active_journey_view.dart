@@ -19,6 +19,8 @@ class ActiveJourneyView extends StatelessWidget {
     this.onOpen,
     this.onResolve,
     this.onResolveItem,
+    this.onCheckItem,
+    this.onToggleGuide,
     this.onComplete,
     this.onOpenStep,
     this.onOpenGuide,
@@ -46,7 +48,8 @@ class ActiveJourneyView extends StatelessWidget {
   final bool expanded;
   final VoidCallback? onOpen;
   final ValueChanged<RoadmapPlanStep>? onResolve;
-  final void Function(RoadmapPlanStep, int)? onResolveItem;
+  final void Function(RoadmapPlanStep, int)? onResolveItem, onToggleGuide;
+  final void Function(RoadmapPlanStep, int?)? onCheckItem;
   final ValueChanged<RoadmapPlanStep>? onComplete;
   final ValueChanged<RoadmapPlanStep>? onOpenStep;
   final void Function(RoadmapPlanStep, int)? onOpenGuide;
@@ -139,9 +142,12 @@ class ActiveJourneyView extends StatelessWidget {
             ),
           ),
           if (expanded) ...[
-            const SizedBox(height: 12),
-            if (!structured) const RoadmapSuggestionNotice(),
-            const SizedBox(height: 22),
+            if (!structured) ...[
+              const SizedBox(height: 12),
+              const RoadmapSuggestionNotice(),
+              const SizedBox(height: 22),
+            ] else
+              const SizedBox(height: 14),
           ],
         ],
         if (expanded && (heroLayout || onRefresh != null || onRemove != null))
@@ -151,7 +157,7 @@ class ActiveJourneyView extends StatelessWidget {
                 child: Text(
                   heroLayout ? 'Your roadmap' : 'Your Roadmap',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -163,6 +169,12 @@ class ActiveJourneyView extends StatelessWidget {
                   enabled: !saving,
                   icon: const Icon(Icons.more_horiz_rounded),
                   position: PopupMenuPosition.under,
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Theme.of(context).colorScheme.surfaceContainer
+                      : Colors.white,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 3,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -171,43 +183,50 @@ class ActiveJourneyView extends StatelessWidget {
                     if (action == 'inventory') onManageInventory?.call();
                     if (action == 'remove') onRemove?.call();
                   },
-                  itemBuilder: (context) => [
-                    if (structured && onManageInventory != null)
-                      const PopupMenuItem(
-                        value: 'inventory',
-                        child: Text('Manage Inventory'),
-                      ),
-                    if ((structured || hasCatalogUpdate) && onRefresh != null)
-                      PopupMenuItem(
-                        value: 'review',
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.refresh_rounded),
-                          title: Text(
+                  itemBuilder: (context) {
+                    final colors = Theme.of(context).colorScheme;
+                    Widget menuItem(String label, {bool destructive = false}) {
+                      return Text(
+                        label,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: destructive ? colors.error : colors.onSurface,
+                        ),
+                      );
+                    }
+
+                    return [
+                      if (structured && onManageInventory != null)
+                        PopupMenuItem(
+                          value: 'inventory',
+                          height: 44,
+                          child: menuItem('Manage Inventory'),
+                        ),
+                      if ((structured || hasCatalogUpdate) && onRefresh != null)
+                        PopupMenuItem(
+                          value: 'review',
+                          height: 44,
+                          child: menuItem(
                             hasCatalogUpdate
                                 ? 'Review updated Roadmap'
                                 : 'Refresh requirements',
                           ),
                         ),
-                      ),
-                    if (onRemove != null)
-                      PopupMenuItem(
-                        value: 'remove',
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.delete_outline_rounded,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          title: Text(
+                      if (onRemove != null &&
+                          ((structured && onManageInventory != null) ||
+                              ((structured || hasCatalogUpdate) &&
+                                  onRefresh != null)))
+                        const PopupMenuDivider(),
+                      if (onRemove != null)
+                        PopupMenuItem(
+                          value: 'remove',
+                          height: 44,
+                          child: menuItem(
                             'Remove this Roadmap',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
+                            destructive: true,
                           ),
                         ),
-                      ),
-                  ],
+                    ];
+                  },
                 ),
             ],
           ),
@@ -230,6 +249,8 @@ class ActiveJourneyView extends StatelessWidget {
             savedChoices: savedChoices,
             onResolve: onResolve,
             onResolveItem: onResolveItem,
+            onCheckItem: onCheckItem,
+            onToggleGuide: onToggleGuide,
             onChangeChoice: onChangeChoice,
             onComplete: onComplete,
             onUndo: onUndo,
