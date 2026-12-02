@@ -52,6 +52,7 @@ void main() {
     expect(find.text('No active ID journey yet'), findsOneWidget);
     expect(find.text('Build My ID Journey'), findsOneWidget);
     await tester.ensureVisible(find.text('Open ID Directory'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open ID Directory'));
     await tester.pumpAndSettle();
     expect(find.byType(IdsScreen), findsOneWidget);

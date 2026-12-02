@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/page_header.dart';
 import 'build_roadmap_screen.dart';
 import 'roadmap_widgets.dart';
 import 'journey_tutorial.dart';
@@ -40,89 +39,87 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppTheme.pageGutter,
-          AppTheme.pageTop,
-          AppTheme.pageGutter,
-          AppTheme.sectionGap,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const PageHeader('My Journey'),
-            const SizedBox(height: 16),
-            if (widget.tutorial?.active == true) ...[
-              JourneyTutorialBanner(
-                tutorial: widget.tutorial!,
-                message: widget.offlineUpdated != null
-                    ? 'You are viewing an offline copy. Connect to start an ID journey.'
-                    : _showCompleted
-                    ? 'Completed journeys appear here. Switch to In Progress to start your first ID journey.'
-                    : 'Let’s build your first ID journey. Tap Build My ID Journey to choose your goal.',
-                onGotIt: widget.offlineUpdated != null
-                    ? widget.tutorial!.finish
-                    : null,
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (widget.offlineUpdated != null) ...[
-              Text(
-                'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to create an ID journey.',
-              ),
-              const SizedBox(height: 16),
-            ],
-            JourneyStatusTabs(
-              showCompleted: _showCompleted,
-              onChanged: (value) => setState(() => _showCompleted = value),
-            ),
-            const SizedBox(height: AppTheme.sectionGap),
-            if (_showCompleted)
-              const JourneyLogEmpty(
-                title: 'No completed journeys yet',
-                message: 'Journeys you finish will be saved here.',
-              )
-            else ...[
-              _EmptyRoadmapBanner(
-                readOnly: widget.offlineUpdated != null,
-                tutorial: widget.tutorial,
-              ),
-              const SizedBox(height: AppTheme.sectionGap),
-              const Text(
-                'How it works',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              const RoadmapCard(
-                child: Padding(
-                  padding: EdgeInsets.all(14),
-                  child: Column(
-                    children: [
-                      _StepRow(
-                        number: 1,
-                        title: 'Choose your goal',
-                        detail: 'Pick the ID or document you want to get.',
-                      ),
-                      _StepRow(
-                        number: 2,
-                        title: 'Review what you have',
-                        detail: 'Confirm the documents you already own.',
-                      ),
-                      _StepRow(
-                        number: 3,
-                        title: 'Follow your plan',
-                        detail: 'Get your steps in the right order.',
-                        last: true,
-                      ),
-                    ],
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          JourneyHeader(
+            edgeToEdge: true,
+            showCompleted: _showCompleted,
+            onChanged: (value) => setState(() => _showCompleted = value),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.tutorial?.active == true) ...[
+                  JourneyTutorialBanner(
+                    tutorial: widget.tutorial!,
+                    message: widget.offlineUpdated != null
+                        ? 'You are viewing an offline copy. Connect to start an ID journey.'
+                        : _showCompleted
+                        ? 'Completed journeys appear here. Switch to In Progress to start your first ID journey.'
+                        : 'Let’s build your first ID journey. Tap Build My ID Journey to choose your goal.',
+                    onGotIt: widget.offlineUpdated != null
+                        ? widget.tutorial!.finish
+                        : null,
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              RoadmapDirectoryCard(onTap: () => _openDirectory(context)),
-            ],
-          ],
-        ),
+                  const SizedBox(height: 12),
+                ],
+                if (widget.offlineUpdated != null) ...[
+                  Text(
+                    'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to create an ID journey.',
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (_showCompleted)
+                  const JourneyLogEmpty(
+                    title: 'No completed journeys yet',
+                    message: 'Journeys you finish will be saved here.',
+                  )
+                else ...[
+                  _EmptyRoadmapBanner(
+                    readOnly: widget.offlineUpdated != null,
+                    tutorial: widget.tutorial,
+                  ),
+                  const SizedBox(height: AppTheme.sectionGap),
+                  const Text(
+                    'How it works',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 12),
+                  const RoadmapCard(
+                    child: Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Column(
+                        children: [
+                          _StepRow(
+                            number: 1,
+                            title: 'Choose your goal',
+                            detail: 'Pick the ID or document you want to get.',
+                          ),
+                          _StepRow(
+                            number: 2,
+                            title: 'Review what you have',
+                            detail: 'Confirm the documents you already own.',
+                          ),
+                          _StepRow(
+                            number: 3,
+                            title: 'Follow your plan',
+                            detail: 'Get your steps in the right order.',
+                            last: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  RoadmapDirectoryCard(onTap: () => _openDirectory(context)),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

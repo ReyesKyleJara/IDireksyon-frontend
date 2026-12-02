@@ -1,5 +1,7 @@
 import 'roadmap_dialog.dart';
 import '../../core/widgets/app_error_dialog.dart';
+import '../../core/widgets/page_header.dart';
+import '../../core/theme/app_theme.dart';
 
 import 'package:flutter/material.dart';
 
@@ -559,17 +561,23 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     final shown = _showCompleted ? completed : inProgress;
     return SafeArea(
       child: ListView(
-        padding: EdgeInsets.zero,
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.pageGutter,
+          AppTheme.pageTop,
+          AppTheme.pageGutter,
+          AppTheme.sectionGap,
+        ),
         children: [
-          JourneyHeader(
-            edgeToEdge: true,
+          const PageHeader('My Journey'),
+          const SizedBox(height: 16),
+          JourneyStatusTabs(
             showCompleted: _showCompleted,
             inProgress: inProgress.length,
             completed: completed.length,
             onChanged: (value) => setState(() => _showCompleted = value),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            padding: const EdgeInsets.only(top: AppTheme.sectionGap),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
