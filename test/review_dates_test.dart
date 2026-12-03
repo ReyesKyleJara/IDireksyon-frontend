@@ -141,7 +141,9 @@ void main() {
     });
   });
 
-  testWidgets('shows only the compact date on the Overview', (tester) async {
+  testWidgets('review dates stay inside source history until expanded', (
+    tester,
+  ) async {
     final record = details({
       'review_dates': {
         'last_updated_at': '2026-11-07T00:00:00.000000Z',
@@ -159,10 +161,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ReviewDatesNote), findsOneWidget);
+    expect(find.byType(ReviewDatesNote), findsNothing);
+    expect(find.text('Last updated: 7 Nov 2026'), findsNothing);
+    final history = find.byKey(const ValueKey('source-review-history'));
+    await tester.ensureVisible(history);
+    await tester.tap(find.text('Review history'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: history, matching: find.byType(ReviewDatesNote)),
+      findsOneWidget,
+    );
     expect(
       tester.widget<ReviewDatesNote>(find.byType(ReviewDatesNote)).compact,
-      isTrue,
+      isFalse,
     );
     expect(find.text('Last updated: 7 Nov 2026'), findsOneWidget);
   });

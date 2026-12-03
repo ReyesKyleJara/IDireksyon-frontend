@@ -1,3 +1,5 @@
+import '../../core/widgets/app_dialog.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_dialog.dart';
 
 import 'package:flutter/material.dart';
@@ -33,8 +35,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const primaryBlue = ProfileScreen.primaryBlue;
-
   bool _loggingOut = false;
   bool _confirmingLogout = false;
 
@@ -125,14 +125,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (dialogContext) {
           final colors = Theme.of(dialogContext).colorScheme;
 
-          return AlertDialog(
-            backgroundColor: colors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-            titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-            contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-            actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          return AppDialog(
             title: const Text(
               'Log out of IDireksyon?',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -155,17 +148,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: primaryBlue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
                 child: const Text('Log out'),
               ),
             ],
@@ -221,7 +203,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: AbsorbPointer(
           absorbing: _loggingOut,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.pageGutter,
+              0,
+              AppTheme.pageGutter,
+              24,
+            ),
             children: [
               AnimatedBuilder(
                 animation: AuthService.instance,
@@ -247,8 +234,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           clipBehavior: Clip.none,
                           children: [
                             Positioned(
-                              left: -20,
-                              right: -20,
+                              left: -AppTheme.pageGutter,
+                              right: -AppTheme.pageGutter,
                               top: 0,
                               child: ClipPath(
                                 clipper: _ProfileHeaderClipper(),
@@ -269,9 +256,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     painter: _ProfileHeaderPainter(),
                                     child: Padding(
                                       padding: EdgeInsets.fromLTRB(
-                                        16,
-                                        16,
-                                        40,
+                                        AppTheme.pageGutter,
+                                        AppTheme.pageTop,
+                                        AppTheme.pageGutter,
                                         0,
                                       ),
                                       child: Align(

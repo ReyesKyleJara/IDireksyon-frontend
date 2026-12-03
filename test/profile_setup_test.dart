@@ -202,7 +202,7 @@ void main() {
     );
     expect(find.text('1 selected'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Finish Setup')).onPressed,
       isNotNull,
     );
   });

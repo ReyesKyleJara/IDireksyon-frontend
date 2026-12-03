@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'journey_progress.dart';
+
 /// A temporary display projection, replayed through the normal backend resolver.
 /// Does not select alternatives, infer qualifications, or acquire catalog items.
 Map<String, dynamic> projectPreparation(
@@ -87,6 +89,12 @@ Map<String, dynamic> projectPreparation(
     );
     row['completed_steps'] = done;
     row['progress_percentage'] = (100 * done / total).round().clamp(0, 99);
+    if ((row['plan']['journey_version'] as int? ?? 0) >= 3) {
+      row['progress_percentage'] = journeySectionPercentage(
+        row['plan'] as Map,
+        (row['completed_step_identities'] as List).cast<String>(),
+      ).clamp(0, 99);
+    }
   }
   return row;
 }

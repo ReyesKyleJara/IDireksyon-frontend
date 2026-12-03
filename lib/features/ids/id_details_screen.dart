@@ -420,7 +420,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
           'Ways to Request',
           _list([
             Padding(
-              padding: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.only(bottom: 12),
               child: Text(
                 'Tap a card for details. Use the website icon to open its portal.',
                 style: TextStyle(
@@ -752,17 +752,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                     }
                   },
                   child: TabBarView(
-                    children: sections.map((section) {
-                      final dates = record.reviewDates;
-                      if (dates == null) return section.$2;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ReviewDatesNote(dates: dates, compact: true),
-                          Expanded(child: section.$2),
-                        ],
-                      );
-                    }).toList(),
+                    children: sections.map((section) => section.$2).toList(),
                   ),
                 ),
               ),
@@ -817,7 +807,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
       : Colors.white;
 
   /// Width and height of the ID picture in the hero. Change this to resize it.
-  static const double _heroImageSize = 120;
+  static const double _heroImageSize = 104;
 
   Widget _overview(GovernmentIdDetails record, Map<String, dynamic>? path) {
     final quiet = TextStyle(
@@ -853,7 +843,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                       ),
                     ),
                     if (_has(record.issuedBy)) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       Text('Issued by', style: quiet),
                       const SizedBox(height: 3),
                       Text(
@@ -878,6 +868,8 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                     CatalogImage(
                       url: record.imageUrl,
                       size: record.imageUrl == null ? 70 : _heroImageSize,
+                      naturalHeight: true,
+                      fit: BoxFit.contain,
                       radius: 12,
                       fallback: Container(
                         width: 56,
@@ -906,7 +898,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 10,
-                          height: 1.25,
+                          height: 1.15,
                           color: Colors.white.withValues(alpha: .85),
                         ),
                       ),
@@ -917,7 +909,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
           ),
           // About: short and quiet under the agency; tap to read all of it.
           if (_has(record.description)) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 4),
             Semantics(
               button: true,
               label: 'About ${record.name}. Tap to read more.',
@@ -1070,18 +1062,24 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
           ),
         ]),
       if (verifiedInfo is Map) ...[
-        if (officialSources.isNotEmpty || verification is Map)
+        if (officialSources.isNotEmpty ||
+            verification is Map ||
+            record.reviewDates != null)
           _verifiedInformation(
             officialSources,
             verification is Map ? verification : null,
+            dates: record.reviewDates,
           ),
       ] else ...[
-        for (final source in sources)
+        for (final (index, source) in sources.indexed)
           CatalogSourceCard(
             source: source,
             recordName: record.name,
             agencyName: record.issuedBy,
+            reviewDates: index == 0 ? record.reviewDates : null,
           ),
+        if (sources.isEmpty && record.reviewDates != null)
+          _verifiedInformation(const [], null, dates: record.reviewDates),
         for (final confirmation in record.agencyConfirmations)
           AgencyVerificationCard(confirmation: confirmation),
       ],
@@ -1103,8 +1101,9 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
 
   Widget _verifiedInformation(
     List<Map<String, dynamic>> sources,
-    Map<dynamic, dynamic>? verification,
-  ) {
+    Map<dynamic, dynamic>? verification, {
+    ReviewDates? dates,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final date = DateTime.tryParse(verification?['date']?.toString() ?? '');
 
@@ -1182,6 +1181,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
               ),
             ),
           ],
+          if (dates != null) ReviewDatesNote(dates: dates),
           const SizedBox(height: 10),
           Text(
             'Information reviewed by the IDireksyon research team. Requirements and procedures may change.',
@@ -1291,7 +1291,7 @@ class RequestMethodCard extends StatelessWidget with CatalogDetailContent {
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: colors.primary.withValues(alpha: .28)),
       ),
       child: ExpansionTile(
@@ -1304,7 +1304,7 @@ class RequestMethodCard extends StatelessWidget with CatalogDetailContent {
         )),
         tilePadding: EdgeInsets.symmetric(
           horizontal: compact ? 12 : 16,
-          vertical: compact ? 4 : 12,
+          vertical: compact ? 4 : 8,
         ),
         leading: compact
             ? Container(
@@ -1735,11 +1735,11 @@ mixin CatalogDetailContent {
             ? colors.surfaceContainer
             : Colors.white,
         surfaceTintColor: Colors.transparent,
-        elevation: colors.brightness == Brightness.dark ? 0 : .5,
-        shadowColor: colors.primary.withValues(alpha: .12),
+        elevation: colors.brightness == Brightness.dark ? 0 : 1,
+        shadowColor: Colors.black.withValues(alpha: .08),
         margin: const EdgeInsets.only(bottom: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: colors.outlineVariant.withValues(alpha: .32)),
         ),
         child: Padding(

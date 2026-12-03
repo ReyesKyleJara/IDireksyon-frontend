@@ -657,8 +657,12 @@ class AuthService extends ChangeNotifier {
           {'resolution': action['resolution']},
         );
         final saved = response['data'];
-        if (saved is! Map || saved['id'] != action['journey_id'] || saved['plan'] is! Map) {
-          throw const AuthException('The server returned unexpected journey data.');
+        if (saved is! Map ||
+            saved['id'] != action['journey_id'] ||
+            saved['plan'] is! Map) {
+          throw const AuthException(
+            'The server returned unexpected journey data.',
+          );
         }
       } on AuthException catch (error) {
         if (![400, 404, 409, 422].contains(error.httpStatus) ||
@@ -733,6 +737,7 @@ class AuthService extends ChangeNotifier {
     int journeyId,
     String identity, {
     bool acknowledgeOrder = false,
+    bool? addToInventory,
   }) async {
     final response = await _journeyRequest(
       'PUT',
@@ -740,6 +745,7 @@ class AuthService extends ChangeNotifier {
       {
         'step_identity': identity,
         if (acknowledgeOrder) 'acknowledge_order': true,
+        if (addToInventory != null) 'add_to_inventory': addToInventory,
       },
     );
     final data = _journeyData(response);

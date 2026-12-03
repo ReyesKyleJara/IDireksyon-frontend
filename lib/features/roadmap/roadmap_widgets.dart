@@ -524,7 +524,7 @@ class RoadmapJourneySections extends StatelessWidget {
       for (final item in items)
         if (!chooseItems ||
             item['confirmed'] == true ||
-            item['copy_answer'] is bool ||
+            (item['requestable_copy'] == true && item['copy_answer'] is bool) ||
             item['planned_identity'] != null)
           _preparationItemRow(context, group, item),
       if (!chooseItems && group.acceptedWays.length > 1 && onResolve != null)
@@ -1574,7 +1574,7 @@ class JourneyHeader extends StatelessWidget {
         if (illustrated)
           const _JourneyIllustration()
         else
-          const SizedBox(height: 20),
+          SizedBox(height: AppTheme.sectionGap),
       ],
     ),
   );

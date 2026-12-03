@@ -51,7 +51,12 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             onChanged: (value) => setState(() => _showCompleted = value),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.pageGutter,
+              0,
+              AppTheme.pageGutter,
+              24,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

@@ -102,12 +102,13 @@ class FeesTab extends StatelessWidget {
                 final fee = record.fees[feeIndex];
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
-                  elevation: 0,
+                  elevation: colors.brightness == Brightness.dark ? 0 : 1,
+                  shadowColor: Colors.black.withValues(alpha: .08),
                   color: colors.brightness == Brightness.dark
                       ? colors.surfaceContainer
                       : Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                     side: BorderSide(
                       color: colors.outlineVariant.withValues(alpha: .5),
                     ),

@@ -1,4 +1,5 @@
 import '../../core/widgets/app_error_dialog.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -223,6 +224,8 @@ class _OfficesTabState extends State<OfficesTab> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         key: ValueKey('linked-office-$index-${office['id']}'),
+        elevation: dark ? 0 : 1,
+        shadowColor: Colors.black.withValues(alpha: .08),
         color: selected
             ? (dark ? colors.surfaceContainerHigh : const Color(0xFFEAF2FC))
             : (dark ? colors.surfaceContainer : Colors.white),
@@ -508,7 +511,7 @@ class _OfficesTabState extends State<OfficesTab> {
                 const SizedBox.shrink()
               else if (widget.offices.isEmpty)
                 Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: cardColor,
                     borderRadius: BorderRadius.circular(16),
@@ -534,7 +537,7 @@ class _OfficesTabState extends State<OfficesTab> {
                 )
               else ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

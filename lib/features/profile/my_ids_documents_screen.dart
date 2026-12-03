@@ -132,11 +132,6 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
             before.difference(_ownedKeys).isNotEmpty)) {
       setState(() => _showJourneyNotice = true);
     }
-    final message = loaded
-        ? 'Changes saved: ${_ownedKeys.difference(before).length} added, ${before.difference(_ownedKeys).length} removed.'
-        : 'Changes saved. Please retry loading your updated list.';
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

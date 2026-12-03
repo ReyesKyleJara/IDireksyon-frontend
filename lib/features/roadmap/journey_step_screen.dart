@@ -85,17 +85,6 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
       final saved = await onSave(identity, completed);
       if (mounted) {
         setState(() => _completed = {...saved});
-        if (completed &&
-            (parent || finishesLegacy) &&
-            saved.contains(widget.step.identity)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                '${widget.step.name} was marked as received and added to My IDs & Docs.',
-              ),
-            ),
-          );
-        }
       }
     } catch (_) {
       if (mounted) {

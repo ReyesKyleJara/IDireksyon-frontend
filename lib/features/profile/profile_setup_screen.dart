@@ -1,5 +1,7 @@
+import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/app_error_dialog.dart';
 import '../../core/widgets/page_skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -26,10 +28,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final Set<int> _selectedDocuments = {};
 
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _birthDateController =
-      TextEditingController();
-  final TextEditingController _searchController =
-      TextEditingController();
+  final TextEditingController _birthDateController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   int _step = 0;
 
@@ -54,8 +54,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
     _searchController.addListener(() {
       setState(() {
-        _searchQuery =
-            _searchController.text.trim().toLowerCase();
+        _searchQuery = _searchController.text.trim().toLowerCase();
       });
     });
   }
@@ -76,11 +75,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     });
 
     try {
-      final inventory =
-          await AuthService.instance.getInventory();
+      final inventory = await AuthService.instance.getInventory();
 
-      final barangayData =
-          await AuthService.instance.getBarangays();
+      final barangayData = await AuthService.instance.getBarangays();
 
       final rawIds = inventory['government_ids'];
       final rawDocuments = inventory['documents'];
@@ -94,45 +91,35 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       final ids = rawIds
           .whereType<Map>()
           .map(
-            (item) => _ProfileSetupOption.fromJson(
-              Map<String, dynamic>.from(item),
-            ),
+            (item) =>
+                _ProfileSetupOption.fromJson(Map<String, dynamic>.from(item)),
           )
           .toList();
 
       final documents = rawDocuments
           .whereType<Map>()
           .map(
-            (item) => _ProfileSetupOption.fromJson(
-              Map<String, dynamic>.from(item),
-            ),
+            (item) =>
+                _ProfileSetupOption.fromJson(Map<String, dynamic>.from(item)),
           )
           .toList();
 
-      final barangays = barangayData
-          .map(_BarangayOption.fromJson)
-          .toList();
+      final barangays = barangayData.map(_BarangayOption.fromJson).toList();
 
       if (barangays.isEmpty) {
-        throw const AuthException(
-          'No barangays are available yet.',
-        );
+        throw const AuthException('No barangays are available yet.');
       }
 
       final profile = AuthService.instance.user;
 
       final existingName = profile?['name'];
-      final existingDateOfBirth =
-          profile?['date_of_birth'];
-      final existingBarangayId =
-          profile?['barangay_id'];
+      final existingDateOfBirth = profile?['date_of_birth'];
+      final existingBarangayId = profile?['barangay_id'];
 
       DateTime? birthDate;
 
-      if (existingDateOfBirth is String &&
-          existingDateOfBirth.isNotEmpty) {
-        birthDate =
-            DateTime.tryParse(existingDateOfBirth);
+      if (existingDateOfBirth is String && existingDateOfBirth.isNotEmpty) {
+        birthDate = DateTime.tryParse(existingDateOfBirth);
       }
 
       int? barangayId;
@@ -144,9 +131,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       }
 
       if (barangayId != null &&
-          !barangays.any(
-            (barangay) => barangay.id == barangayId,
-          )) {
+          !barangays.any((barangay) => barangay.id == barangayId)) {
         barangayId = null;
       }
 
@@ -167,31 +152,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
         _selectedIds
           ..clear()
-          ..addAll(
-            ids
-                .where((item) => item.owned)
-                .map((item) => item.id),
-          );
+          ..addAll(ids.where((item) => item.owned).map((item) => item.id));
 
         _selectedDocuments
           ..clear()
           ..addAll(
-            documents
-                .where((item) => item.owned)
-                .map((item) => item.id),
+            documents.where((item) => item.owned).map((item) => item.id),
           );
 
-        if (existingName is String &&
-            existingName.trim().isNotEmpty) {
-          _nameController.text =
-              existingName.trim();
+        if (existingName is String && existingName.trim().isNotEmpty) {
+          _nameController.text = existingName.trim();
         }
 
         _birthDate = birthDate;
 
         if (birthDate != null) {
-          _birthDateController.text =
-              _formatDisplayDate(birthDate);
+          _birthDateController.text = _formatDisplayDate(birthDate);
         }
 
         _selectedBarangayId = barangayId;
@@ -210,26 +186,21 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
       setState(() {
         _loading = false;
-        _errorMessage =
-            'Unable to load profile setup information.';
+        _errorMessage = 'Unable to load profile setup information.';
       });
     }
   }
 
   String _formatDisplayDate(DateTime date) {
-    final month =
-        date.month.toString().padLeft(2, '0');
-    final day =
-        date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
 
     return '$month/$day/${date.year}';
   }
 
   String _formatApiDate(DateTime date) {
-    final month =
-        date.month.toString().padLeft(2, '0');
-    final day =
-        date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
 
     return '${date.year}-$month-$day';
   }
@@ -241,16 +212,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       now.year,
       now.month,
       now.day,
-    ).subtract(
-      const Duration(days: 1),
-    );
+    ).subtract(const Duration(days: 1));
 
-    final initialDate = _birthDate ??
-        DateTime(
-          now.year - 18,
-          now.month,
-          now.day,
-        );
+    final initialDate =
+        _birthDate ?? DateTime(now.year - 18, now.month, now.day);
 
     final picked = await showDatePicker(
       context: context,
@@ -262,10 +227,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       // Keep onboarding dialogs light even when
       // the device itself is using dark mode.
       builder: (context, child) {
-        return Theme(
-          data: AppTheme.lightTheme,
-          child: child!,
-        );
+        return Theme(data: AppTheme.lightTheme, child: child!);
       },
     );
 
@@ -273,8 +235,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
     setState(() {
       _birthDate = picked;
-      _birthDateController.text =
-          _formatDisplayDate(picked);
+      _birthDateController.text = _formatDisplayDate(picked);
     });
   }
 
@@ -299,23 +260,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       builder: (context) {
         return Theme(
           data: AppTheme.lightTheme,
-          child: AlertDialog(
-            title: const Text(
-              'Leave profile setup?',
-            ),
+          child: AppDialog(
+            title: const Text('Leave profile setup?'),
             content: const Text(
               'Your account has already been created. '
               'You can sign in again and finish your profile later.',
             ),
             actions: [
               TextButton(
-                onPressed: () =>
-                    Navigator.of(context).pop(false),
+                onPressed: () => Navigator.of(context).pop(false),
                 child: const Text('Stay'),
               ),
-              TextButton(
-                onPressed: () =>
-                    Navigator.of(context).pop(true),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
                 child: const Text('Go to Login'),
               ),
             ],
@@ -334,22 +291,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
     if (!mounted) return;
 
-    Navigator.of(context)
-        .pushNamedAndRemoveUntil(
-      '/login',
-      (_) => false,
-    );
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
-  Future<void> _advance({
-    bool skip = false,
-  }) async {
+  Future<void> _advance({bool skip = false}) async {
     if (_saving || _loading) return;
 
     if (_aboutStep) {
-      final valid =
-          _aboutFormKey.currentState?.validate() ??
-              false;
+      final valid = _aboutFormKey.currentState?.validate() ?? false;
 
       if (!valid) return;
 
@@ -373,8 +322,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         _nameController.text.trim().isEmpty) {
       _switchStep(0);
 
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
         _aboutFormKey.currentState?.validate();
       });
 
@@ -394,22 +342,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     try {
       await AuthService.instance.saveProfileSetup(
         name: _nameController.text.trim(),
-        dateOfBirth:
-            _formatApiDate(_birthDate!),
+        dateOfBirth: _formatApiDate(_birthDate!),
         barangayId: _selectedBarangayId!,
-        governmentIdIds:
-            _selectedIds.toList()..sort(),
-        documentIds:
-            _selectedDocuments.toList()..sort(),
+        governmentIdIds: _selectedIds.toList()..sort(),
+        documentIds: _selectedDocuments.toList()..sort(),
       );
 
       if (!mounted) return;
 
       Navigator.of(context)
-          .pushNamedAndRemoveUntil(
-        '/profile/loading',
-        (_) => false,
-      );
+          .pushNamedAndRemoveUntil('/profile/loading', (_) => false);
     } on AuthException catch (error) {
       if (!mounted) return;
 
@@ -425,23 +367,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final options = _documentsStep
-        ? _documents
-        : _ids;
+    final options = _documentsStep ? _documents : _ids;
 
-    final selected = _documentsStep
-        ? _selectedDocuments
-        : _selectedIds;
+    final selected = _documentsStep ? _selectedDocuments : _selectedIds;
 
-    final filteredOptions =
-        options.where((option) {
+    final filteredOptions = options.where((option) {
       if (_searchQuery.isEmpty) {
         return true;
       }
 
-      return option.name
-          .toLowerCase()
-          .contains(_searchQuery);
+      return option.name.toLowerCase().contains(_searchQuery);
     }).toList();
 
     // Profile setup is always light.
@@ -450,10 +385,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       data: AppTheme.lightTheme,
       child: PopScope(
         canPop: false,
-        onPopInvokedWithResult: (
-          didPop,
-          result,
-        ) {
+        onPopInvokedWithResult: (didPop, result) {
           if (!didPop) {
             _handleBack();
           }
@@ -461,48 +393,40 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           value: AppTheme.lightStatusBar,
           child: Scaffold(
-          backgroundColor:
-              AppTheme.pageBackground,
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(
-                  maxWidth: 500,
-                ),
-                child: Column(
-                  children: [
-                    _buildHeader(),
+            backgroundColor: AppTheme.pageBackground,
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 500),
+                  child: Column(
+                    children: [
+                      _buildHeader(),
 
-                    Expanded(
-                      child: _loading
-                          ? const PageSkeleton(label: 'Loading profile setup', layout: SkeletonLayout.selection, lightBackground: true)
-                          : _errorMessage !=
-                                  null
-                              ? _buildErrorState()
-                              : _aboutStep
-                                  ? _buildAboutContent()
-                                  : _buildSelectionContent(
-                                      filteredOptions,
-                                      selected,
-                                    ),
-                    ),
+                      Expanded(
+                        child: _loading
+                            ? const PageSkeleton(
+                                label: 'Loading profile setup',
+                                layout: SkeletonLayout.selection,
+                                lightBackground: true,
+                              )
+                            : _errorMessage != null
+                            ? _buildErrorState()
+                            : _aboutStep
+                            ? _buildAboutContent()
+                            : _buildSelectionContent(filteredOptions, selected),
+                      ),
 
-                    if (!_loading &&
-                        _errorMessage == null) ...[
-                      if (!_aboutStep)
-                        _buildSelectionFooter(
-                          selected,
-                        ),
+                      if (!_loading && _errorMessage == null) ...[
+                        if (!_aboutStep) _buildSelectionFooter(selected),
 
-                      _buildBottomButton(),
+                        _buildBottomButton(),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         ),
       ),
     );
@@ -510,41 +434,25 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Widget _buildHeader() {
     return Padding(
-      padding:
-          const EdgeInsets.fromLTRB(
-        20,
-        18,
-        20,
-        0,
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
       child: Column(
         children: [
           // Grows with large text instead of clipping the title.
           ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: 42,
-            ),
+            constraints: const BoxConstraints(minHeight: 42),
             child: Row(
               children: [
                 SizedBox(
                   width: 60,
                   child: Align(
-                    alignment:
-                        Alignment.centerLeft,
+                    alignment: Alignment.centerLeft,
                     child: IconButton(
                       padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(),
-                      tooltip: _step == 0
-                          ? 'Back'
-                          : 'Previous step',
-                      onPressed:
-                          _saving
-                              ? null
-                              : _handleBack,
+                      constraints: const BoxConstraints(),
+                      tooltip: _step == 0 ? 'Back' : 'Previous step',
+                      onPressed: _saving ? null : _handleBack,
                       icon: const Icon(
-                        Icons
-                            .arrow_back_ios_new_rounded,
+                        Icons.arrow_back_ios_new_rounded,
                         size: 20,
                         color: _blue,
                       ),
@@ -556,20 +464,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 // leaves room for the step's own heading and options.
                 const Expanded(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 6,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 6),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
                         'Set Up Profile',
                         maxLines: 1,
-                        textAlign:
-                            TextAlign.center,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 19,
-                          fontWeight:
-                              FontWeight.w700,
+                          fontWeight: FontWeight.w700,
                           color: Colors.black,
                         ),
                       ),
@@ -580,35 +484,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 SizedBox(
                   width: 60,
                   child: Align(
-                    alignment:
-                        Alignment.centerRight,
+                    alignment: Alignment.centerRight,
                     child: _aboutStep
                         ? const SizedBox()
                         : TextButton(
-                            onPressed:
-                                _saving
-                                    ? null
-                                    : () =>
-                                        _advance(
-                                      skip: true,
-                                    ),
-                            style:
-                                TextButton
-                                    .styleFrom(
-                              foregroundColor:
-                                  _blue,
-                              padding:
-                                  EdgeInsets.zero,
+                            onPressed: _saving
+                                ? null
+                                : () => _advance(skip: true),
+                            style: TextButton.styleFrom(
+                              foregroundColor: _blue,
+                              padding: EdgeInsets.zero,
                             ),
-                            child:
-                                const Text(
+                            child: const Text(
                               'Skip',
-                              style:
-                                  TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
-                                fontWeight:
-                                    FontWeight
-                                        .w600,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -621,23 +512,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           const SizedBox(height: 12),
 
           ClipRRect(
-            borderRadius:
-                BorderRadius.circular(
-              100,
-            ),
-            child:
-                LinearProgressIndicator(
+            borderRadius: BorderRadius.circular(100),
+            child: LinearProgressIndicator(
               minHeight: 4,
               value: (_step + 1) / 3,
-              backgroundColor:
-                  const Color(
-                0xFFE4E6EA,
-              ),
-              valueColor:
-                  const AlwaysStoppedAnimation<
-                      Color>(
-                _blue,
-              ),
+              backgroundColor: const Color(0xFFE4E6EA),
+              valueColor: const AlwaysStoppedAnimation<Color>(_blue),
             ),
           ),
 
@@ -648,8 +528,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             style: const TextStyle(
               color: Color(0xFF777D89),
               fontSize: 13,
-              fontWeight:
-                  FontWeight.w500,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -659,31 +538,20 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Widget _buildAboutContent() {
     return SingleChildScrollView(
-      padding:
-          const EdgeInsets.fromLTRB(
-        20,
-        16,
-        20,
-        24,
-      ),
-      keyboardDismissBehavior:
-          ScrollViewKeyboardDismissBehavior
-              .onDrag,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Form(
         key: _aboutFormKey,
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
               'A little about you',
               style: TextStyle(
-                fontFamily:
-                    'Bricolage Grotesque',
+                fontFamily: 'Bricolage Grotesque',
                 fontSize: 23,
                 height: 1.15,
-                fontWeight:
-                    FontWeight.w800,
+                fontWeight: FontWeight.w800,
                 color: Colors.black,
               ),
             ),
@@ -705,8 +573,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               'What should we call you?',
               style: TextStyle(
                 fontSize: 13,
-                fontWeight:
-                    FontWeight.w600,
+                fontWeight: FontWeight.w600,
                 color: Color(0xFF20242B),
               ),
             ),
@@ -715,21 +582,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
             TextFormField(
               controller: _nameController,
-              textInputAction:
-                  TextInputAction.next,
-              textCapitalization:
-                  TextCapitalization.words,
-              style: const TextStyle(
-                color: Color(0xFF20242B),
-                fontSize: 14,
-              ),
-              decoration:
-                  _inputDecoration(
-                hintText: 'e.g. Juan',
-              ),
+              textInputAction: TextInputAction.next,
+              textCapitalization: TextCapitalization.words,
+              style: const TextStyle(color: Color(0xFF20242B), fontSize: 14),
+              decoration: _inputDecoration(hintText: 'e.g. Juan'),
               validator: (value) {
-                if (value == null ||
-                    value.trim().isEmpty) {
+                if (value == null || value.trim().isEmpty) {
                   return 'Enter the name you want us to use.';
                 }
 
@@ -743,8 +601,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               'Birthday',
               style: TextStyle(
                 fontSize: 13,
-                fontWeight:
-                    FontWeight.w600,
+                fontWeight: FontWeight.w600,
                 color: Color(0xFF20242B),
               ),
             ),
@@ -752,23 +609,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             const SizedBox(height: 6),
 
             TextFormField(
-              controller:
-                  _birthDateController,
+              controller: _birthDateController,
               readOnly: true,
               onTap: _pickBirthDate,
-              style: const TextStyle(
-                color: Color(0xFF20242B),
-                fontSize: 14,
-              ),
-              decoration:
-                  _inputDecoration(
+              style: const TextStyle(color: Color(0xFF20242B), fontSize: 14),
+              decoration: _inputDecoration(
                 hintText: 'MM/DD/YYYY',
                 suffixIcon: const Icon(
-                  Icons
-                      .calendar_today_outlined,
+                  Icons.calendar_today_outlined,
                   size: 19,
-                  color:
-                      Color(0xFF697386),
+                  color: Color(0xFF697386),
                 ),
               ),
               validator: (_) {
@@ -784,10 +634,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
             const Text(
               'Used to check age-based eligibility.',
-              style: TextStyle(
-                fontSize: 11.5,
-                color: Color(0xFF777D89),
-              ),
+              style: TextStyle(fontSize: 11.5, color: Color(0xFF777D89)),
             ),
 
             const SizedBox(height: 18),
@@ -796,8 +643,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               'Barangay of Residence',
               style: TextStyle(
                 fontSize: 13,
-                fontWeight:
-                    FontWeight.w600,
+                fontWeight: FontWeight.w600,
                 color: Color(0xFF20242B),
               ),
             ),
@@ -805,35 +651,23 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             const SizedBox(height: 6),
 
             DropdownButtonFormField<int>(
-              initialValue:
-                  _selectedBarangayId,
+              initialValue: _selectedBarangayId,
               isExpanded: true,
               icon: const Icon(
-                Icons
-                    .keyboard_arrow_down_rounded,
+                Icons.keyboard_arrow_down_rounded,
                 color: Color(0xFF697386),
               ),
-              decoration:
-                  _inputDecoration(
-                hintText:
-                    'Select your barangay',
-              ),
+              decoration: _inputDecoration(hintText: 'Select your barangay'),
               items: _barangays
                   .map(
-                    (barangay) =>
-                        DropdownMenuItem<int>(
+                    (barangay) => DropdownMenuItem<int>(
                       value: barangay.id,
                       child: Text(
                         barangay.name,
-                        overflow:
-                            TextOverflow
-                                .ellipsis,
-                        style:
-                            const TextStyle(
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
                           fontSize: 14,
-                          color: Color(
-                            0xFF20242B,
-                          ),
+                          color: Color(0xFF20242B),
                         ),
                       ),
                     ),
@@ -843,8 +677,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ? null
                   : (value) {
                       setState(() {
-                        _selectedBarangayId =
-                            value;
+                        _selectedBarangayId = value;
                       });
                     },
               validator: (value) {
@@ -860,10 +693,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
             const Text(
               'Used to show relevant barangay offices and local services.',
-              style: TextStyle(
-                fontSize: 11.5,
-                color: Color(0xFF777D89),
-              ),
+              style: TextStyle(fontSize: 11.5, color: Color(0xFF777D89)),
             ),
           ],
         ),
@@ -877,86 +707,46 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }) {
     return InputDecoration(
       hintText: hintText,
-      hintStyle: const TextStyle(
-        color: Color(0xFF98A2B3),
-        fontSize: 14,
-      ),
+      hintStyle: const TextStyle(color: Color(0xFF98A2B3), fontSize: 14),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: Colors.white,
-      contentPadding:
-          const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 14,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFDDE1E6)),
       ),
-      border: OutlineInputBorder(
-        borderRadius:
-            BorderRadius.circular(12),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _blue, width: 1.5),
       ),
-      enabledBorder:
-          OutlineInputBorder(
-        borderRadius:
-            BorderRadius.circular(12),
-        borderSide:
-            const BorderSide(
-          color: Color(0xFFDDE1E6),
-        ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFB3261E)),
       ),
-      focusedBorder:
-          OutlineInputBorder(
-        borderRadius:
-            BorderRadius.circular(12),
-        borderSide:
-            const BorderSide(
-          color: _blue,
-          width: 1.5,
-        ),
-      ),
-      errorBorder:
-          OutlineInputBorder(
-        borderRadius:
-            BorderRadius.circular(12),
-        borderSide:
-            const BorderSide(
-          color: Color(0xFFB3261E),
-        ),
-      ),
-      focusedErrorBorder:
-          OutlineInputBorder(
-        borderRadius:
-            BorderRadius.circular(12),
-        borderSide:
-            const BorderSide(
-          color: Color(0xFFB3261E),
-          width: 1.5,
-        ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFB3261E), width: 1.5),
       ),
     );
   }
 
   Widget _buildSelectionContent(
-    List<_ProfileSetupOption>
-        filteredOptions,
+    List<_ProfileSetupOption> filteredOptions,
     Set<int> selected,
   ) {
     // The intro, search and options share one scroll view, so large text
     // can never squeeze the option list off a small screen. Only the
     // question stays pinned, so residents always know what they're answering.
     return CustomScrollView(
-      physics:
-          const BouncingScrollPhysics(),
+      physics: const BouncingScrollPhysics(),
       slivers: [
         PinnedHeaderSliver(
           child: ColoredBox(
             color: AppTheme.pageBackground,
             child: Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                12,
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               // Capped so a pinned heading can't crowd out the options
               // on small screens with very large text.
               child: Text(
@@ -966,12 +756,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 textScaler: MediaQuery.textScalerOf(context)
                     .clamp(maxScaleFactor: 1.5),
                 style: const TextStyle(
-                  fontFamily:
-                      'Bricolage Grotesque',
+                  fontFamily: 'Bricolage Grotesque',
                   fontSize: 23,
                   height: 1.15,
-                  fontWeight:
-                      FontWeight.w800,
+                  fontWeight: FontWeight.w800,
                   color: Colors.black,
                 ),
               ),
@@ -980,13 +768,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         ),
 
         SliverPadding(
-          padding:
-              const EdgeInsets.fromLTRB(
-            20,
-            0,
-            20,
-            8,
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           sliver: SliverList.list(
             children: [
               const Text(
@@ -1001,93 +783,49 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               const SizedBox(height: 16),
 
               TextField(
-                controller:
-                    _searchController,
-                textInputAction:
-                    TextInputAction.search,
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
                 style: const TextStyle(
                   color: Color(0xFF20242B),
                   fontSize: 14,
-                  fontWeight:
-                      FontWeight.w500,
+                  fontWeight: FontWeight.w500,
                 ),
                 cursorColor: _blue,
-                decoration:
-                    InputDecoration(
+                decoration: InputDecoration(
                   hintText: _documentsStep
                       ? 'Search documents...'
                       : 'Search government IDs...',
-                  hintStyle:
-                      const TextStyle(
-                    color:
-                        Color(0xFF8E96A3),
+                  hintStyle: const TextStyle(
+                    color: Color(0xFF8E96A3),
                     fontSize: 14,
                   ),
-                  prefixIcon:
-                      const Icon(
+                  prefixIcon: const Icon(
                     Icons.search_rounded,
-                    color:
-                        Color(0xFF8E96A3),
+                    color: Color(0xFF8E96A3),
                   ),
-                  suffixIcon:
-                      _searchController
-                              .text
-                              .isNotEmpty
-                          ? IconButton(
-                              onPressed:
-                                  _searchController
-                                      .clear,
-                              icon:
-                                  const Icon(
-                                Icons
-                                    .close_rounded,
-                                size: 19,
-                              ),
-                            )
-                          : null,
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          onPressed: _searchController.clear,
+                          icon: const Icon(Icons.close_rounded, size: 19),
+                        )
+                      : null,
                   filled: true,
-                  fillColor:
-                      const Color(
-                    0xFFF7F8FA,
-                  ),
-                  contentPadding:
-                      const EdgeInsets
-                          .symmetric(
+                  fillColor: const Color(0xFFF7F8FA),
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
-                  border:
-                      OutlineInputBorder(
-                    borderRadius:
-                        BorderRadius
-                            .circular(14),
-                    borderSide:
-                        const BorderSide(
-                      color:
-                          Color(0xFFDDE1E6),
-                    ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFDDE1E6)),
                   ),
-                  enabledBorder:
-                      OutlineInputBorder(
-                    borderRadius:
-                        BorderRadius
-                            .circular(14),
-                    borderSide:
-                        const BorderSide(
-                      color:
-                          Color(0xFFDDE1E6),
-                    ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFDDE1E6)),
                   ),
-                  focusedBorder:
-                      OutlineInputBorder(
-                    borderRadius:
-                        BorderRadius
-                            .circular(14),
-                    borderSide:
-                        const BorderSide(
-                      color: _blue,
-                      width: 1.5,
-                    ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: _blue, width: 1.5),
                   ),
                 ),
               ),
@@ -1099,86 +837,49 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 16,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Center(
-                  child: Column(
-                    mainAxisSize:
-                        MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons
-                            .search_off_rounded,
-                        size: 36,
-                        color: Color(
-                          0xFF9CA3AF,
-                        ),
-                      ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.search_off_rounded,
+                      size: 36,
+                      color: Color(0xFF9CA3AF),
+                    ),
 
-                      const SizedBox(
-                        height: 10,
-                      ),
+                    const SizedBox(height: 10),
 
-                      Text(
-                        _searchQuery
-                                .isEmpty
-                            ? 'No options are available yet.'
-                            : 'No matching results found.',
-                        textAlign:
-                            TextAlign
-                                .center,
-                        style:
-                            const TextStyle(
-                          color:
-                              Color(
-                            0xFF777D89,
-                          ),
-                          fontSize:
-                              13,
-                        ),
+                    Text(
+                      _searchQuery.isEmpty
+                          ? 'No options are available yet.'
+                          : 'No matching results found.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF777D89),
+                        fontSize: 13,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+              ),
             ),
           )
         else
           SliverPadding(
-            padding:
-                const EdgeInsets.fromLTRB(
-              20,
-              2,
-              20,
-              16,
-            ),
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
             sliver: SliverList.separated(
-              itemCount:
-                  filteredOptions.length,
-              separatorBuilder:
-                  (_, _) =>
-                      const SizedBox(
-                height: 8,
-              ),
-              itemBuilder:
-                  (context, index) {
-                final option =
-                    filteredOptions[
-                        index];
+              itemCount: filteredOptions.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final option = filteredOptions[index];
 
-                final isSelected =
-                    selected.contains(
-                  option.id,
-                );
+                final isSelected = selected.contains(option.id);
 
                 return _buildOptionRow(
                   option: option,
-                  isSelected:
-                      isSelected,
-                  selected:
-                      selected,
+                  isSelected: isSelected,
+                  selected: selected,
                 );
               },
             ),
@@ -1199,45 +900,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             ? null
             : () {
                 setState(() {
-                  if (!selected
-                      .add(option.id)) {
-                    selected
-                        .remove(option.id);
+                  if (!selected.add(option.id)) {
+                    selected.remove(option.id);
                   }
                 });
               },
-        borderRadius:
-            BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
-          duration:
-              const Duration(
-            milliseconds: 150,
-          ),
-          padding:
-              const EdgeInsets.fromLTRB(
-            12,
-            10,
-            14,
-            10,
-          ),
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
           decoration: BoxDecoration(
-            color: isSelected
-                ? _blue.withValues(
-                    alpha: 0.07,
-                  )
-                : Colors.white,
-            borderRadius:
-                BorderRadius.circular(
-              12,
-            ),
+            color: isSelected ? _blue.withValues(alpha: 0.07) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected
-                  ? _blue.withValues(
-                      alpha: 0.28,
-                    )
-                  : const Color(
-                      0xFFDDE1E6,
-                    ),
+                  ? _blue.withValues(alpha: 0.28)
+                  : const Color(0xFFDDE1E6),
             ),
           ),
           child: Row(
@@ -1251,33 +929,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       ? null
                       : (_) {
                           setState(() {
-                            if (!selected
-                                .add(
-                              option.id,
-                            )) {
-                              selected
-                                  .remove(
-                                option.id,
-                              );
+                            if (!selected.add(option.id)) {
+                              selected.remove(option.id);
                             }
                           });
                         },
                   activeColor: _blue,
-                  checkColor:
-                      Colors.white,
-                  side:
-                      const BorderSide(
-                    color:
-                        Color(
-                      0xFFAAB2BF,
-                    ),
-                    width: 1.5,
-                  ),
-                  shape:
-                      RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius
-                            .circular(4),
+                  checkColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFFAAB2BF), width: 1.5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
               ),
@@ -1290,16 +951,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   style: TextStyle(
                     fontSize: 14,
                     height: 1.3,
-                    fontWeight:
-                        isSelected
-                            ? FontWeight
-                                .w600
-                            : FontWeight
-                                .w500,
-                    color:
-                        const Color(
-                      0xFF20242B,
-                    ),
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: const Color(0xFF20242B),
                   ),
                 ),
               ),
@@ -1310,14 +963,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     );
   }
 
-  Widget _buildSelectionFooter(
-    Set<int> selected,
-  ) {
+  Widget _buildSelectionFooter(Set<int> selected) {
     return Padding(
-      padding:
-          const EdgeInsets.symmetric(
-        horizontal: 20,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: SizedBox(
         height: 38,
         child: Row(
@@ -1326,8 +974,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               '${selected.length} selected',
               style: const TextStyle(
                 fontSize: 13,
-                fontWeight:
-                    FontWeight.w700,
+                fontWeight: FontWeight.w700,
                 color: Colors.black87,
               ),
             ),
@@ -1343,18 +990,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                           selected.clear();
                         });
                       },
-                style:
-                    TextButton.styleFrom(
+                style: TextButton.styleFrom(
                   foregroundColor: _blue,
                   padding: EdgeInsets.zero,
                 ),
                 child: const Text(
                   'Clear all',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight:
-                        FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ),
           ],
@@ -1365,73 +1007,44 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Widget _buildBottomButton() {
     return Container(
-      padding:
-          const EdgeInsets.fromLTRB(
-        20,
-        10,
-        20,
-        18,
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
       decoration: BoxDecoration(
         color: AppTheme.pageBackground,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(
-              alpha: 0.04,
-            ),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 12,
-            offset:
-                const Offset(0, -4),
+            offset: const Offset(0, -4),
           ),
         ],
       ),
       child: SizedBox(
         width: double.infinity,
         child: FilledButton(
-          onPressed: _saving
-              ? null
-              : () => _advance(),
-          style:
-              FilledButton.styleFrom(
+          onPressed: _saving ? null : () => _advance(),
+          style: FilledButton.styleFrom(
             backgroundColor: _blue,
-            foregroundColor:
-                Colors.white,
-            disabledBackgroundColor:
-                _blue.withValues(
-              alpha: 0.55,
-            ),
-            minimumSize:
-                const Size.fromHeight(
-              52,
-            ),
-            shape:
-                RoundedRectangleBorder(
-              borderRadius:
-                  BorderRadius.circular(
-                12,
-              ),
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: _blue.withValues(alpha: 0.55),
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
           child: _saving
               ? const SizedBox(
                   width: 20,
                   height: 20,
-                  child:
-                      CircularProgressIndicator(
+                  child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color:
-                        Colors.white,
+                    color: Colors.white,
                   ),
                 )
               : Text(
-                  _documentsStep
-                      ? 'Finish Setup'
-                      : 'Next',
-                  style:
-                      const TextStyle(
+                  _documentsStep ? 'Finish Setup' : 'Next',
+                  style: const TextStyle(
                     fontSize: 15,
-                    fontWeight:
-                        FontWeight.w700,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
         ),
@@ -1442,43 +1055,33 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Widget _buildErrorState() {
     return Center(
       child: Padding(
-        padding:
-            const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(28),
         child: Column(
-          mainAxisSize:
-              MainAxisSize.min,
+          mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
               Icons.cloud_off_rounded,
               size: 44,
-              color:
-                  Color(0xFF777D89),
+              color: Color(0xFF777D89),
             ),
 
             const SizedBox(height: 14),
 
             Text(
               _errorMessage!,
-              textAlign:
-                  TextAlign.center,
-              style:
-                  const TextStyle(
+              textAlign: TextAlign.center,
+              style: const TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color:
-                    Color(0xFF555B66),
+                color: Color(0xFF555B66),
               ),
             ),
 
             const SizedBox(height: 18),
 
             FilledButton(
-              onPressed:
-                  _loadSetupData,
-              child:
-                  const Text(
-                'Try Again',
-              ),
+              onPressed: _loadSetupData,
+              child: const Text('Try Again'),
             ),
           ],
         ),
@@ -1498,16 +1101,12 @@ class _ProfileSetupOption {
     required this.owned,
   });
 
-  factory _ProfileSetupOption.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory _ProfileSetupOption.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
     final name = json['name'];
 
     if (id is! int || name is! String) {
-      throw const FormatException(
-        'Invalid My IDs & Docs item.',
-      );
+      throw const FormatException('Invalid My IDs & Docs item.');
     }
 
     return _ProfileSetupOption(
@@ -1522,26 +1121,16 @@ class _BarangayOption {
   final int id;
   final String name;
 
-  const _BarangayOption({
-    required this.id,
-    required this.name,
-  });
+  const _BarangayOption({required this.id, required this.name});
 
-  factory _BarangayOption.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory _BarangayOption.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
     final name = json['name'];
 
     if (id is! int || name is! String) {
-      throw const FormatException(
-        'Invalid barangay item.',
-      );
+      throw const FormatException('Invalid barangay item.');
     }
 
-    return _BarangayOption(
-      id: id,
-      name: name,
-    );
+    return _BarangayOption(id: id, name: name);
   }
 }

@@ -1,3 +1,5 @@
+import '../../core/widgets/app_dialog.dart';
+
 import 'dart:async';
 
 import '../../core/widgets/app_error_dialog.dart';
@@ -528,15 +530,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
 
     return PopScope(
       canPop: !_deleting,
-      child: AlertDialog(
-        scrollable: true,
-        constraints: const BoxConstraints(maxWidth: 420),
-        surfaceTintColor: Colors.transparent,
-        backgroundColor: colors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-        contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: AppDialog(
         title: const Text(
           'Delete your account?',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),

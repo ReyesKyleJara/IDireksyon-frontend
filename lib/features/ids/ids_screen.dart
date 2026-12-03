@@ -639,9 +639,9 @@ class _IdsScreenState extends State<IdsScreen> {
                         color: Theme.of(context).scaffoldBackgroundColor,
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(
-                            widget.showBack ? 20 : AppTheme.pageGutter,
+                            AppTheme.pageGutter,
                             widget.showBack ? 10 : AppTheme.pageTop,
-                            widget.showBack ? 20 : AppTheme.pageGutter,
+                            AppTheme.pageGutter,
                             8,
                           ),
                           child: Column(
@@ -649,7 +649,7 @@ class _IdsScreenState extends State<IdsScreen> {
                             children: [
                               if (!widget.showBack) ...[
                                 PageHeader(title),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: AppTheme.sectionGap),
                               ],
                               _searchField(colors),
                               if (categoryTitle == null ||
@@ -667,7 +667,12 @@ class _IdsScreenState extends State<IdsScreen> {
                       ),
                     ),
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTheme.pageGutter,
+                        0,
+                        AppTheme.pageGutter,
+                        24,
+                      ),
                       sliver: SliverList.list(
                         children: [
                           if (snapshot.connectionState !=

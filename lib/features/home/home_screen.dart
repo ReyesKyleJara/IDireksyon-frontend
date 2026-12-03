@@ -73,7 +73,12 @@ class HomeScreen extends StatelessWidget {
         child: Stack(
           children: [
             ListView(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.pageGutter,
+                AppTheme.pageTop,
+                AppTheme.pageGutter,
+                24,
+              ),
               children: [
                 AnimatedBuilder(
                   animation: AuthService.instance,
@@ -246,8 +251,8 @@ class HomeScreen extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.w900,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
                   color: colors.onSurface,
                   height: 1.15,
                 ),

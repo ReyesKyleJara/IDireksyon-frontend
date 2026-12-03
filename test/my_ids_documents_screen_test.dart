@@ -50,7 +50,7 @@ void main() {
     expect(find.text('Open'), findsOneWidget);
   });
 
-  testWidgets('shows owned items first and summarizes saved edits', (
+  testWidgets('shows owned items first and saves edits without a bottom notification', (
     tester,
   ) async {
     final previous = AuthService.instance;
@@ -88,7 +88,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Passport'), findsOneWidget);
-    expect(find.text('Changes saved: 1 added, 0 removed.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('changed My IDs & Docs offers to open journeys for review', (

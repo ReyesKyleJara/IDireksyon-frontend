@@ -316,7 +316,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
               ? '$outOfOrder${step.message} This is saved to this ID Journey only. It does not change My IDs & Docs or checklist, and it is not an official verification.'
               : step.isManualPreparation
               ? '${outOfOrder}Mark ${step.name} as prepared? This updates your journey progress.'
-              : '${outOfOrder}Confirm that you received ${step.name}? It will be added to My IDs & Docs as acquired.',
+              : '${outOfOrder}Confirm that you received ${step.name}?',
         ),
         actions: [
           TextButton(
@@ -330,13 +330,41 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         ],
       ),
     );
-    _confirming = false;
     if (confirmed != true ||
         !mounted ||
         _saving ||
         AuthService.instance.token != session) {
+      _confirming = false;
       return;
     }
+    bool? addToInventory;
+    if (step.type == 'government_id' || step.type == 'document') {
+      addToInventory = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: RoadmapDialog(
+            title: const Text('Add to My IDs & Docs?'),
+            content: Text(
+              'Save ${step.name} in My IDs & Docs? Your Journey can be completed either way.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Not now'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Add'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    _confirming = false;
+    if (!mounted || AuthService.instance.token != session) return;
     setState(() {
       _saving = true;
       _savingStep = step.identity;
@@ -346,20 +374,18 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         journey.id!,
         step.identity,
         acknowledgeOrder: waiting.isNotEmpty,
+        addToInventory: addToInventory,
       );
       final saved = IdJourney.fromJson(result);
       if (!mounted) return;
       _applySaved(journey, saved);
-      widget.onJourneyChanged?.call();
-      if (result['inventory_updated'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${step.name} was marked as received and added to My IDs & Docs.',
-            ),
-          ),
-        );
+      if (journey.isCompleted) {
+        setState(() {
+          _showList = true;
+          _showCompleted = true;
+        });
       }
+      widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
         showAppError(context, error.message);
@@ -648,7 +674,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         ),
         children: [
           const PageHeader('My Journey'),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppTheme.sectionGap),
           if (widget.offlineUpdated == null) ...[
             _AddJourneyBanner(
               onPressed: () => Navigator.of(context).push(
@@ -759,7 +785,12 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         children: [
           Container(
             color: const Color(0xFF1D4F86),
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.pageGutter,
+              0,
+              AppTheme.pageGutter,
+              16,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -816,7 +847,12 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.pageGutter,
+                  0,
+                  AppTheme.pageGutter,
+                  24,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

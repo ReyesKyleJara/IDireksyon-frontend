@@ -14,6 +14,7 @@ class IdJourney {
     this.inventoryReviewPending = const [],
     this._savedTotalSteps,
     this._savedCompletedSteps,
+    this._savedProgressPercentage,
     Set<String> completedStepIdentities = const {},
   }) : targetIds = List.unmodifiable(targetIds),
        targetCatalogIds = List.unmodifiable(targetCatalogIds),
@@ -37,6 +38,7 @@ class IdJourney {
   /// Restored from the account API; never inferred from Inventory.
   final int? id;
   int? _savedTotalSteps, _savedCompletedSteps;
+  int? _savedProgressPercentage;
   Set<String> _completedStepIdentities;
   Set<String> get completedStepIdentities => _completedStepIdentities;
 
@@ -75,6 +77,9 @@ class IdJourney {
         savedCompletedSteps: plan.journeyVersion < 2
             ? null
             : json['completed_steps'] as int?,
+        savedProgressPercentage: plan.journeyVersion < 3
+            ? null
+            : json['progress_percentage'] as int?,
         completedAt: finished is String
             ? DateTime.tryParse(finished)?.toLocal()
             : null,
@@ -96,6 +101,7 @@ class IdJourney {
     inventoryReviewPending = saved.inventoryReviewPending;
     _savedTotalSteps = saved._savedTotalSteps;
     _savedCompletedSteps = saved._savedCompletedSteps;
+    _savedProgressPercentage = saved._savedProgressPercentage;
     _completedStepIdentities = Set.unmodifiable(saved.completedStepIdentities);
   }
 
@@ -113,8 +119,11 @@ class IdJourney {
           )
           .length ??
       0;
-  double get completionProgress =>
-      totalSteps == 0 ? 0 : completedSteps / totalSteps;
+  double get completionProgress => _savedProgressPercentage != null
+      ? _savedProgressPercentage!.clamp(0, isCompleted ? 100 : 99) / 100
+      : totalSteps == 0
+      ? 0
+      : completedSteps / totalSteps;
   String get completionLabel =>
       '${completedSteps < totalSteps ? (completionProgress * 100).round().clamp(0, 99) : (completionProgress * 100).round()}%';
 

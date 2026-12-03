@@ -209,16 +209,8 @@ void main() {
       tester.widget<Checkbox>(find.byKey(ValueKey('prepare-item-$id')));
   Future<void> tapItem(WidgetTester tester, int id) async {
     final control = find.byKey(ValueKey('prepare-item-$id'));
-    await tester.scrollUntilVisible(
-      control.hitTestable(),
-      100,
-      scrollable: find
-          .descendant(
-            of: find.byType(RequirementsTab),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
+    // Prepared items move to the top, so the next action may need to scroll up.
+    await tester.ensureVisible(control);
     await tester.pumpAndSettle();
     await tester.tap(control);
     await tester.pumpAndSettle();
@@ -237,49 +229,224 @@ void main() {
     }
   }
 
-  testWidgets(
-    'both confirmation dialogs match the compact white and navy app styling',
-    (tester) async {
-      final font = FontLoader('Google Sans')
-        ..addFont(rootBundle.load('assets/fonts/GoogleSans-Regular.woff2'));
-      await font.load();
-      await show(tester);
-      for (final prepared in [false, true]) {
-        await tapItem(tester, 550);
-        final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
-        expect(dialog.backgroundColor, Colors.white);
-        expect(dialog.surfaceTintColor, Colors.transparent);
-        expect(dialog.titleTextStyle!.color, AppTheme.navy);
-        expect(dialog.titleTextStyle!.fontSize, 20);
-        expect(dialog.contentTextStyle!.fontSize, 14);
-        expect(
-          tester
-              .getSize(
-                find
-                    .descendant(
-                      of: find.byType(AlertDialog),
-                      matching: find.byType(Material),
-                    )
-                    .first,
-              )
-              .width,
-          lessThanOrEqualTo(420),
-        );
-        final primary = tester.widget<FilledButton>(
-          find.widgetWithText(
-            FilledButton,
-            prepared ? 'Remove from checklist' : 'Yes, mark as prepared',
+  for (final dark in [false, true]) {
+    testWidgets(
+      'compact preparation summary supports light and dark mode dark=$dark',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+            home: Scaffold(
+              body: RequirementsTab(
+                governmentId: fixture(),
+                loadPreparation: () async => {
+                  'items': [
+                    {'item_id': 550, 'prepared': true},
+                    {'item_id': 551, 'prepared': true},
+                  ],
+                },
+                loadInventory: () async => {
+                  'government_ids': [],
+                  'documents': [],
+                },
+              ),
+            ),
           ),
         );
-        expect(
-          primary.style!.backgroundColor!.resolve({}),
-          AppTheme.primaryBlue,
+        await tester.pumpAndSettle();
+        expect(find.text('100%'), findsOneWidget);
+        final progress = tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
         );
-        expect(primary.style!.foregroundColor!.resolve({}), Colors.white);
-        await confirm(tester, remove: prepared);
+        expect(progress.value, 1);
+        expect(progress.color, AppTheme.completedGreen);
+        expect(find.text('Bring the completed and signed form.'), findsNothing);
+        await tester.tap(find.text('Supporting requirements'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Bring the completed and signed form.'),
+          findsOneWidget,
+        );
+        expect(writes, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'requirement cards align checkbox and group indicators compactly',
+    (tester) async {
+      final record = GovernmentIdDetails.fromJson({
+        'id': 55,
+        'name': 'Example',
+        'requirement_sets': [
+          {
+            'id': 1,
+            'groups': [
+              {
+                'id': 1,
+                'title': 'Appointment',
+                'condition_type': 'always',
+                'ways': [
+                  {
+                    'id': 1,
+                    'required_count': 1,
+                    'items': [
+                      {'id': 550, 'type': 'custom', 'name': 'Appointment'},
+                    ],
+                  },
+                ],
+              },
+              {
+                'id': 2,
+                'title': 'Accepted evidence',
+                'condition_type': 'always',
+                'ways': [
+                  {
+                    'id': 2,
+                    'required_count': 1,
+                    'items': [
+                      {'id': 551, 'type': 'custom', 'name': 'Option A'},
+                      {'id': 552, 'type': 'custom', 'name': 'Option B'},
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RequirementsTab(
+              governmentId: record,
+              loadPreparation: () async => {'items': []},
+              loadInventory: () async => {
+                'government_ids': [],
+                'documents': [],
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Appointment')).dx,
+        tester.getTopLeft(find.text('Accepted evidence')).dx,
+      );
+      for (final title in ['Appointment', 'Accepted evidence']) {
+        final tile = find.ancestor(
+          of: find.text(title),
+          matching: find.byType(ExpansionTile),
+        );
+        expect(tester.getSize(tile).height, lessThanOrEqualTo(72));
       }
+      expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('If applicable keeps the exact CMS condition', (tester) async {
+    final record = GovernmentIdDetails.fromJson({
+      'id': 55,
+      'name': 'Example target',
+      'requirement_sets': [
+        {
+          'id': 1,
+          'groups': [
+            {
+              'id': 2,
+              'title': 'Additional certificate',
+              'condition_type': 'conditional',
+              'condition_label':
+                  'Only when the recorded details cannot be read.',
+              'ways': [
+                {
+                  'id': 2,
+                  'required_count': 1,
+                  'items': [
+                    {
+                      'id': 552,
+                      'type': 'custom',
+                      'name': 'Additional certificate',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RequirementsTab(
+            governmentId: record,
+            loadPreparation: () async => {'items': []},
+            loadInventory: () async => {'government_ids': [], 'documents': []},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('If applicable'), findsOneWidget);
+    expect(find.byKey(const ValueKey('checklist-progress')), findsNothing);
+    expect(
+      find.text('Only when the recorded details cannot be read.'),
+      findsOneWidget,
+    );
+    expect(find.text('100%'), findsNothing);
+    expect(writes, isEmpty);
+  });
+
+  testWidgets('both confirmation dialogs match the shared logout styling', (
+    tester,
+  ) async {
+    final font = FontLoader('Google Sans')
+      ..addFont(rootBundle.load('assets/fonts/GoogleSans-Regular.woff2'));
+    await font.load();
+    await show(tester);
+    for (final prepared in [false, true]) {
+      await tapItem(tester, 550);
+      final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+      expect(dialog.backgroundColor, Colors.white);
+      expect(dialog.surfaceTintColor, Colors.transparent);
+      expect(
+        dialog.titleTextStyle!.color,
+        AppTheme.lightTheme.colorScheme.onSurface,
+      );
+      expect(dialog.titleTextStyle!.fontSize, 20);
+      expect(dialog.contentTextStyle!.fontSize, 14);
+      expect(
+        tester
+            .getSize(
+              find
+                  .descendant(
+                    of: find.byType(AlertDialog),
+                    matching: find.byType(Material),
+                  )
+                  .first,
+            )
+            .width,
+        lessThanOrEqualTo(420),
+      );
+      final primary = find.widgetWithText(
+        FilledButton,
+        prepared ? 'Remove from checklist' : 'Yes, mark as prepared',
+      );
+      final buttonTheme = FilledButtonTheme.of(tester.element(primary));
+      expect(
+        buttonTheme.style!.backgroundColor!.resolve({}),
+        const Color(0xFF1E3A8A),
+      );
+      expect(
+        buttonTheme.style!.foregroundColor!.resolve({}),
+        AppTheme.lightTheme.colorScheme.onPrimary,
+      );
+      await confirm(tester, remove: prepared);
+    }
+  });
 
   testWidgets(
     'Cancel preserves state; confirming saves preparation and linked My IDs & Docs together',
@@ -305,7 +472,7 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(box(tester, 550).value, isFalse);
-      expect(find.text('To prepare'), findsOneWidget);
+      expect(find.text('0 of 1 requirements prepared'), findsOneWidget);
       await tapItem(tester, 550);
       await confirm(tester);
       expect(box(tester, 550).value, isTrue);
@@ -327,13 +494,13 @@ void main() {
       owned = [1];
       await show(tester, overview: true);
       expect(box(tester, 550).value, isTrue);
-      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('50%'), findsNWidgets(2));
       owned = [];
       auth.inventoryRevision++;
       auth.user = {'id': 1};
       await tester.pumpAndSettle();
       expect(box(tester, 550).value, isFalse);
-      expect(find.text('0%'), findsOneWidget);
+      expect(find.text('0%'), findsNWidgets(2));
       expect(writes, isEmpty);
     },
   );
@@ -382,28 +549,32 @@ void main() {
     (tester) async {
       stored['government_id:55'] = {550: true};
       await show(tester, overview: true);
-      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('50%'), findsNWidgets(2));
       expect(
         tester
             .widget<CircularProgressIndicator>(
-              find.byType(CircularProgressIndicator),
+              find.descendant(
+                of: find.byKey(const ValueKey('application-preparation-card')),
+                matching: find.byType(CircularProgressIndicator),
+              ),
             )
             .color,
         AppTheme.accentGold,
       );
-      expect(find.text('0 of 1 required groups prepared'), findsOneWidget);
-      expect(find.text('0 of 1 prepared'), findsOneWidget);
+      expect(find.text('0 of 1 requirements prepared'), findsNWidgets(2));
       await tapItem(tester, 551);
       await confirm(tester);
       expect(box(tester, 551).value, isTrue);
-      expect(find.text('1 of 1 required groups prepared'), findsOneWidget);
-      expect(find.text('1 of 1 prepared'), findsOneWidget);
+      expect(find.text('1 of 1 requirements prepared'), findsNWidgets(2));
       expect(stored['government_id:55']![551], isTrue);
-      expect(find.text('100%'), findsOneWidget);
+      expect(find.text('100%'), findsNWidgets(2));
       expect(
         tester
             .widget<CircularProgressIndicator>(
-              find.byType(CircularProgressIndicator),
+              find.descendant(
+                of: find.byKey(const ValueKey('application-preparation-card')),
+                matching: find.byType(CircularProgressIndicator),
+              ),
             )
             .value,
         1,
@@ -445,7 +616,7 @@ void main() {
       pending!.complete(http.Response('{}', 503));
       await tester.pumpAndSettle();
       expect(box(tester, 551).value, isFalse);
-      expect(find.text('To prepare'), findsOneWidget);
+      expect(find.text('0 of 1 requirements prepared'), findsOneWidget);
       expect(
         find.text(
           'Could not save your checklist. Your previous selection was restored. Please try again.',
@@ -543,7 +714,7 @@ void main() {
         });
         await tester.pumpAndSettle();
         expect(box(tester, 551).value, prepared);
-        expect(find.text(prepared ? '50%' : '0%'), findsOneWidget);
+        expect(find.text(prepared ? '50%' : '0%'), findsNWidgets(2));
       }
       final revision = auth.preparationRevision;
       fail = true;

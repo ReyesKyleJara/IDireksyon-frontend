@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../models/review_dates.dart';
+import 'review_dates_note.dart';
 import 'id_details_screen.dart' show CatalogOfficialLink;
 
 /// One public website reference saved in the CMS (`research_metadata.sources`).
@@ -13,11 +15,13 @@ class CatalogSourceCard extends StatelessWidget {
     required this.source,
     required this.recordName,
     this.agencyName,
+    this.reviewDates,
   });
 
   final Map<String, dynamic> source;
   final String recordName;
   final String? agencyName;
+  final ReviewDates? reviewDates;
 
   static final _repeatedLabel = RegExp(
     r'^\s*public\s+reference\s*[:\-–—]\s*',
@@ -91,11 +95,12 @@ class CatalogSourceCard extends StatelessWidget {
     return Card(
       color: dark ? colors.surfaceContainer : Colors.white,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
+      elevation: dark ? 0 : 1,
+      shadowColor: Colors.black.withValues(alpha: .08),
       // Same shape and spacing as the other ID Details cards.
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: .4)),
       ),
       child: Padding(
@@ -158,6 +163,20 @@ class CatalogSourceCard extends StatelessWidget {
               checkedLabel(source['checked_on']),
               style: TextStyle(fontSize: 12, color: muted),
             ),
+            if (reviewDates != null)
+              ExpansionTile(
+                key: const ValueKey('source-review-history'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                dense: true,
+                shape: const Border(),
+                collapsedShape: const Border(),
+                title: const Text(
+                  'Review history',
+                  style: TextStyle(fontSize: 13),
+                ),
+                children: [ReviewDatesNote(dates: reviewDates!)],
+              ),
           ],
         ),
       ),

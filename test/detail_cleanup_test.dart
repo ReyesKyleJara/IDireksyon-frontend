@@ -319,7 +319,7 @@ void main() {
         ],
       });
       expect(find.byType(TabBar), findsNothing);
-      expect(find.text('Application preparation'), findsNothing);
+      expect(find.text('Application readiness'), findsNothing);
       expect(
         find.byKey(const ValueKey('application-preparation-card')),
         findsNothing,
@@ -331,7 +331,7 @@ void main() {
     tester,
   ) async {
     await showDetail(tester, detail('document'));
-    expect(find.text('Application preparation'), findsNothing);
+    expect(find.text('Application readiness'), findsNothing);
     expect(find.text('Ways to Request'), findsOneWidget);
     expect(find.text('Validity'), findsOneWidget);
   });

@@ -102,7 +102,6 @@ class _ApplicationPreparationCardState
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final set = widget.record.requirementSets.firstOrNull;
     final trackable =
         set?.groups.any(
@@ -120,72 +119,85 @@ class _ApplicationPreparationCardState
     final summary = preparation == null || set == null
         ? null
         : preparationSummary(set, preparation);
+    return PreparationSummaryCard(
+      key: const ValueKey('application-preparation-card'),
+      summary: summary,
+      message: _loading
+          ? 'Loading saved checklist…'
+          : _token == null
+          ? 'Sign in to view your progress.'
+          : 'Readiness is unavailable right now.',
+    );
+  }
+}
+
+/// Shared presentation of the same checklist readiness in both detail tabs.
+class PreparationSummaryCard extends StatelessWidget {
+  const PreparationSummaryCard({
+    super.key,
+    required this.summary,
+    this.message,
+    this.saving = false,
+  });
+  final PreparationSummary? summary;
+  final String? message;
+  final bool saving;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final summary = this.summary;
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Application preparation',
+          saving ? 'Saving…' : 'Application readiness',
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: colors.primary,
+            color: colors.onSurface,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         Text(
           summary == null || summary.total == 0
-              ? (_loading
-                    ? 'Loading saved checklist…'
-                    : _token == null
-                    ? 'Sign in to view your progress.'
-                    : 'Preparation is unavailable for this checklist.')
-              : '${summary.complete} of ${summary.total} required groups prepared',
+              ? message ?? 'Readiness is unavailable right now.'
+              : '${summary.complete} of ${summary.total} requirements prepared',
           style: const TextStyle(fontSize: 13),
         ),
-        if (summary != null && summary.total > 0) ...[
-          const SizedBox(height: 6),
-          Text(
-            summary.conditional
-                ? 'Some items depend on your situation. The issuing office makes the final check.'
-                : 'Based on your saved checklist for this application.',
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.35,
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
       ],
     );
     final ring = summary == null || summary.total == 0
         ? null
         : SizedBox(
-            width: 64,
-            height: 64,
+            width: 52,
+            height: 52,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 SizedBox.expand(
                   child: CircularProgressIndicator(
                     value: summary.completion,
-                    strokeWidth: 6,
+                    strokeWidth: 4,
                     strokeCap: StrokeCap.round,
-                    color: AppTheme.accentGold,
+                    color: summary.complete == summary.total
+                        ? AppTheme.completedGreen
+                        : AppTheme.accentGold,
                     backgroundColor: colors.outlineVariant.withValues(
                       alpha: .5,
                     ),
-                    semanticsLabel: 'Application preparation',
+                    semanticsLabel: 'Application readiness',
                     semanticsValue: '${(summary.completion * 100).round()}%',
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(11),
+                  padding: const EdgeInsets.all(6),
                   child: FittedBox(
                     child: Text(
                       '${(summary.completion * 100).round()}%',
                       style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                         color: colors.onSurface,
                       ),
                     ),
@@ -195,30 +207,43 @@ class _ApplicationPreparationCardState
             ),
           );
     return Container(
-      key: const ValueKey('application-preparation-card'),
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.brightness == Brightness.dark
             ? colors.surfaceContainer
             : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: .4)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.cardBorder(colors)),
+        boxShadow: colors.brightness == Brightness.dark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (ring == null) return details;
-          if (constraints.maxWidth < 250 ||
+          if (constraints.maxWidth < 230 ||
               MediaQuery.textScalerOf(context).scale(12) > 18) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [ring, const SizedBox(height: 14), details],
+              children: [ring, const SizedBox(height: 12), details],
             );
           }
           return Row(
             children: [
               ring,
-              const SizedBox(width: 16),
+              Container(
+                width: 1,
+                height: 44,
+                margin: const EdgeInsets.symmetric(horizontal: 14),
+                color: AppTheme.cardBorder(colors),
+              ),
               Expanded(child: details),
             ],
           );

@@ -1,5 +1,5 @@
+import '../../core/widgets/app_dialog.dart';
 import 'roadmap_dialog.dart';
-import '../../core/widgets/id_placeholder_icon.dart';
 
 import 'package:flutter/material.dart';
 
@@ -313,10 +313,11 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                         ),
                         child: Text(
                           'Conditional Requirement',
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: colors.onPrimaryContainer,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: colors.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ),
                     ),
@@ -1803,12 +1804,9 @@ class _AddOptionDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
     final name = option['name'] as String;
     final owned = option['already_owned'] == true;
     final planned = option['in_journey'] == true;
-    final document = option['type'] == 'document';
     final reason = path
         ? null
         : (option['recommendation_reasons'] as List? ?? const [])
@@ -1831,187 +1829,39 @@ class _AddOptionDialog extends StatelessWidget {
     final action = path || planned || owned
         ? 'Use and Recalculate'
         : 'Add and Recalculate';
-    final green = dark ? const Color(0xFF81C784) : AppTheme.completedGreen;
-    final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-    );
-    const buttonText = TextStyle(
-      fontFamily: 'Google Sans',
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
-    );
-
-    return Dialog(
-      backgroundColor: colors.surface,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: ExcludeSemantics(
-                  child: SizedBox.square(
-                    dimension: 72,
-                    child: Stack(
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: colors.primary.withValues(alpha: .08),
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: document
-                              ? Icon(
-                                  Icons.description_outlined,
-                                  color: colors.primary,
-                                  size: 38,
-                                )
-                              : Center(
-                                  child: IdPlaceholderIcon(
-                                    color: colors.primary,
-                                    size: 38,
-                                  ),
-                                ),
-                        ),
-                        if (!path && !owned && !planned)
-                          Positioned(
-                            right: 6,
-                            bottom: 8,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: green,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: colors.surface,
-                                  width: 2,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.add_rounded,
-                                size: 16,
-                                color: colors.surface,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 21,
-                  height: 1.2,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.4,
-                  color: colors.onSurface,
-                ),
-              ),
-              if (reason != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: .06),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: colors.primary.withValues(alpha: .12),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.verified_user_outlined,
-                        size: 30,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: 'Reason: ',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.primary,
-                                ),
-                              ),
-                              TextSpan(text: reason),
-                            ],
-                          ),
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.35,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              Row(
+    return AppDialog(
+      title: Text(title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(message),
+          if (reason != null) ...[
+            const SizedBox(height: 12),
+            Text.rich(
+              TextSpan(
                 children: [
-                  Expanded(
-                    flex: 4,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        foregroundColor: colors.primary,
-                        side: BorderSide(color: colors.primary, width: 1.3),
-                        shape: buttonShape,
-                        textStyle: buttonText,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
+                  const TextSpan(
+                    text: 'Reason: ',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 7,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        elevation: 0,
-                        backgroundColor: AppTheme.primaryBlue,
-                        foregroundColor: Colors.white,
-                        shape: buttonShape,
-                        textStyle: buttonText,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      child: Text(action, textAlign: TextAlign.center),
-                    ),
-                  ),
+                  TextSpan(text: reason),
                 ],
               ),
-            ],
-          ),
-        ),
+            ),
+          ],
+        ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(action),
+        ),
+      ],
     );
   }
 }

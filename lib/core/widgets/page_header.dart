@@ -11,8 +11,9 @@ class PageHeader extends StatelessWidget {
     return Text(
       title,
       style: TextStyle(
-        fontSize: 24,
+        fontSize: 26,
         fontWeight: FontWeight.w800,
+        height: 1.15,
         color: color ?? Theme.of(context).colorScheme.onSurface,
       ),
     );

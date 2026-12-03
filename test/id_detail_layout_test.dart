@@ -369,12 +369,12 @@ void main() {
         await tester.pumpAndSettle();
         final tabs = tester.widget<TabBar>(find.byType(TabBar));
         expect(tabs.tabs.cast<Tab>().first.text, 'Overview');
-        expect(find.text('Application preparation'), findsOneWidget);
+        expect(find.text('Application readiness'), findsOneWidget);
         if (fail) {
           expect(find.text('0%'), findsNothing);
           expect(find.text('50%'), findsNothing);
         } else {
-          expect(find.text('0 of 1 required groups prepared'), findsWidgets);
+          expect(find.text('0 of 1 requirements prepared'), findsWidgets);
           final ring = tester.widget<CircularProgressIndicator>(
             find.byType(CircularProgressIndicator),
           );

@@ -99,14 +99,14 @@ class _GuideStepsState extends State<GuideSteps> {
       children: [
         if (widget.showHeading)
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+            padding: const EdgeInsets.only(bottom: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Application Guide',
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 18,
                     height: 1.3,
                     fontWeight: FontWeight.w700,
                     color: colors.onSurface,
@@ -343,6 +343,8 @@ class _GuideStepsState extends State<GuideSteps> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         key: ValueKey('guide-step-$index'),
+        elevation: dark ? 0 : 1,
+        shadowColor: Colors.black.withValues(alpha: .08),
         color: dark ? colors.surfaceContainer : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),

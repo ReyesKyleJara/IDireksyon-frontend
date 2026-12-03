@@ -21,6 +21,84 @@ import 'package:idireksyon_frontend/features/roadmap/suggested_journey_view.dart
 import 'fixtures/roadmap_auth.dart';
 
 void main() {
+  for (final state in [
+    'unchecked',
+    'confirmed',
+    'planned',
+    'copy',
+    'combination',
+  ]) {
+    testWidgets(
+      'accepted alternatives become preparation rows only when relevant: $state',
+      (tester) async {
+        const groupKey = 'government_id:1:set:1:group:11';
+        final group = RoadmapPlanStep.fromJson({
+          'type': 'unresolved_requirement',
+          'id': 11,
+          'kind': 'requirement',
+          'resolution_key': groupKey,
+          'owner_key': 'government_id:1',
+          'name': 'Accepted evidence',
+          'message': 'Confirm accepted evidence.',
+          'prerequisite_readiness': {'satisfied': 0, 'total': 0, 'manual': 0},
+          'blocked': false,
+          'selected': false,
+          'issues': <String>[],
+          'prerequisites': <Map<String, dynamic>>[],
+          'required_count': state == 'combination' ? 2 : 1,
+          'preparation_items': [
+            {
+              'item_id': 101, 'name': 'Accepted option A',
+              'type': state == 'copy' ? 'document' : 'government_id',
+              'government_id_id': 21, 'document_id': 21,
+              // An unchecked directory checklist must not select this ID.
+              'prepared': false, 'copy_answer': false,
+              'requestable_copy': state == 'copy',
+              'required_in_combination': state == 'combination',
+              'confirmed': state == 'confirmed',
+              'planned_identity': state == 'planned'
+                  ? 'government_id:21'
+                  : null,
+            },
+            {
+              'item_id': 102,
+              'name': 'Accepted option B',
+              'type': 'government_id',
+              'government_id_id': 22,
+              'copy_answer': false,
+              'requestable_copy': false,
+              'required_in_combination': state == 'combination',
+            },
+          ],
+        });
+        final target = RoadmapPlanStep.fromJson(planStep(1, 'Example target'));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: RoadmapJourneySections(
+                  timeline: true,
+                  steps: [group, target],
+                  targetKeys: const {'government_id:1'},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Accepted option A'),
+          state == 'unchecked' ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.text('Accepted option B'),
+          state == 'combination' ? findsOneWidget : findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'requirement instructions expose embedded links as tappable text',
     (tester) async {
@@ -161,7 +239,12 @@ void main() {
     final journey = IdJourney.fromJson(snapshot());
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: ActiveJourneyScreen(journeys: [journey], initialJourney: journey)),
+        home: Scaffold(
+          body: ActiveJourneyScreen(
+            journeys: [journey],
+            initialJourney: journey,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -436,7 +519,12 @@ void main() {
             theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
             home: RepaintBoundary(
               key: boundary,
-              child: Scaffold(body: ActiveJourneyScreen(journeys: [journey], initialJourney: journey)),
+              child: Scaffold(
+                body: ActiveJourneyScreen(
+                  journeys: [journey],
+                  initialJourney: journey,
+                ),
+              ),
             ),
           ),
         );
