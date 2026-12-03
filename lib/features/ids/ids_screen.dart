@@ -57,6 +57,7 @@ class _IdsScreenState extends State<IdsScreen> {
   String? _token;
   final _search = TextEditingController();
   String _filter = 'All';
+  String? _category;
 
   @override
   void initState() {
@@ -426,35 +427,63 @@ class _IdsScreenState extends State<IdsScreen> {
     );
   }
 
-  Widget _filters(ColorScheme colors) => Wrap(
-    spacing: 8,
-    children: [
-      for (final filter in ['All', 'IDs', 'Documents'])
-        ChoiceChip(
-          label: Text(
-            filter,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: _filter == filter ? FontWeight.w700 : FontWeight.w500,
+  Widget _filters(
+    List<String> categories,
+    ColorScheme colors, {
+    required bool showTypes,
+  }) => SingleChildScrollView(
+    key: const ValueKey('directory-category-scroll'),
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (final entry in <(String, bool)>[
+          if (showTypes) ...[
+            ('All', false),
+            ('IDs', false),
+            ('Documents', false),
+          ],
+          ...categories.map((category) => (category, true)),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Builder(
+              builder: (context) {
+                final (label, category) = entry;
+                final selected = category
+                    ? _category == label
+                    : _category == null && _filter == label;
+                return ChoiceChip(
+                  label: Text(label),
+                  selected: selected,
+                  showCheckmark: false,
+                  selectedColor: colors.primary,
+                  backgroundColor: _fill,
+                  labelStyle: TextStyle(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected
+                        ? colors.onPrimary
+                        : colors.onSurfaceVariant,
+                  ),
+                  side: BorderSide(color: selected ? colors.primary : _border),
+                  shape: const StadiumBorder(),
+                  onSelected: (_) {
+                    if (!category) _refreshInventory();
+                    setState(() {
+                      if (category) {
+                        _category = label;
+                      } else {
+                        _filter = label;
+                        _category = null;
+                      }
+                    });
+                  },
+                );
+              },
             ),
           ),
-          selected: _filter == filter,
-          showCheckmark: false,
-          selectedColor: colors.primary,
-          backgroundColor: _fill,
-          labelStyle: TextStyle(
-            color: _filter == filter
-                ? colors.onPrimary
-                : colors.onSurfaceVariant,
-          ),
-          side: BorderSide(color: _filter == filter ? colors.primary : _border),
-          shape: const StadiumBorder(),
-          onSelected: (_) {
-            _refreshInventory();
-            setState(() => _filter = filter);
-          },
-        ),
-    ],
+      ],
+    ),
   );
 
   /// A loading failure or empty list that says what to do next.
@@ -547,8 +576,24 @@ class _IdsScreenState extends State<IdsScreen> {
       final records = snapshot.data ?? [];
       final query = _search.text.trim().toLowerCase();
       final categoryTitle = _categoryTitle;
+      final categories =
+          records
+              .where(
+                (record) =>
+                    (!widget.documents || record.recordType == 'document') &&
+                    (_filter != 'IDs' ||
+                        record.recordType == 'government_id') &&
+                    (_filter != 'Documents' || record.recordType == 'document'),
+              )
+              .map((record) => record.category?.trim())
+              .whereType<String>()
+              .where((category) => category.isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort();
       final browsing =
           query.isNotEmpty ||
+          _category != null ||
           _filter != 'All' ||
           widget.initialFilter != null ||
           widget.documents;
@@ -561,6 +606,9 @@ class _IdsScreenState extends State<IdsScreen> {
               return false;
             }
             if (_filter == 'Documents' && record.recordType != 'document') {
+              return false;
+            }
+            if (_category != null && record.category?.trim() != _category) {
               return false;
             }
             return [
@@ -604,9 +652,14 @@ class _IdsScreenState extends State<IdsScreen> {
                                 const SizedBox(height: 10),
                               ],
                               _searchField(colors),
-                              if (categoryTitle == null) ...[
+                              if (categoryTitle == null ||
+                                  categories.isNotEmpty) ...[
                                 const SizedBox(height: 8),
-                                _filters(colors),
+                                _filters(
+                                  categories,
+                                  colors,
+                                  showTypes: categoryTitle == null,
+                                ),
                               ],
                             ],
                           ),

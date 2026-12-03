@@ -194,12 +194,9 @@ void main() {
       isFalse,
     );
     expect(find.text('Preview Guide'), findsNothing);
-    expect(
-      tester
-          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
-          .value,
-      isNotNull,
-    );
+    expect(find.text('Preparation readiness'), findsNothing);
+    expect(find.text('Overall readiness'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   }
 
   testWidgets(
@@ -230,6 +227,70 @@ void main() {
       noTechnicalText(tester);
     },
   );
+
+  for (final dark in [false, true]) {
+    testWidgets(
+      'suggested sections share journey timeline styling dark=$dark',
+      (tester) async {
+        auth = journeyAuth();
+        final plan = RoadmapPlan.fromJson({
+          ...planData(
+            [55],
+            [
+              {
+                ...planStep(55, 'Philippine Passport'),
+                'application_steps': [
+                  {'id': 7, 'title': 'Book appointment'},
+                ],
+                'confirmed_preparation': [
+                  {
+                    'kind': 'requirement',
+                    'key': 'government_id:55:set:1:group:1',
+                    'group_id': 1,
+                    'owner_key': 'government_id:55',
+                    'name': 'Required document',
+                    'preparation_status': 'satisfied',
+                  },
+                ],
+              },
+            ],
+          ),
+          'journey_version': 3,
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: SuggestedJourneyView(plan: plan),
+              ),
+            ),
+          ),
+        );
+        final section = find.byKey(
+          const ValueKey('roadmap-preparation-section'),
+        );
+        expect(section, findsOneWidget);
+        expect(
+          find.descendant(
+            of: section,
+            matching: find.byIcon(Icons.folder_open_outlined),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: section, matching: find.byType(CircleAvatar)),
+          findsNothing,
+        );
+        expect(find.text('Current step'), findsNothing);
+        expect(find.text('Upcoming'), findsNothing);
+        await tester.tap(find.text('Prepare your requirements'));
+        await tester.pumpAndSettle();
+        expect(find.text('Required document'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('multiple targets leave out the summary image', (tester) async {
     auth = journeyAuth();

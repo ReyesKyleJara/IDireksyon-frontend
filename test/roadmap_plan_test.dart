@@ -71,8 +71,9 @@ void main() {
   late AuthService previous;
   setUp(() => previous = AuthService.instance);
   tearDown(() {
-    if (!identical(AuthService.instance, previous))
+    if (!identical(AuthService.instance, previous)) {
       AuthService.instance.dispose();
+    }
     AuthService.instance = previous;
   });
 

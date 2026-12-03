@@ -9,6 +9,82 @@ import 'package:idireksyon_frontend/features/ids/ids_screen.dart';
 import 'package:idireksyon_frontend/models/government_id.dart';
 
 void main() {
+  testWidgets(
+    'CMS category chips slide horizontally and combine with search and type',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: IdsScreen(
+              loadIds: () async => [
+                GovernmentIdDetails.fromJson({
+                  'id': 1,
+                  'name': 'Identity sample',
+                  'category': 'Identity ID',
+                }),
+                GovernmentIdDetails.fromJson({
+                  'id': 2,
+                  'name': 'Tax sample',
+                  'category': 'Tax ID',
+                }),
+                GovernmentIdDetails.fromJson({
+                  'id': 3,
+                  'name': 'Travel sample',
+                  'category': 'Travel Document',
+                }),
+                GovernmentIdDetails.fromJson({
+                  'id': 4,
+                  'name': 'Certificate sample',
+                  'record_type': 'document',
+                  'category': 'Civil Registry',
+                }),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final categories = find.byKey(
+        const ValueKey('directory-category-scroll'),
+      );
+      expect(
+        tester.widget<SingleChildScrollView>(categories).scrollDirection,
+        Axis.horizontal,
+      );
+      expect(
+        tester.getCenter(find.text('All')).dy,
+        tester.getCenter(find.text('Identity ID')).dy,
+      );
+      expect(find.text('All categories'), findsNothing);
+      await tester.drag(categories, const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tax ID'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tax sample'), findsOneWidget);
+      expect(find.text('Identity sample'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'no match');
+      await tester.pumpAndSettle();
+      expect(find.text('Tax sample'), findsNothing);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.drag(categories, const Offset(1000, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Documents'));
+      await tester.pumpAndSettle();
+      expect(find.text('Certificate sample'), findsOneWidget);
+      expect(find.text('Tax ID'), findsNothing);
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Documents'))
+            .selected,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('filters scroll away with search and return on reverse scroll', (
     tester,
   ) async {

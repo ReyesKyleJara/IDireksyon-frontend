@@ -13,11 +13,13 @@ class CatalogImage extends StatelessWidget {
     required this.size,
     required this.fallback,
     this.radius = 14,
+    this.fit = BoxFit.cover,
   });
 
   final String? url;
   final double size;
   final double radius;
+  final BoxFit fit;
   final Widget fallback;
 
   @override
@@ -33,7 +35,7 @@ class CatalogImage extends StatelessWidget {
                 address,
                 width: size,
                 height: size,
-                fit: BoxFit.cover,
+                fit: fit,
                 excludeFromSemantics: true,
                 loadingBuilder: (_, child, progress) =>
                     progress == null ? child : fallback,
@@ -48,7 +50,7 @@ class CatalogImage extends StatelessWidget {
                         base64Decode(data),
                         width: size,
                         height: size,
-                        fit: BoxFit.cover,
+                        fit: fit,
                         excludeFromSemantics: true,
                         errorBuilder: (_, _, _) => fallback,
                       );

@@ -341,6 +341,7 @@ class RoadmapJourneySections extends StatelessWidget {
     required this.steps,
     required this.targetKeys,
     this.timeline = false,
+    this.preview = false,
     this.completed = const {},
     this.savedChoices = const [],
     this.onResolve,
@@ -356,7 +357,7 @@ class RoadmapJourneySections extends StatelessWidget {
   });
 
   final List<RoadmapPlanStep> steps;
-  final bool timeline;
+  final bool timeline, preview;
   final Set<String> targetKeys, completed;
   final List<Map<String, dynamic>> savedChoices;
   final ValueChanged<RoadmapPlanStep>? onResolve, onComplete, onUndo;
@@ -425,7 +426,7 @@ class RoadmapJourneySections extends StatelessWidget {
             showStatus: false,
             finished: prepFinished,
             timeline: timeline,
-            current: !prepFinished,
+            current: !prepFinished && !preview,
             last: applications.isEmpty,
             children: [
               for (final entry in targetRequirements.entries) ...[
@@ -442,6 +443,7 @@ class RoadmapJourneySections extends StatelessWidget {
             index + (targetRequirements.isEmpty ? 1 : 2),
             targetKeys.contains(step.identity) ? const [] : _requirements(step),
             current:
+                !preview &&
                 (targetRequirements.isEmpty || prepFinished) &&
                 index == firstPending,
             last: index == applications.length - 1,
@@ -896,6 +898,7 @@ class RoadmapJourneySections extends StatelessWidget {
       key: ValueKey('roadmap-application-${step.identity}'),
       number: number,
       useLogo: true,
+      showStatus: !preview,
       title: step.isInformational ? step.name : 'Apply for ${step.name}',
       subtitle: finished
           ? 'Completed'

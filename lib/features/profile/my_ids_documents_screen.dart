@@ -1,13 +1,10 @@
+import 'ids_docs_widgets.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/api_config.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/catalog_image.dart';
-import '../../core/widgets/page_header.dart';
-import '../home/diro_poses.dart';
-import '../home/home_art.dart';
-import '../roadmap/roadmap_widgets.dart';
 import '../../models/government_id.dart';
 import 'manage_inventory_screen.dart';
 
@@ -155,7 +152,11 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const BackPageHeader('My IDs & Docs'),
+              IdsDocsHeader(
+                title: 'My IDs & Documents',
+                subtitle: 'Manage the IDs and documents you can use for your applications.',
+                onBack: () => Navigator.of(context).pop(_changed),
+              ),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
@@ -176,14 +177,14 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
                         ),
                       )
                     : ListView(
-                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                         children: [
                           _banner(),
                           const SizedBox(height: 16),
                           FilledButton.icon(
                             onPressed: _edit,
                             style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(54),
+                              minimumSize: const Size.fromHeight(48),
                               backgroundColor: Theme.of(context)
                                   .colorScheme
                                   .primary,
@@ -191,23 +192,28 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
                                   .colorScheme
                                   .onPrimary,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(26),
                               ),
                               textStyle: const TextStyle(
+                                fontFamily: 'Google Sans',
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),
-                              elevation: 1,
+                              elevation: 0,
                             ),
                             icon: Icon(
                               _ownedKeys.isEmpty
                                   ? Icons.add_rounded
                                   : Icons.edit_outlined,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                             label: Text(
                               _ownedKeys.isEmpty
                                   ? 'Add IDs & Documents'
                                   : 'Edit IDs & Documents',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.onPrimary,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -256,79 +262,83 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
   }
 
   Widget _banner() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
       decoration: BoxDecoration(
-        gradient: homeBannerGradient,
-        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          colors: dark
+              ? [const Color(0xFF203A58), const Color(0xFF2B557C)]
+              : [const Color(0xFFE0EDFF), const Color(0xFFADD0FF)],
+        ),
+        borderRadius: BorderRadius.circular(24),
       ),
-      child: CustomPaint(
-        painter: const BannerArtPainter(),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 20, 12, 20),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final showDiro =
-                  constraints.maxWidth >= 250 &&
-                  MediaQuery.textScalerOf(context).scale(1) <= 1.5;
-              return Row(
+      child: LayoutBuilder(
+        builder: (context, bounds) => Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Your essentials, organized',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _countChip(
-                              Icons.badge_outlined,
-                              '${_ids.length} IDs',
-                            ),
-                            _countChip(
-                              Icons.description_outlined,
-                              '${_documents.length} Documents',
-                            ),
-                          ],
-                        ),
-                      ],
+                  Text(
+                    'Your essentials,\nready for your journey',
+                    style: TextStyle(
+                      color: dark ? Colors.white : const Color(0xFF0D2851),
+                      fontSize: 19,
+                      height: 1.25,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.45,
                     ),
                   ),
-                  if (showDiro) const DiroPoses(size: 100),
+                  const SizedBox(height: 18),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _countChip(
+                        Icons.badge_outlined,
+                        '${_ids.length} ${_ids.length == 1 ? 'ID' : 'IDs'}',
+                      ),
+                      _countChip(
+                        Icons.description_outlined,
+                        '${_documents.length} ${_documents.length == 1 ? 'Document' : 'Documents'}',
+                      ),
+                    ],
+                  ),
                 ],
-              );
-            },
-          ),
+              ),
+            ),
+            if (bounds.maxWidth >= 320 &&
+                MediaQuery.textScalerOf(context).scale(1) < 1.4)
+              const IdsDocsCollectionArt(),
+          ],
         ),
       ),
     );
   }
 
   Widget _countChip(IconData icon, String label) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .16),
-        border: Border.all(color: Colors.white.withValues(alpha: .2)),
-        borderRadius: BorderRadius.circular(30),
+        color: colors.brightness == Brightness.dark
+            ? colors.surfaceContainer
+            : Colors.white.withValues(alpha: .8),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 17, color: Colors.white),
+          Icon(icon, size: 18, color: colors.primary),
           const SizedBox(width: 6),
           Text(
             label,
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: colors.primary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -339,8 +349,10 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
     String title,
     List<_OwnedItem> items, {
     required bool document,
+    bool preview = true,
   }) {
     final colors = Theme.of(context).colorScheme;
+    final visible = preview ? items.take(3).toList() : items;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -349,37 +361,51 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
             Icon(
               document ? Icons.description_outlined : Icons.badge_outlined,
               color: colors.primary,
+              size: 24,
             ),
             const SizedBox(width: 10),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(
-                color: colors.tertiaryContainer,
-                borderRadius: BorderRadius.circular(20),
-              ),
+            Expanded(
               child: Text(
-                '${items.length}',
-                style: TextStyle(
-                  color: colors.onTertiaryContainer,
-                  fontWeight: FontWeight.w700,
+                '$title (${items.length})',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
+            if (preview && items.isNotEmpty)
+              TextButton(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  showDragHandle: true,
+                  isScrollControlled: true,
+                  builder: (context) => SafeArea(
+                    child: SizedBox(
+                      height: MediaQuery.sizeOf(context).height * .65,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                        child: _section(
+                          title,
+                          items,
+                          document: document,
+                          preview: false,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('View all'),
+                    Icon(Icons.chevron_right, size: 18),
+                  ],
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 10),
-        Container(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-            border: Border.all(color: AppTheme.cardBorder(colors)),
-          ),
+        IdsDocsSurface(
           child: items.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(16),
@@ -387,7 +413,7 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
                 )
               : Column(
                   children: [
-                    for (final (index, item) in items.indexed) ...[
+                    for (final (index, item) in visible.indexed) ...[
                       if (index > 0)
                         Divider(
                           height: 1,
@@ -396,25 +422,32 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
                           color: AppTheme.cardBorder(colors),
                         ),
                       Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
                         child: Row(
                           children: [
-                            CatalogImage(
+                            IdsDocsThumbnail(
                               url: item.imageUrl,
-                              size: 44,
-                              fallback: RoadmapRecordIcon(
-                                document: document,
-                                size: 44,
-                              ),
+                              document: document,
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 14),
                             Expanded(
                               child: Text(
                                 item.name,
                                 style: const TextStyle(
+                                  fontSize: 14,
+                                  height: 1.3,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: Color(0xFF2CA34B),
+                              size: 22,
                             ),
                           ],
                         ),

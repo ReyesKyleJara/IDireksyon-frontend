@@ -7,7 +7,6 @@ import '../../core/auth/auth_service.dart';
 import '../../models/roadmap_plan.dart';
 import '../../services/api_service.dart';
 import '../ids/id_details_screen.dart';
-import '../profile/manage_inventory_screen.dart';
 import 'suggested_journey_view.dart';
 import 'active_journey_view.dart';
 import 'roadmap_widgets.dart';
@@ -263,16 +262,6 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
           )
         else
           RoadmapPlanView(plan: _plan!, onResolve: _showOptions),
-      if (widget.activeJourneyTitle == null)
-        TextButton(
-          onPressed: () async {
-            await Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ManageInventoryScreen()),
-            );
-            if (mounted) await _reload();
-          },
-          child: const Text('Manage My IDs & Docs'),
-        ),
     ],
   );
 }

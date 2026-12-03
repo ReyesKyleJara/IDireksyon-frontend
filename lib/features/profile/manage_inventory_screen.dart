@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/page_header.dart';
+import '../../core/api_config.dart';
+import 'ids_docs_widgets.dart';
 import '../../models/government_id.dart';
 import '../ids/id_details_screen.dart';
-import '../roadmap/roadmap_widgets.dart';
 
 class ManageInventoryScreen extends StatefulWidget {
   const ManageInventoryScreen({super.key});
@@ -25,7 +25,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
 
   final _search = TextEditingController();
   _InventoryType _tab = _InventoryType.governmentId;
-  bool _onlyOwned = false;
+  String _filter = 'All';
 
   bool _isLoading = true;
   bool _isSaving = false;
@@ -187,13 +187,13 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
         .where(
           (item) =>
               item.name.toLowerCase().contains(query) &&
-              (!_onlyOwned || selected.contains(item.id)),
+              _matchesFilter(item, selected),
         )
         .toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
-  bool get _isFiltering => _search.text.trim().isNotEmpty || _onlyOwned;
+  bool get _isFiltering => _search.text.trim().isNotEmpty || _filter != 'All';
 
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
 
@@ -203,7 +203,10 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
   void _changeTab(_InventoryType tab) {
     _search.clear();
     FocusScope.of(context).unfocus();
-    setState(() => _tab = tab);
+    setState(() {
+      _tab = tab;
+      _filter = 'All';
+    });
   }
 
   @override
@@ -212,9 +215,9 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
     final loadFailed =
         _errorMessage != null && _ids.isEmpty && _documents.isEmpty;
 
-    const header = BackPageHeader(
-      'Edit IDs & Documents',
-      subtitle: 'Mark the IDs and documents you already have.',
+    const header = IdsDocsHeader(
+      title: 'Edit IDs & Documents',
+      subtitle: 'Select the IDs and documents you already have.',
     );
     final loaded = !_isLoading && !loadFailed;
 
@@ -245,7 +248,9 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
     );
   }
 
-  bool get _isShort => MediaQuery.sizeOf(context).height < 520;
+  bool get _isShort =>
+      MediaQuery.sizeOf(context).height < 520 ||
+      MediaQuery.textScalerOf(context).scale(1) > 1.35;
 
   Widget _loadError(ColorScheme colors) => Center(
     child: Padding(
@@ -298,7 +303,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
       return ListView(
         children: [
           ?header,
-          const SizedBox(height: 14),
+          const SizedBox(height: 2),
           controls,
           Padding(
             padding: listPadding,
@@ -313,7 +318,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
     }
     return Column(
       children: [
-        Padding(padding: const EdgeInsets.only(top: 14), child: controls),
+        Padding(padding: const EdgeInsets.only(top: 2), child: controls),
         Expanded(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 240),
@@ -356,7 +361,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
               child: FractionallySizedBox(
                 widthFactor: .5,
                 child: Container(
-                  height: 40,
+                  height: 44,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(36),
                     color: AppTheme.primaryBlue,
@@ -385,12 +390,13 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                         borderRadius: BorderRadius.circular(36),
                         onTap: () => _changeTab(tab),
                         child: SizedBox(
-                          height: 40,
+                          height: 44,
                           child: Center(
                             child: AnimatedDefaultTextStyle(
                               duration: const Duration(milliseconds: 240),
                               curve: Curves.easeInOut,
                               style: TextStyle(
+                                fontFamily: 'Google Sans',
                                 color: _tab == tab
                                     ? Colors.white
                                     : colors.brightness == Brightness.dark
@@ -419,58 +425,63 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
     const SizedBox(height: 16),
     _searchField(colors),
     const SizedBox(height: 12),
+    SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final filter in _filters)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(filter),
+                selected: _filter == filter,
+                showCheckmark: false,
+                onSelected: (_) => setState(() => _filter = filter),
+                labelStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: _filter == filter
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                  color: colors.onSurface,
+                ),
+                selectedColor: colors.primaryContainer,
+                backgroundColor: _surface(colors),
+                side: BorderSide(color: AppTheme.cardBorder(colors)),
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+              ),
+            ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 8),
     Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Flexible(
+        Expanded(
           child: Text(
             _countLabel(visibleCount),
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               color: colors.onSurface,
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        Flexible(
-          flex: 2,
-          child: PopupMenuButton<bool>(
-            tooltip: 'Filter My IDs & Docs',
-            initialValue: _onlyOwned,
-            onSelected: (value) => setState(() => _onlyOwned = value),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: false, child: Text('All')),
-              PopupMenuItem(value: true, child: Text('Owned only')),
-            ],
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: _surface(colors),
-                borderRadius: BorderRadius.circular(24),
-                border: colors.brightness == Brightness.dark
-                    ? null
-                    : Border.all(color: const Color(0xFFCFDDF0)),
+        TextButton(
+          onPressed: _toggleVisible,
+          child: const Text('Select all', style: TextStyle(fontSize: 12)),
+        ),
+        Checkbox(
+          value:
+              _visibleItems.isNotEmpty &&
+              _visibleItems.every(
+                (item) => _selectedFor(_tab).contains(item.id),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      _onlyOwned ? 'Owned only' : 'All',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                  const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
-                ],
-              ),
-            ),
-          ),
+          onChanged: _visibleItems.isEmpty ? null : (_) => _toggleVisible(),
+          semanticLabel:
+              'Select all visible ${_tab == _InventoryType.document ? 'documents' : 'IDs'}',
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+          visualDensity: VisualDensity.compact,
         ),
       ],
     ),
@@ -481,7 +492,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
     if (_search.text.trim().isNotEmpty) {
       return '$visibleCount ${visibleCount == 1 ? 'result' : 'results'}';
     }
-    return '${_selectedFor(_tab).length} of ${_tabItems.length} marked';
+    return '${_selectedFor(_tab).length} of ${_tabItems.length} selected';
   }
 
   Widget _searchField(ColorScheme colors) {
@@ -562,113 +573,150 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
         ),
       );
     }
-    return RoadmapCard(
-      child: Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                indent: 52,
-                color: colors.outlineVariant.withValues(alpha: .4),
-              ),
-            _itemRow(items[i], colors),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _itemRow(_InventoryOption item, ColorScheme colors) {
-    final selected = _selectedFor(item.type).contains(item.id);
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: Semantics(
-            checked: selected,
-            child: InkWell(
-              onTap: () => _toggleItem(item),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
-                child: Row(
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: selected ? colors.primary : Colors.transparent,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: selected ? colors.primary : colors.outline,
-                          width: 2,
-                        ),
-                      ),
-                      child: selected
-                          ? Icon(
-                              Icons.check_rounded,
-                              size: 16,
-                              color: colors.onPrimary,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        item.name,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.3,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _itemRow(item, colors),
           ),
-        ),
-        IconButton(
-          tooltip: 'View information for ${item.name}',
-          icon: Icon(
-            Icons.info_outline_rounded,
-            size: 20,
-            color: colors.onSurfaceVariant,
-          ),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => IdDetailsScreen(
-                idName: item.name,
-                governmentId: item.id,
-                recordType: item.type == _InventoryType.document
-                    ? 'document'
-                    : 'government_id',
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
 
+  List<String> get _filters => _tab == _InventoryType.governmentId
+      ? ['All', 'Selected', "Driver's License", 'Other']
+      : ['All', 'Selected', 'PSA Documents', 'Certificates', 'Other'];
+
+  bool _matchesFilter(_InventoryOption item, Set<int> selected) {
+    final name = item.name.toLowerCase();
+    return switch (_filter) {
+      'Selected' => selected.contains(item.id),
+      "Driver's License" => name.contains('driver'),
+      'PSA Documents' => name.contains('psa'),
+      'Certificates' =>
+        name.contains('certificate') || name.contains('certification'),
+      'Other' =>
+        _tab == _InventoryType.governmentId
+            ? !name.contains('driver')
+            : !name.contains('psa') &&
+                  !name.contains('certificate') &&
+                  !name.contains('certification'),
+      _ => true,
+    };
+  }
+
+  void _toggleVisible() {
+    final items = _visibleItems;
+    final selected = _selectedFor(_tab);
+    final allSelected = items.every((item) => selected.contains(item.id));
+    setState(() {
+      for (final item in items) {
+        if (allSelected) {
+          selected.remove(item.id);
+        } else {
+          selected.add(item.id);
+        }
+      }
+    });
+  }
+
+  Widget _itemRow(_InventoryOption item, ColorScheme colors) {
+    final selected = _selectedFor(item.type).contains(item.id);
+    return Material(
+      color: selected
+          ? colors.primary.withValues(alpha: _dark ? .18 : .09)
+          : _surface(colors),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: selected ? colors.primary : AppTheme.cardBorder(colors),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: () => _toggleItem(item),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              Tooltip(
+                message: 'View information for ${item.name}',
+                child: InkWell(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => IdDetailsScreen(
+                        idName: item.name,
+                        governmentId: item.id,
+                        recordType: item.type == _InventoryType.document
+                            ? 'document'
+                            : 'government_id',
+                      ),
+                    ),
+                  ),
+                  borderRadius: BorderRadius.circular(6),
+                  child: IdsDocsThumbnail(
+                    url: item.imageUrl,
+                    document: item.type == _InventoryType.document,
+                    size: 44,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    if (item.issuedBy != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.issuedBy!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Checkbox(
+                value: selected,
+                onChanged: (_) => _toggleItem(item),
+                semanticLabel: 'Select ${item.name}',
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _saveBar(ColorScheme colors) {
-    final ids = _selectedIdIds.length;
-    final documents = _selectedDocumentIds.length;
+    final selected = _selectedFor(_tab).length;
     return Container(
       decoration: BoxDecoration(
         color: colors.brightness == Brightness.dark
             ? colors.surfaceContainer
             : Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: colors.brightness == Brightness.dark
-                ? colors.outlineVariant
-                : const Color(0xFFD6E2F1),
-          ),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         boxShadow: [
           BoxShadow(
             color: colors.shadow.withValues(alpha: .1),
@@ -689,7 +737,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '$ids ${ids == 1 ? 'ID' : 'IDs'} marked',
+                    '$selected selected',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -697,7 +745,9 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                     ),
                   ),
                   Text(
-                    '$documents ${documents == 1 ? 'document' : 'documents'} marked',
+                    _tab == _InventoryType.governmentId
+                        ? '(IDs)'
+                        : '(Documents)',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -765,12 +815,15 @@ class _InventoryOption {
   final int id;
   final String name;
   final bool owned;
+  final String? imageUrl, issuedBy;
   final _InventoryType type;
 
   const _InventoryOption({
     required this.id,
     required this.name,
     required this.owned,
+    this.imageUrl,
+    this.issuedBy,
     required this.type,
   });
 
@@ -793,6 +846,18 @@ class _InventoryOption {
         acronym is String ? acronym : null,
       ),
       owned: json['owned'] == true,
+      issuedBy:
+          json['issued_by'] is String &&
+              (json['issued_by'] as String).trim().isNotEmpty
+          ? (json['issued_by'] as String).trim()
+          : null,
+      imageUrl:
+          json['image_url'] is String &&
+              (json['image_url'] as String).trim().isNotEmpty
+          ? Uri.parse(ApiConfig.baseUrl)
+                .resolve(json['image_url'] as String)
+                .toString()
+          : null,
       type: type,
     );
   }

@@ -85,17 +85,6 @@ class SuggestedJourneyView extends StatelessWidget {
     final timeline = actionableSteps;
     final applications = timeline.where((step) => !step.isUnresolved).length;
     final target = plan.steps.where(_isGoal).firstOrNull;
-    final goalKeys = plan.steps
-        .where(_isGoal)
-        .map((step) => step.identity)
-        .toSet();
-    final preparation = roadmapPreparationCounts([
-      for (final step in plan.steps)
-        if (step.isUnresolved && goalKeys.contains(step.ownerKey))
-          step
-        else if (goalKeys.contains(step.identity))
-          ...step.confirmedPreparation,
-    ]);
     final pathChoices = plan.savedChoices
         .where((choice) => choice['kind'] == 'path')
         .toList();
@@ -111,14 +100,7 @@ class SuggestedJourneyView extends StatelessWidget {
               : null,
           imageUrl: target?.imageUrl,
           showImage: plan.targetIds.length + plan.targetDocumentIds.length == 1,
-          readiness: target?.alreadyOwned == true
-              ? 100
-              : plan.journeyVersion >= 3 && preparation.required > 0
-              ? (100 * preparation.prepared / preparation.required).round()
-              : (target?.readiness['percentage'] as int? ?? 0),
-          progressLabel: plan.journeyVersion >= 3
-              ? 'Preparation readiness'
-              : 'Overall readiness',
+          showProgress: false,
           targetLabel: goalNames.length > 1
               ? 'TARGETS'
               : target?.type == 'document'
@@ -174,6 +156,8 @@ class SuggestedJourneyView extends StatelessWidget {
           ),
         if (structured)
           RoadmapJourneySections(
+            timeline: true,
+            preview: true,
             steps: plan.steps,
             targetKeys: {
               for (final step in plan.steps.where(_isGoal)) step.identity,
@@ -486,6 +470,7 @@ class RoadmapGoalCard extends StatelessWidget {
     this.imageUrl,
     this.showImage = true,
     this.readiness = 0,
+    this.showProgress = true,
     this.targetLabel = 'TARGET ID',
     this.progressLabel = 'Overall readiness',
     this.stepLabel,
@@ -496,6 +481,7 @@ class RoadmapGoalCard extends StatelessWidget {
   final String? imageUrl;
   final bool showImage;
   final int readiness;
+  final bool showProgress;
   final String targetLabel;
   final String progressLabel;
   final String? stepLabel;
@@ -599,52 +585,54 @@ class RoadmapGoalCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  SizedBox(width: gap),
-                  Container(
-                    width: 1,
-                    height: imageSize,
-                    color: dark
-                        ? const Color(0xFF4A5D73)
-                        : const Color(0xFFC2D0E3),
-                  ),
-                  SizedBox(width: gap),
-                  SizedBox(
-                    width: readinessWidth,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          progressLabel,
-                          style: TextStyle(
-                            fontSize: compact ? 10.5 : 13,
-                            height: 1.2,
-                            color: mutedInk,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '$readiness%',
-                          style: TextStyle(
-                            fontSize: compact ? 19 : 25,
-                            fontWeight: FontWeight.w700,
-                            color: ink,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          value: readiness / 100,
-                          minHeight: 4,
-                          borderRadius: BorderRadius.circular(4),
-                          color: dark
-                              ? const Color(0xFF8CBDF5)
-                              : const Color(0xFF164C8D),
-                          backgroundColor: dark
-                              ? const Color(0xFF365574)
-                              : const Color(0xFFC7D9F0),
-                        ),
-                      ],
+                  if (showProgress) ...[
+                    SizedBox(width: gap),
+                    Container(
+                      width: 1,
+                      height: imageSize,
+                      color: dark
+                          ? const Color(0xFF4A5D73)
+                          : const Color(0xFFC2D0E3),
                     ),
-                  ),
+                    SizedBox(width: gap),
+                    SizedBox(
+                      width: readinessWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            progressLabel,
+                            style: TextStyle(
+                              fontSize: compact ? 10.5 : 13,
+                              height: 1.2,
+                              color: mutedInk,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '$readiness%',
+                            style: TextStyle(
+                              fontSize: compact ? 19 : 25,
+                              fontWeight: FontWeight.w700,
+                              color: ink,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: readiness / 100,
+                            minHeight: 4,
+                            borderRadius: BorderRadius.circular(4),
+                            color: dark
+                                ? const Color(0xFF8CBDF5)
+                                : const Color(0xFF164C8D),
+                            backgroundColor: dark
+                                ? const Color(0xFF365574)
+                                : const Color(0xFFC7D9F0),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );

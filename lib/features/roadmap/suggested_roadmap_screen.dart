@@ -184,6 +184,7 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
                           else ...[
                             RoadmapGoalCard(
                               title: _goalTitle,
+                              showProgress: false,
                               stepCount: targetIds.length,
                             ),
                             const SizedBox(height: 16),

@@ -920,12 +920,9 @@ void main() {
         }
         expect(find.byType(JourneyResolutionCard), findsNothing);
         expect(find.text('YOUR CHOICE'), findsNothing);
-        if (!active) {
-          expect(find.text('View instructions'), findsOneWidget);
-          expect(find.text('Confirm item to use'), findsOneWidget);
-          expect(find.text('Check if this applies'), findsOneWidget);
-          expect(find.text('See Suggested Options'), findsOneWidget);
-        }
+        // Both previews and active journeys use compact timeline rows.
+        expect(find.text('View instructions'), findsNothing);
+        expect(find.text('Confirm item to use'), findsNothing);
         final evidenceRow = find.text('Valid ID / Supporting Document');
         await tester.ensureVisible(evidenceRow);
         await tester.tap(evidenceRow);

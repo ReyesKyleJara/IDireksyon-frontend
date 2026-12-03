@@ -10,7 +10,12 @@ import 'package:idireksyon_frontend/features/profile/manage_inventory_screen.dar
 
 Map<String, dynamic> _inventory() => {
   'government_ids': [
-    {'id': 2, 'name': 'Postal ID', 'owned': true},
+    {
+      'id': 2,
+      'name': 'Postal ID',
+      'owned': true,
+      'issued_by': 'Encoded issuing agency',
+    },
     {'id': 1, 'name': 'Philippine Passport', 'owned': false},
     {'id': 3, 'name': 'TIN ID', 'owned': false},
   ],
@@ -24,6 +29,7 @@ Future<List<Map<String, dynamic>>> _open(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   bool dark = false,
+  double textScale = 1,
   Map<String, dynamic>? data,
 }) async {
   tester.view.physicalSize = size;
@@ -42,6 +48,11 @@ Future<List<Map<String, dynamic>>> _open(
   await tester.pumpWidget(
     MaterialApp(
       theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(
@@ -60,15 +71,65 @@ Future<List<Map<String, dynamic>>> _open(
 }
 
 void main() {
+  testWidgets(
+    'selection cards show the encoded agency and tabs sit near the subtitle',
+    (tester) async {
+      await _open(tester);
+      expect(find.text('Encoded issuing agency'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Encoded issuing agency')).dy,
+        greaterThan(tester.getTopLeft(find.text('Postal ID')).dy),
+      );
+      final tab = find
+          .ancestor(of: find.text('IDs'), matching: find.byType(InkWell))
+          .first;
+      final subtitle = find.text(
+        'Select the IDs and documents you already have.',
+      );
+      expect(
+        tester.getTopLeft(tab).dy - tester.getBottomLeft(subtitle).dy,
+        lessThanOrEqualTo(18),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('select all affects only visible options and saves both tabs', (
+    tester,
+  ) async {
+    final saves = await _open(tester);
+    await tester.enterText(find.byType(TextField), 'pass');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saves.single, {
+      'government_id_ids': [1, 2],
+      'document_ids': [8],
+    });
+  });
+
+  testWidgets('large text can scroll header while Save stays accessible', (
+    tester,
+  ) async {
+    await _open(tester, size: const Size(320, 740), textScale: 2);
+    expect(find.text('Save').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('the header matches Office Finder and goes back', (tester) async {
     await _open(tester);
     final arrow = find.byIcon(Icons.arrow_back_rounded);
     final title = find.text('Edit IDs & Documents');
-    final subtitle = find.text('Mark the IDs and documents you already have.');
+    final subtitle = find.text(
+      'Select the IDs and documents you already have.',
+    );
     expect(tester.getTopLeft(arrow).dx, 20);
-    expect(tester.getTopLeft(title).dx, 56);
-    expect(tester.getCenter(arrow).dy, tester.getCenter(title).dy);
-    expect(tester.getTopLeft(subtitle).dx, 56);
+    expect(tester.getTopLeft(title).dx, 20);
+    expect(
+      tester.getTopLeft(title).dy,
+      greaterThan(tester.getBottomLeft(arrow).dy),
+    );
+    expect(tester.getTopLeft(subtitle).dx, 20);
     expect(tester.getTopLeft(find.byType(TextField)).dx, 20);
 
     await tester.tap(find.byTooltip('Back'));
@@ -86,13 +147,13 @@ void main() {
       tester.getTopLeft(find.text('Philippine Passport')).dy,
       lessThan(tester.getTopLeft(find.text('Postal ID')).dy),
     );
-    expect(find.text('1 of 3 marked'), findsOneWidget);
+    expect(find.text('1 of 3 selected'), findsOneWidget);
 
     await tester.tap(find.text('Documents'));
     await tester.pumpAndSettle();
     expect(find.text('Postal ID'), findsNothing);
     expect(find.text('PSA Birth Certificate'), findsOneWidget);
-    expect(find.text('1 of 2 marked'), findsOneWidget);
+    expect(find.text('1 of 2 selected'), findsOneWidget);
   });
 
   testWidgets('search and the owned filter narrow the list', (tester) async {
@@ -105,9 +166,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Filter My IDs & Docs'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Owned only').last);
+    await tester.tap(find.text('Selected'));
     await tester.pumpAndSettle();
     expect(find.text('Postal ID'), findsOneWidget);
     expect(find.text('Philippine Passport'), findsNothing);
@@ -126,15 +185,15 @@ void main() {
     final saves = await _open(tester);
     await tester.tap(find.text('Philippine Passport'));
     await tester.pump();
-    expect(find.text('2 IDs marked'), findsOneWidget);
-    expect(find.text('1 document marked'), findsOneWidget);
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.text('(IDs)'), findsOneWidget);
 
     await tester.tap(find.text('Documents'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('NBI Clearance'));
     await tester.pump();
-    expect(find.text('2 IDs marked'), findsOneWidget);
-    expect(find.text('0 documents marked'), findsOneWidget);
+    expect(find.text('0 selected'), findsOneWidget);
+    expect(find.text('(Documents)'), findsOneWidget);
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
