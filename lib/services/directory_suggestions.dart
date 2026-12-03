@@ -12,37 +12,29 @@ bool isSupportedRecord(GovernmentIdDetails record) =>
       'limited_conditional',
     ].contains(record.applicationAvailability);
 
-/// Small editorial pool, resolved against real catalog records. Records the
-/// resident already owns are skipped.
+/// All supported guided catalog records that the resident does not own.
 List<GovernmentIdDetails> suggestionCandidates(
   List<GovernmentIdDetails> records,
   RequirementReadiness? inventory,
 ) {
   final result = <GovernmentIdDetails>[];
-  // Editorial names locate real catalog records; numeric IDs come from APIs.
-  const choices = [
-    ('government_id', ['philsys national id', 'national id']),
-    ('government_id', ['philippine passport', 'passport']),
-    ('document', ['nbi clearance']),
-    ('document', ['national police clearance']),
-  ];
-  for (final (type, names) in choices) {
-    final record = records
-        .where(
-          (r) =>
-              r.recordType == type &&
-              names.contains(r.name.trim().toLowerCase()) &&
-              isSupportedRecord(r) &&
-              r.guidanceMode == 'guided',
-        )
-        .firstOrNull;
-    if (record == null) continue;
-    final owned = type == 'document'
+  for (final record in records) {
+    if (!['government_id', 'document'].contains(record.recordType) ||
+        !isSupportedRecord(record) ||
+        record.guidanceMode != 'guided')
+      continue;
+    final owned = record.recordType == 'document'
         ? inventory?.documents
         : inventory?.governmentIds;
     if (owned?.contains(record.id) == true) continue;
     result.add(record);
   }
+  result.sort((a, b) {
+    final name = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    if (name != 0) return name;
+    final type = a.recordType.compareTo(b.recordType);
+    return type != 0 ? type : a.id.compareTo(b.id);
+  });
   return result;
 }
 
@@ -74,5 +66,9 @@ List<GovernmentIdDetails> rankedSuggestions(
 ) => records.where((r) => readiness(r) != null).toList()
   ..sort((a, b) {
     final score = readiness(b)!.completion.compareTo(readiness(a)!.completion);
-    return score == 0 ? a.name.compareTo(b.name) : score;
+    if (score != 0) return score;
+    final name = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    if (name != 0) return name;
+    final type = a.recordType.compareTo(b.recordType);
+    return type != 0 ? type : a.id.compareTo(b.id);
   });

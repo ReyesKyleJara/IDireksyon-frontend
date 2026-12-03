@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idireksyon_frontend/models/government_id.dart';
 import 'package:idireksyon_frontend/features/roadmap/build_roadmap_screen.dart';
+import 'package:idireksyon_frontend/features/roadmap/id_journey.dart';
 import 'package:idireksyon_frontend/features/roadmap/confirm_documents_screen.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_roadmap_screen.dart';
 import 'package:idireksyon_frontend/features/ids/ids_screen.dart';
@@ -40,6 +41,30 @@ void main() {
   tearDown(() {
     AuthService.instance.dispose();
     AuthService.instance = previousAuth;
+  });
+  testWidgets('existing journey targets are excluded by type and ID', (tester) async {
+    final records = [
+      catalog(1, 'Existing ID'),
+      catalog(2, 'Available ID'),
+      GovernmentIdDetails.fromJson({
+        'id': 2, 'name': 'Existing document', 'record_type': 'document',
+      }),
+      GovernmentIdDetails.fromJson({
+        'id': 1, 'name': 'Available document', 'record_type': 'document',
+      }),
+    ];
+    await tester.pumpWidget(MaterialApp(home: BuildRoadmapScreen(
+      existingJourneys: [
+        IdJourney(targetCatalogIds: [1]),
+        IdJourney(targetDocumentIds: [2]),
+      ],
+      loadIds: () async => records,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Existing ID'), findsNothing);
+    expect(find.text('Existing document'), findsNothing);
+    expect(find.text('Available ID'), findsOneWidget);
+    expect(find.text('Available document'), findsOneWidget);
   });
   testWidgets('landing keeps the compact empty state and existing Directory', (
     tester,

@@ -67,7 +67,7 @@ void main() {
         }),
       )..token = 'resident';
       final saved = IdJourney.fromJson(old);
-      await tester.pumpWidget(screen([saved]));
+      await tester.pumpWidget(screen([saved], initial: saved));
       await tester.pumpAndSettle();
       expect(find.text('Have you received Passport?'), findsOneWidget);
       await tester.tap(
@@ -110,18 +110,18 @@ void main() {
     expect(find.text('Ongoing'), findsWidgets);
     expect(find.text('Older'), findsNothing);
     await tester.scrollUntilVisible(
-      find.text('Add another ID journey'),
+      find.text('Add another journey'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Add another ID journey'), findsOneWidget);
+    expect(find.text('Add another journey'), findsOneWidget);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 1000));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Completed (2)'));
     await tester.pumpAndSettle();
     expect(find.text('Ongoing'), findsNothing);
-    expect(find.text('Add another ID journey'), findsNothing);
+    expect(find.text('Add another journey'), findsOneWidget);
     expect(find.text('Completed Mar 5, 2026'), findsOneWidget);
     expect(find.text('Completed Jan 5, 2026'), findsOneWidget);
     expect(
@@ -143,7 +143,7 @@ void main() {
     await tester.tap(find.text('In Progress'));
     await tester.pumpAndSettle();
     expect(find.text('No journeys in progress'), findsOneWidget);
-    expect(find.text('Add another ID journey'), findsOneWidget);
+    expect(find.text('Add another journey'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -177,7 +177,8 @@ void main() {
         ),
       ),
     )..token = 'resident-token';
-    await tester.pumpWidget(screen([journey(1, 'Passport')]));
+    final saved = journey(1, 'Passport');
+    await tester.pumpWidget(screen([saved], initial: saved));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Mark as Completed'));
@@ -200,7 +201,7 @@ void main() {
   });
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('empty Journey has tabs at text scale $scale', (tester) async {
+    testWidgets('empty Journey hides tabs at text scale $scale', (tester) async {
       tester.view.physicalSize = const Size(320, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -217,10 +218,8 @@ void main() {
         ),
       );
       expect(find.text('No active ID journey yet'), findsOneWidget);
-      await tester.tap(find.text('Completed'));
-      await tester.pumpAndSettle();
-      expect(find.text('No completed journeys yet'), findsOneWidget);
-      expect(find.text('No active ID journey yet'), findsNothing);
+      expect(find.text('In Progress'), findsNothing);
+      expect(find.text('Completed'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

@@ -190,7 +190,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Offline copy'), findsNothing);
     expect(find.text('Saved ID'), findsWidgets);
-    expect(find.text('Add another ID journey'), findsNothing);
+    expect(find.text('Add another journey'), findsNothing);
     expect(find.text('Mark as Completed'), findsNothing);
   });
 }

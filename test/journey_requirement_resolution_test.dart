@@ -359,6 +359,7 @@ void main() {
         Future<void> tapText(String label) async {
           final hit = find.text(label).first;
           await tester.ensureVisible(hit);
+          await tester.pumpAndSettle();
           await tester.tap(hit);
           await tester.pumpAndSettle();
         }
@@ -525,7 +526,12 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             key: const ValueKey('reopened-app'),
-            home: Scaffold(body: ActiveJourneyScreen(journeys: [restored])),
+            home: Scaffold(
+              body: ActiveJourneyScreen(
+                journeys: [restored],
+                initialJourney: restored,
+              ),
+            ),
           ),
         );
         await tester.pumpAndSettle();

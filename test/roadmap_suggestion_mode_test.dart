@@ -133,7 +133,9 @@ void main() {
     final saved = IdJourney.fromJson(journey(completed, changed: changed));
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: ActiveJourneyScreen(journeys: [saved])),
+        home: Scaffold(
+          body: ActiveJourneyScreen(journeys: [saved], initialJourney: saved),
+        ),
       ),
     );
     await tester.pumpAndSettle();

@@ -839,9 +839,8 @@ class RoadmapJourneySections extends StatelessWidget {
       title: Text(
         row['title'] as String,
         style: timeline
-            ? Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              )
+            ? Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600)
             : null,
       ),
       leading: _checkbox(
@@ -932,39 +931,44 @@ class RoadmapJourneySections extends StatelessWidget {
             onTap: saving ? null : () => _openDetails(context, step),
           ),
         if (canOpenApplication && !step.isInformational)
-          _checklistSurface(context, ListTile(
-            dense: true,
-            minLeadingWidth: timeline ? 24 : null,
-            horizontalTitleGap: timeline ? 6 : null,
-            contentPadding: timeline
-                ? const EdgeInsets.symmetric(horizontal: 8)
-                : null,
-            leading: _checkbox(
-              'receipt of ${step.name}',
-              finished,
-              finished
+          _checklistSurface(
+            context,
+            ListTile(
+              dense: true,
+              minLeadingWidth: timeline ? 24 : null,
+              horizontalTitleGap: timeline ? 6 : null,
+              contentPadding: timeline
+                  ? const EdgeInsets.symmetric(horizontal: 8)
+                  : null,
+              leading: _checkbox(
+                'receipt of ${step.name}',
+                finished,
+                finished
+                    ? (onUndo == null ? null : () => onUndo!(step))
+                    : (onComplete == null ||
+                              (step.explicitMilestone &&
+                                  guideDone < guide.length)
+                          ? null
+                          : () => onComplete!(step)),
+                completedLabel: 'Completed',
+              ),
+              title: Text('Confirm you received ${step.name}'),
+              subtitle:
+                  !finished &&
+                      step.explicitMilestone &&
+                      guideDone < guide.length
+                  ? const Text('Complete the guide steps first')
+                  : null,
+              onTap: saving
+                  ? null
+                  : finished
                   ? (onUndo == null ? null : () => onUndo!(step))
                   : (onComplete == null ||
                             (step.explicitMilestone && guideDone < guide.length)
                         ? null
                         : () => onComplete!(step)),
-              completedLabel: 'Completed',
             ),
-            title: Text(
-              'Confirm you received ${step.name}',
-            ),
-            subtitle: !finished && step.explicitMilestone && guideDone < guide.length
-                ? const Text('Complete the guide steps first')
-                : null,
-            onTap: saving
-                ? null
-                : finished
-                ? (onUndo == null ? null : () => onUndo!(step))
-                : (onComplete == null ||
-                          (step.explicitMilestone && guideDone < guide.length)
-                      ? null
-                      : () => onComplete!(step)),
-          )),
+          ),
         if (step.catalogNotice != null || step.issues.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -1346,7 +1350,7 @@ class RoadmapDirectoryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Open ID Directory',
+                      'Open Directory',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -1526,9 +1530,11 @@ class JourneyHeader extends StatelessWidget {
     this.completed = 0,
     this.illustrated = false,
     this.edgeToEdge = false,
+    this.showTabs = true,
   });
   final bool illustrated;
   final bool edgeToEdge;
+  final bool showTabs;
   final bool showCompleted;
   final ValueChanged<bool> onChanged;
   final int inProgress, completed;
@@ -1537,11 +1543,6 @@ class JourneyHeader extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xFF12376D), Color(0xFF1D4F86)],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ),
       borderRadius: BorderRadius.circular(edgeToEdge ? 0 : 24),
     ),
     child: Column(
@@ -1557,15 +1558,16 @@ class JourneyHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const PageHeader('My Journey', color: Colors.white),
-              const SizedBox(height: 16),
-              JourneyStatusTabs(
-                showCompleted: showCompleted,
-                inProgress: inProgress,
-                completed: completed,
-                onChanged: onChanged,
-                onBlue: true,
-              ),
+              const PageHeader('My Journey'),
+              if (showTabs) ...[
+                const SizedBox(height: 16),
+                JourneyStatusTabs(
+                  showCompleted: showCompleted,
+                  inProgress: inProgress,
+                  completed: completed,
+                  onChanged: onChanged,
+                ),
+              ],
             ],
           ),
         ),
@@ -1735,40 +1737,89 @@ class JourneyStatusTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = colors.brightness == Brightness.dark;
-    return SegmentedButton<bool>(
-      showSelectedIcon: false,
-      segments: [
-        ButtonSegment(
-          value: false,
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(_label('In Progress', inProgress)),
-          ),
-        ),
-        ButtonSegment(
-          value: true,
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(_label('Completed', completed)),
-          ),
-        ),
-      ],
-      selected: {showCompleted},
-      onSelectionChanged: (selection) => onChanged(selection.first),
-      style: SegmentedButton.styleFrom(
-        backgroundColor: onBlue
+    return Container(
+      decoration: BoxDecoration(
+        color: onBlue
             ? const Color(0xFF2865A7)
-            : (dark ? colors.surfaceContainer : Colors.white),
-        foregroundColor: onBlue ? Colors.white : colors.onSurface,
-        selectedBackgroundColor: onBlue
-            ? Colors.white
-            : colors.primaryContainer,
-        selectedForegroundColor: onBlue
-            ? const Color(0xFF123F80)
-            : colors.onPrimaryContainer,
-        side: BorderSide(
-          color: onBlue ? Colors.white24 : AppTheme.cardBorder(colors),
-        ),
+            : dark
+            ? colors.surfaceContainerHighest
+            : const Color(0xFFE3ECF9),
+        borderRadius: BorderRadius.circular(36),
+        border: dark ? null : Border.all(color: const Color(0xFFCFDDF0)),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeInOutCubic,
+              alignment: showCompleted
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: .5,
+                child: Container(
+                  height: 40,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(36),
+                    color: onBlue ? Colors.white : AppTheme.primaryBlue,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primaryBlue.withValues(alpha: .2),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              for (final completedTab in [false, true])
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: showCompleted == completedTab,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(36),
+                        onTap: () => onChanged(completedTab),
+                        child: SizedBox(
+                          height: 40,
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                completedTab
+                                    ? _label('Completed', completed)
+                                    : _label('In Progress', inProgress),
+                                style: TextStyle(
+                                  color: showCompleted == completedTab
+                                      ? (onBlue
+                                            ? const Color(0xFF123F80)
+                                            : Colors.white)
+                                      : onBlue
+                                      ? Colors.white
+                                      : dark
+                                      ? colors.onSurface
+                                      : const Color(0xFF101C3D),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

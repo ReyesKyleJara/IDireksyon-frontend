@@ -4,13 +4,16 @@ import 'package:idireksyon_frontend/core/theme/app_theme.dart';
 import 'package:idireksyon_frontend/features/roadmap/build_roadmap_screen.dart';
 import 'package:idireksyon_frontend/models/government_id.dart';
 
-GovernmentIdDetails record(int id, String name, [String type = 'government_id']) =>
-    GovernmentIdDetails.fromJson({
-      'id': id,
-      'name': name,
-      'record_type': type,
-      'guidance_mode': 'guided',
-    });
+GovernmentIdDetails record(
+  int id,
+  String name, [
+  String type = 'government_id',
+]) => GovernmentIdDetails.fromJson({
+  'id': id,
+  'name': name,
+  'record_type': type,
+  'guidance_mode': 'guided',
+});
 
 void main() {
   final records = [
@@ -73,48 +76,43 @@ void main() {
     expect(tester.getTopLeft(find.byType(TextField)).dy, top);
   });
 
-  testWidgets('footer names the selection even when search hides its row', (
+  testWidgets('selection remains active when search hides its row', (
     tester,
   ) async {
     await open(tester);
-    expect(
-      find.text('Select one or more IDs or documents to continue'),
-      findsOneWidget,
-    );
+    expect(find.text('Select an ID or document to continue'), findsOneWidget);
     expect(continueAction(tester), isNull);
 
     await tester.tap(find.text('Government ID 1'));
     await tester.pumpAndSettle();
-    expect(find.text('Selected: Government ID 1'), findsOneWidget);
+    expect(find.textContaining('Selected:'), findsNothing);
     expect(continueAction(tester), isNotNull);
 
     await tester.enterText(find.byType(TextField), 'birth');
     await tester.pumpAndSettle();
     expect(find.text('Government ID 1'), findsNothing);
-    expect(find.text('Selected: Government ID 1'), findsOneWidget);
+    expect(find.textContaining('Selected:'), findsNothing);
     expect(continueAction(tester), isNotNull);
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
     expect(find.text('Government ID 1'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
   });
 
-  testWidgets('several selections are listed and Clear removes them all', (
+  testWidgets('selecting another target replaces the selection', (
     tester,
   ) async {
     await open(tester);
     await tester.tap(find.text('Government ID 1'));
     await tester.tap(find.text('Government ID 2'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('2 selected: Government ID 1, Government ID 2'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Government ID 1'));
-    await tester.pumpAndSettle();
-    expect(find.text('Selected: Government ID 2'), findsOneWidget);
-    await tester.tap(find.text('Clear'));
+    expect(find.textContaining('Selected:'), findsNothing);
+    expect(find.text('Clear'), findsNothing);
+    await tester.tap(find.text('Government ID 2'));
     await tester.pumpAndSettle();
     expect(continueAction(tester), isNull);
     expect(find.text('Clear'), findsNothing);
