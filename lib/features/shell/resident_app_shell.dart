@@ -660,14 +660,14 @@ class _NavIconPainter extends CustomPainter {
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
+      ..strokeWidth = 2 * 24 / size.width
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final fill = Paint()..color = color;
     final details = Paint()
       ..color = selected ? cutoutColor : color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.7
+      ..strokeWidth = 2 * 24 / size.width
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     switch (icon) {
@@ -688,22 +688,27 @@ class _NavIconPainter extends CustomPainter {
           ..close();
         canvas.drawPath(house, selected ? fill : stroke);
       case _NavIcon.roadmap:
-        canvas.drawCircle(const Offset(5, 5), 3, selected ? fill : stroke);
-        if (selected) stroke.strokeWidth = 3;
-        final route = Path()
-          ..moveTo(7, 7.5)
-          ..cubicTo(8.5, 10.5, 12, 10, 12, 15)
-          ..lineTo(12, 21)
-          ..moveTo(12, 15)
-          ..cubicTo(12, 10.5, 18, 10, 21, 2.5);
-        canvas.drawPath(route, stroke);
-        canvas.drawPath(
-          Path()
-            ..moveTo(16.5, 2.5)
-            ..lineTo(21, 2.5)
-            ..lineTo(21, 7),
-          stroke,
+        final flag = Path()
+          ..moveTo(7, 5)
+          ..cubicTo(12, 2, 15, 8, 20, 5)
+          ..quadraticBezierTo(21, 4.5, 21, 6)
+          ..lineTo(21, 13)
+          ..cubicTo(16, 16, 12, 10, 7, 13)
+          ..close();
+        canvas.drawPath(flag, selected ? fill : stroke);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(
+              6 - (selected ? 1.5 : stroke.strokeWidth / 2),
+              2,
+              6 + (selected ? 1.5 : stroke.strokeWidth / 2),
+              20,
+            ),
+            Radius.circular(selected ? 1.5 : stroke.strokeWidth / 2),
+          ),
+          fill,
         );
+        canvas.drawCircle(const Offset(6, 20), 2.5, fill);
       case _NavIcon.directory:
         final card = RRect.fromRectAndRadius(
           const Rect.fromLTRB(2, 4, 22, 20),
