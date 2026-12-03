@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 class AboutIDireksyonScreen extends StatelessWidget {
   const AboutIDireksyonScreen({super.key});
 
-  static const _navy = Color(0xFF1E3A8A);
-  static const _softBlue = Color(0xFFE7EEF8);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -48,27 +45,27 @@ class AboutIDireksyonScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: _softBlue,
+                color: colors.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     Icons.explore_outlined,
-                    color: _navy,
+                    color: colors.primary,
                     size: 31,
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 15),
                   Text(
                     'Know where to start.',
                     style: TextStyle(
                       fontSize: 21,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF182D50),
+                      color: colors.onSurface,
                     ),
                   ),
-                  SizedBox(height: 9),
+                  const SizedBox(height: 9),
                   Text(
                     'IDireksyon helps you understand what '
                     'documents you need, which IDs to prepare '
@@ -77,7 +74,7 @@ class AboutIDireksyonScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.55,
-                      color: Color(0xFF405673),
+                      color: muted,
                     ),
                   ),
                 ],
@@ -241,12 +238,12 @@ class AboutIDireksyonScreen extends StatelessWidget {
             width: 43,
             height: 43,
             decoration: BoxDecoration(
-              color: _softBlue,
+              color: colors.primaryContainer,
               borderRadius: BorderRadius.circular(13),
             ),
             child: Icon(
               icon,
-              color: _navy,
+              color: colors.onPrimaryContainer,
               size: 21,
             ),
           ),

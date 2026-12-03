@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../widgets/app_motion.dart';
 
 class AppTheme {
+  static const fontFamily = 'Poppins';
+
   static const lightStatusBar = SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
@@ -99,7 +101,7 @@ class AppTheme {
       hoverColor: const Color(0x0D174B85),
       highlightColor: const Color(0x08174B85),
       brightness: brightness,
-      fontFamily: 'Google Sans',
+      fontFamily: fontFamily,
       scaffoldBackgroundColor: dark ? scheme.surface : pageBackground,
       canvasColor: dark ? scheme.surface : Colors.white,
       colorScheme: scheme,

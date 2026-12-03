@@ -548,7 +548,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             const Text(
               'A little about you',
               style: TextStyle(
-                fontFamily: 'Bricolage Grotesque',
+                fontFamily: AppTheme.fontFamily,
                 fontSize: 23,
                 height: 1.15,
                 fontWeight: FontWeight.w800,
@@ -756,7 +756,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 textScaler: MediaQuery.textScalerOf(context)
                     .clamp(maxScaleFactor: 1.5),
                 style: const TextStyle(
-                  fontFamily: 'Bricolage Grotesque',
+                  fontFamily: AppTheme.fontFamily,
                   fontSize: 23,
                   height: 1.15,
                   fontWeight: FontWeight.w800,

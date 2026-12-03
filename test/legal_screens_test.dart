@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idireksyon_frontend/core/theme/app_theme.dart';
+import 'package:idireksyon_frontend/features/profile/about_idireksyon_screen.dart';
 import 'package:idireksyon_frontend/features/profile/privacy_policy_screen.dart';
 import 'package:idireksyon_frontend/features/profile/terms_of_service_screen.dart';
 
@@ -21,9 +22,8 @@ void main() {
       MaterialApp(
         theme: theme ?? AppTheme.lightTheme,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: screen,
@@ -91,11 +91,53 @@ void main() {
       await show(tester, screen, width: 320, textScale: 2);
       expect(tester.takeException(), isNull);
     });
+  }
 
-    testWidgets('$name renders in dark mode', (tester) async {
-      await show(tester, screen, theme: AppTheme.darkTheme);
-      expect(tester.takeException(), isNull);
-    });
+  for (final (screen, heading, sectionIcon) in [
+    (
+      const AboutIDireksyonScreen(),
+      'Know where to start.',
+      Icons.fact_check_outlined,
+    ),
+    (
+      const PrivacyPolicyScreen(),
+      'What we collect, and why.',
+      Icons.badge_outlined,
+    ),
+    (
+      const TermsOfServiceScreen(),
+      'A guide, not a government service.',
+      Icons.explore_outlined,
+    ),
+  ]) {
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      testWidgets('$heading uses the ${theme.brightness.name} palette', (
+        tester,
+      ) async {
+        await show(tester, screen, theme: theme);
+        final colors = theme.colorScheme;
+        final title = find.text(heading);
+        final panel = tester
+            .element(title)
+            .findAncestorWidgetOfExactType<Container>();
+        expect(
+          (panel?.decoration as BoxDecoration).color,
+          colors.surfaceContainerHigh,
+        );
+        expect(tester.widget<Text>(title).style?.color, colors.onSurface);
+
+        final icon = find.byIcon(sectionIcon).first;
+        final tile = tester
+            .element(icon)
+            .findAncestorWidgetOfExactType<Container>();
+        expect(
+          (tile?.decoration as BoxDecoration).color,
+          colors.primaryContainer,
+        );
+        expect(tester.widget<Icon>(icon).color, colors.onPrimaryContainer);
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 
   testWidgets('Modal version keeps the Close button', (tester) async {

@@ -695,7 +695,7 @@ class _GuideStepsState extends State<GuideSteps> {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           minimumSize: const Size(0, 40),
           textStyle: const TextStyle(
-            fontFamily: 'Google Sans',
+            fontFamily: AppTheme.fontFamily,
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
             decoration: TextDecoration.underline,
@@ -1068,7 +1068,7 @@ class _LinkButton extends StatelessWidget {
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           textStyle: const TextStyle(
-            fontFamily: 'Google Sans',
+            fontFamily: AppTheme.fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),

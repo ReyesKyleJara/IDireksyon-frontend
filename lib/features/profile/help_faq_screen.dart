@@ -14,8 +14,6 @@ class HelpFaqScreen extends StatelessWidget {
   final bool canRestartDirectoryTutorial;
   final bool canRestartProfileTutorial;
 
-  static const _navy = Color(0xFF1E3A8A);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -167,14 +165,18 @@ class HelpFaqScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFFE7EEF8),
+                color: colors.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline_rounded, color: _navy, size: 22),
-                  SizedBox(width: 12),
+                  Icon(
+                    Icons.info_outline_rounded,
+                    color: colors.primary,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'IDireksyon is an academic project '
@@ -183,7 +185,7 @@ class HelpFaqScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.5,
-                        color: Color(0xFF263C5C),
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -208,7 +210,7 @@ class _RestartTutorialButton extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return Material(
-      color: const Color(0xFFE1EFFD),
+      color: colors.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onPressed,
@@ -223,10 +225,13 @@ class _RestartTutorialButton extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFBBDCFB),
+                    color: colors.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.replay_rounded, color: colors.primary),
+                  child: Icon(
+                    Icons.replay_rounded,
+                    color: colors.onPrimaryContainer,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -275,7 +280,7 @@ class _FaqItem extends StatelessWidget {
                 color: colors.onSurface,
               ),
             ),
-            iconColor: const Color(0xFF1E3A8A),
+            iconColor: colors.primary,
             collapsedIconColor: colors.onSurfaceVariant,
             children: [
               Align(

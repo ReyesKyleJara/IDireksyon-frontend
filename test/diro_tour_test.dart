@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:idireksyon_frontend/core/auth/auth_service.dart';
+import 'package:idireksyon_frontend/core/theme/app_theme.dart';
 import 'package:idireksyon_frontend/features/home/home_tutorial.dart';
 import 'package:idireksyon_frontend/features/roadmap/build_roadmap_screen.dart';
 import 'package:idireksyon_frontend/features/tutorial/diro_tour.dart';
@@ -17,6 +18,7 @@ import 'package:idireksyon_frontend/features/home/home_screen.dart';
 import 'package:idireksyon_frontend/features/shell/resident_app_shell.dart';
 import 'package:idireksyon_frontend/features/roadmap/id_journey.dart';
 import 'package:idireksyon_frontend/features/tutorial/tutorial_spotlight.dart';
+import 'package:idireksyon_frontend/features/tutorial/tutorial_card.dart';
 
 import 'fixtures/roadmap_auth.dart';
 
@@ -72,16 +74,54 @@ void main() {
             ..user = {'id': 1, 'name': 'Resident'};
       addTearDown(() => AuthService.instance = previous);
       final existing = IdJourney(targetIds: ['Existing goal']);
+      final platform = tester.platformDispatcher;
+      platform.platformBrightnessTestValue = Brightness.light;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
       await tester.pumpWidget(
-        MaterialApp(home: ResidentAppShell(journeys: [existing])),
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          home: ResidentAppShell(journeys: [existing]),
+        ),
       );
       await settleTour(tester);
       final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
       expect(home.tutorial?.active, isFalse);
       expect(find.textContaining('tutorial of the Home page'), findsOneWidget);
+      final dialog = find.byType(AlertDialog);
+      expect(
+        tester.widget<AlertDialog>(dialog).backgroundColor,
+        AppTheme.lightTheme.colorScheme.surface,
+      );
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await settleTour(tester);
+      final dark = AppTheme.darkTheme.colorScheme;
+      expect(tester.widget<AlertDialog>(dialog).backgroundColor, dark.surface);
+      expect(
+        tester.widget<AlertDialog>(dialog).contentTextStyle?.color,
+        dark.onSurface,
+      );
+      final start = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Start tutorial'),
+      );
+      expect(start.style?.backgroundColor?.resolve({}), dark.primary);
+      expect(start.style?.foregroundColor?.resolve({}), dark.onPrimary);
       await tester.tap(find.text('Start tutorial'));
       await settleTour(tester);
       expect(home.tutorial?.active, isTrue);
+      final card = find
+          .descendant(
+            of: find.byType(TutorialCard),
+            matching: find.bySubtype<Material>(),
+          )
+          .first;
+      expect(tester.widget<Material>(card).color, dark.surface);
+      platform.platformBrightnessTestValue = Brightness.light;
+      await settleTour(tester);
+      expect(
+        tester.widget<Material>(card).color,
+        AppTheme.lightTheme.colorScheme.surface,
+      );
       for (var i = 0; i < 4; i++) {
         await home.tutorial!.advance();
       }
@@ -442,6 +482,7 @@ void main() {
       addTearDown(tour.dispose);
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.darkTheme,
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
@@ -470,6 +511,12 @@ void main() {
       );
       await tester.tap(find.text('Open practice'));
       await settleTour(tester);
+      final search = tester.widget<TextField>(find.byType(TextField));
+      expect(
+        search.decoration?.fillColor,
+        AppTheme.darkTheme.colorScheme.surface,
+      );
+      expect(search.style?.color, AppTheme.darkTheme.colorScheme.onSurface);
       await tester.tap(find.text('Another ID'), warnIfMissed: false);
       await tester.pump();
       expect(tour.current?.id, 'passport');

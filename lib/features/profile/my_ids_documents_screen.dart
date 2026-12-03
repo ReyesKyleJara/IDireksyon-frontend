@@ -190,7 +190,7 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
                                 borderRadius: BorderRadius.circular(26),
                               ),
                               textStyle: const TextStyle(
-                                fontFamily: 'Google Sans',
+                                fontFamily: AppTheme.fontFamily,
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),

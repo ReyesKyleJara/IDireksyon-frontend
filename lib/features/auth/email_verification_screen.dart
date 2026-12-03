@@ -198,7 +198,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
               style: TextButton.styleFrom(
                 foregroundColor: AppTheme.primaryBlue,
                 textStyle: const TextStyle(
-                  fontFamily: 'Google Sans',
+                  fontFamily: AppTheme.fontFamily,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),

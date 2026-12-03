@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:idireksyon_frontend/core/auth/auth_service.dart';
+import 'package:idireksyon_frontend/core/theme/app_theme.dart';
 import 'package:idireksyon_frontend/features/home/home_screen.dart';
 import 'package:idireksyon_frontend/features/home/home_tutorial.dart';
 import 'package:idireksyon_frontend/features/profile/help_faq_screen.dart';
@@ -148,6 +149,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, 'home');
   });
+
+  for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+    testWidgets('Help & FAQs uses the ${theme.brightness.name} palette', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const HelpFaqScreen(
+            canRestartTutorial: true,
+            canRestartJourneyTutorial: true,
+            canRestartDirectoryTutorial: true,
+            canRestartProfileTutorial: true,
+          ),
+        ),
+      );
+
+      final colors = theme.colorScheme;
+      for (final page in ['Home', 'ID Journey', 'Directory', 'Profile']) {
+        final label = find.text('Restart $page tutorial');
+        final button = tester
+            .element(label)
+            .findAncestorWidgetOfExactType<Material>();
+        expect(button?.color, colors.surfaceContainerHigh);
+        expect(tester.widget<Text>(label).style?.color, colors.primary);
+      }
+      final replay = find.byIcon(Icons.replay_rounded).first;
+      final iconTile = tester
+          .element(replay)
+          .findAncestorWidgetOfExactType<Container>();
+      expect(
+        (iconTile?.decoration as BoxDecoration).color,
+        colors.primaryContainer,
+      );
+      expect(tester.widget<Icon>(replay).color, colors.onPrimaryContainer);
+
+      await tester.tap(find.text('What is IDireksyon?'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ExpansionTile>(find.byType(ExpansionTile).first)
+            .iconColor,
+        colors.primary,
+      );
+      final notice = find.textContaining('IDireksyon is an academic project');
+      final panel = tester
+          .element(notice)
+          .findAncestorWidgetOfExactType<Container>();
+      expect(
+        (panel?.decoration as BoxDecoration).color,
+        colors.surfaceContainerHigh,
+      );
+      expect(tester.widget<Text>(notice).style?.color, colors.onSurfaceVariant);
+    });
+  }
 
   testWidgets('Help & FAQs can request the Journey tutorial', (tester) async {
     String? result;

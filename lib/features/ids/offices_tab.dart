@@ -371,7 +371,7 @@ class _OfficesTabState extends State<OfficesTab> {
                         ),
                         minimumSize: const Size(0, 46),
                         textStyle: const TextStyle(
-                          fontFamily: 'Google Sans',
+                          fontFamily: AppTheme.fontFamily,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -394,7 +394,7 @@ class _OfficesTabState extends State<OfficesTab> {
                         ),
                         minimumSize: const Size(0, 46),
                         textStyle: const TextStyle(
-                          fontFamily: 'Google Sans',
+                          fontFamily: AppTheme.fontFamily,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),

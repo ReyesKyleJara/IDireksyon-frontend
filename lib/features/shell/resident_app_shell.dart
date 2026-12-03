@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_motion.dart';
 import '../../core/auth/auth_service.dart';
 
@@ -199,15 +200,20 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       if (ModalRoute.of(context)?.isCurrent != true) return;
       final accepted = await showDialog<bool>(
         context: context,
-        builder: (context) => Theme(
-          data: tutorialTheme(context),
-          child: AlertDialog(
-            backgroundColor: Colors.white,
+        builder: (context) {
+          final theme = Theme.of(context);
+          final colors = theme.colorScheme;
+          return AlertDialog(
+            backgroundColor: colors.surface,
             surfaceTintColor: Colors.transparent,
             elevation: 10,
-            shadowColor: const Color(0x4D103765),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+            shadowColor: colors.shadow.withValues(alpha: .3),
+            shape: AppTheme.cardShape(colors),
+            titleTextStyle: theme.textTheme.headlineSmall?.copyWith(
+              color: colors.onSurface,
+            ),
+            contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface,
             ),
             title: Row(
               children: [
@@ -226,18 +232,18 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             ),
             actions: [
               OutlinedButton(
-                style: tutorialButtonStyle(),
+                style: tutorialButtonStyle(colors),
                 onPressed: () => Navigator.pop(context, false),
                 child: const Text('Not now'),
               ),
               FilledButton(
-                style: tutorialButtonStyle(primary: true),
+                style: tutorialButtonStyle(colors, primary: true),
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text('Start tutorial'),
               ),
             ],
-          ),
-        ),
+          );
+        },
       );
       await prefs.setBool(key, true);
       if (!mounted ||

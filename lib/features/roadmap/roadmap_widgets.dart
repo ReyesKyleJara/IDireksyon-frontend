@@ -1510,7 +1510,7 @@ ButtonStyle roadmapPrimaryButtonStyle(BuildContext context) {
     disabledBackgroundColor: colors.surfaceContainerHigh,
     disabledForegroundColor: colors.onSurfaceVariant,
     textStyle: const TextStyle(
-      fontFamily: 'Google Sans',
+      fontFamily: AppTheme.fontFamily,
       fontSize: 14,
       fontWeight: FontWeight.w700,
     ),

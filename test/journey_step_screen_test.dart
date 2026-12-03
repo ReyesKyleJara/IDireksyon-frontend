@@ -14,8 +14,10 @@ import 'fixtures/roadmap_auth.dart';
 
 void main() {
   setUpAll(() async {
-    final font = FontLoader('Google Sans')
-      ..addFont(rootBundle.load('assets/fonts/GoogleSans-Regular.woff2'));
+    final font = FontLoader(AppTheme.fontFamily);
+    for (final style in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+      font.addFont(rootBundle.load('assets/fonts/Poppins-$style.ttf'));
+    }
     await font.load();
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));

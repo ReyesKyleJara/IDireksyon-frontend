@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Shared layout for the in-app legal screens, built from the same pieces as
-/// About (soft-blue intro, icon tiles) and Profile (uppercase headings,
-/// grouped cards).
+/// Shared layout for the in-app legal screens.
 class LegalPage extends StatelessWidget {
   const LegalPage({
     super.key,
@@ -22,9 +20,6 @@ class LegalPage extends StatelessWidget {
   final List<String> introBody;
   final List<LegalGroup> groups;
   final bool isModal;
-
-  static const _navy = Color(0xFF1E3A8A);
-  static const _softBlue = Color(0xFFE7EEF8);
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +62,7 @@ class LegalPage extends StatelessWidget {
               style: TextStyle(fontSize: 14, height: 1.5, color: muted),
             ),
             const SizedBox(height: 24),
-            _intro(),
+            _intro(colors),
             for (final group in groups) ...[
               _heading(group.title, muted),
               _card(colors, group.sections),
@@ -84,34 +79,34 @@ class LegalPage extends StatelessWidget {
     );
   }
 
-  Widget _intro() {
+  Widget _intro(ColorScheme colors) {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: _softBlue,
+        color: colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(introIcon, color: _navy, size: 31),
+          Icon(introIcon, color: colors.primary, size: 31),
           const SizedBox(height: 15),
           Text(
             introTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF182D50),
+              color: colors.onSurface,
             ),
           ),
           for (final paragraph in introBody) ...[
             const SizedBox(height: 9),
             Text(
               paragraph,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.55,
-                color: Color(0xFF405673),
+                color: colors.onSurfaceVariant,
               ),
             ),
           ],
@@ -171,10 +166,14 @@ class LegalPage extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: _softBlue,
+                  color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(section.icon, color: _navy, size: 19),
+                child: Icon(
+                  section.icon,
+                  color: colors.onPrimaryContainer,
+                  size: 19,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

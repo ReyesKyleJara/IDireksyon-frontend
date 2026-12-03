@@ -50,7 +50,7 @@ class AccountFormPage extends StatelessWidget {
     minimumSize: const Size.fromHeight(48),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     textStyle: const TextStyle(
-      fontFamily: 'Google Sans',
+      fontFamily: AppTheme.fontFamily,
       fontSize: 14,
       fontWeight: FontWeight.w700,
     ),

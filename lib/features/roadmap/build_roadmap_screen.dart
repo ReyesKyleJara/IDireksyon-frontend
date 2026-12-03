@@ -344,6 +344,7 @@ class _SearchHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final noBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide.none,
@@ -355,21 +356,27 @@ class _SearchHeader extends StatelessWidget {
       child: TextField(
         controller: controller,
         onChanged: onChanged,
-        style: const TextStyle(color: AppTheme.navy, fontSize: 14),
-        cursorColor: AppTheme.primaryBlue,
+        style: TextStyle(color: colors.onSurface, fontSize: 14),
+        cursorColor: colors.primary,
         decoration: InputDecoration(
           hintText: 'Search IDs or documents',
-          hintStyle: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 14),
-          prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.navy),
+          hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 14),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: colors.onSurfaceVariant,
+          ),
           suffixIcon: hasText
               ? IconButton(
                   tooltip: 'Clear search',
                   onPressed: onClear,
-                  icon: const Icon(Icons.close_rounded, color: AppTheme.navy),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    color: colors.onSurfaceVariant,
+                  ),
                 )
               : null,
           filled: true,
-          fillColor: Colors.white,
+          fillColor: colors.surface,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 13),
           border: noBorder,

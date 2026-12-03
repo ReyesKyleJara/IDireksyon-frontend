@@ -181,7 +181,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
               const Text(
                 'This requirement is already added to My IDs & Docs. Unchecking it only removes it from this application’s checklist.',
                 style: TextStyle(
-                  fontFamily: 'Google Sans',
+                  fontFamily: AppTheme.fontFamily,
                   fontSize: 12,
                   height: 1.4,
                   color: AppTheme.primaryBlue,
@@ -192,7 +192,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
             Text(
               'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Docs stay saved.',
               style: const TextStyle(
-                fontFamily: 'Google Sans',
+                fontFamily: AppTheme.fontFamily,
                 fontSize: 12,
                 height: 1.4,
                 color: Color(0xFF607089),

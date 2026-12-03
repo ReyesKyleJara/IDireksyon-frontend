@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
+
 class AuthFeatureBubble extends StatelessWidget {
   const AuthFeatureBubble({
     super.key,
@@ -15,7 +17,7 @@ class AuthFeatureBubble extends StatelessWidget {
     inherit: false,
     letterSpacing: 0,
     wordSpacing: 0,
-    fontFamily: 'Google Sans',
+    fontFamily: AppTheme.fontFamily,
     fontSize: 13,
     height: 1.35,
     fontWeight: FontWeight.w600,

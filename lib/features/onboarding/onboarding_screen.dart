@@ -402,7 +402,7 @@ class _SlideCopy extends StatelessWidget {
         Text(
           slide.title,
           style: const TextStyle(
-            fontFamily: 'Bricolage Grotesque',
+            fontFamily: AppTheme.fontFamily,
             fontSize: 30,
             height: 1.1,
             letterSpacing: -.4,

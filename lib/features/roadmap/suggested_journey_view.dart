@@ -433,7 +433,7 @@ class JourneyResolutionCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   textStyle: const TextStyle(
-                    fontFamily: 'Google Sans',
+                    fontFamily: AppTheme.fontFamily,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),

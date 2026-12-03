@@ -57,7 +57,7 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
                     'You’re all set',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'Bricolage Grotesque',
+                      fontFamily: AppTheme.fontFamily,
                       fontSize: 24,
                       height: 1.2,
                       fontWeight: FontWeight.w800,

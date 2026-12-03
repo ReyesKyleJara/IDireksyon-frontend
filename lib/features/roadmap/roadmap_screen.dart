@@ -227,7 +227,7 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                               Flexible(
                                 child: Text(
                                   'Build My ID Journey',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                  style: TextStyle(fontWeight: FontWeight.w600),
                                 ),
                               ),
                               SizedBox(width: 10),

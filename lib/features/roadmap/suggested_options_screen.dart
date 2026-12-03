@@ -1772,7 +1772,7 @@ class SuggestedOptionCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   textStyle: const TextStyle(
-                    fontFamily: 'Google Sans',
+                    fontFamily: AppTheme.fontFamily,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),

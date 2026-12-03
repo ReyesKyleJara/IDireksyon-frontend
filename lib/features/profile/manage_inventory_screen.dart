@@ -396,7 +396,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                               duration: const Duration(milliseconds: 240),
                               curve: Curves.easeInOut,
                               style: TextStyle(
-                                fontFamily: 'Google Sans',
+                                fontFamily: AppTheme.fontFamily,
                                 color: _tab == tab
                                     ? Colors.white
                                     : colors.brightness == Brightness.dark
