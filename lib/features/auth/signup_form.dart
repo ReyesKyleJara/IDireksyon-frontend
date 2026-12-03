@@ -39,6 +39,7 @@ class _SignupFormState
       TextEditingController();
   final _confirmation =
       TextEditingController();
+  final _confirmationFocus = FocusNode();
   final _passwordToggleFocus = FocusNode(canRequestFocus: false);
   final _confirmationToggleFocus = FocusNode(canRequestFocus: false);
 
@@ -67,6 +68,7 @@ class _SignupFormState
     _contact.dispose();
     _password.dispose();
     _confirmation.dispose();
+    _confirmationFocus.dispose();
     _passwordToggleFocus.dispose();
     _confirmationToggleFocus.dispose();
 
@@ -287,6 +289,7 @@ class _SignupFormState
           TextFormField(
             key: fieldKey,
             controller: controller,
+            focusNode: label == 'Confirm Password' ? _confirmationFocus : null,
             readOnly: _submitting,
             obscureText:
                 secret && !showSecret,
@@ -303,8 +306,10 @@ class _SignupFormState
             onFieldSubmitted:
                 label ==
                         'Confirm Password'
-                    ? (_) => _submit()
-                    : null,
+                    ? (_) => FocusScope.of(context).unfocus()
+                    : label == 'Password'
+                        ? (_) => _confirmationFocus.requestFocus()
+                        : null,
             validator: validator,
             style:
                 const TextStyle(

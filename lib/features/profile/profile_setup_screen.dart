@@ -219,6 +219,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
     final picked = await showDatePicker(
       context: context,
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
       initialDate: initialDate,
       firstDate: DateTime(1900),
       lastDate: lastDate,

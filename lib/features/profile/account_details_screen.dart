@@ -142,6 +142,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
       initialDate: _birthDate ?? DateTime(now.year - 18, now.month, now.day),
       firstDate: DateTime(1900),
       // A birthday has to be before today, the same rule as profile setup.

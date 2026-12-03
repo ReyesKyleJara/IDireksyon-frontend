@@ -180,6 +180,21 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('keyboard Done does not submit or lock the password', (tester) async {
+      await open(tester);
+      await tester.enterText(fields.at(1), 'Password123!');
+      await tester.enterText(fields.at(2), 'Password123!');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(requests, isEmpty);
+      expect(input(tester, 1).readOnly, isFalse);
+      await tester.tap(fields.at(1));
+      await tester.pump();
+      tester.testTextInput.enterText('Changed123!');
+      await tester.pump();
+      expect(input(tester, 1).controller!.text, 'Changed123!');
+    });
+
     testWidgets('show/hide changes only its own field and keeps the text', (
       tester,
     ) async {
