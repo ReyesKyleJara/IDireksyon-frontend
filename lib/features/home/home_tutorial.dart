@@ -12,7 +12,10 @@ class HomeTutorial extends ChangeNotifier {
 
   Future<void> startIfNeeded() async {
     final prefs = await SharedPreferences.getInstance();
-    if (!_disposed && !(prefs.getBool(_key) ?? false)) start();
+    if (!_disposed && !(prefs.getBool(_key) ?? false)) {
+      await prefs.setBool(_key, true);
+      if (!_disposed) start();
+    }
   }
 
   void start() {
@@ -51,6 +54,66 @@ class HomeTutorialOverlay extends StatefulWidget {
   State<HomeTutorialOverlay> createState() => _HomeTutorialOverlayState();
 }
 
+/// Explains a destination while leaving its own back button available.
+class HomeTutorialPage extends StatelessWidget {
+  const HomeTutorialPage({
+    super.key,
+    required this.child,
+    required this.message,
+  });
+
+  final Widget child;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fill(child: child),
+      Positioned(
+        left: 16,
+        right: 16,
+        bottom: 16,
+        child: SafeArea(
+          child: Card(
+            color: Theme.of(context).colorScheme.primaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Image.asset(
+                    'assets/onboarding pictures/mascot-guide-cutout.png',
+                    width: 48,
+                    height: 48,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Diro',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$message Tap the back button to continue the Home tutorial.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 class _HomeTutorialOverlayState extends State<HomeTutorialOverlay> {
   Rect? _target;
   final _overlayKey = GlobalKey();
@@ -84,7 +147,7 @@ class _HomeTutorialOverlayState extends State<HomeTutorialOverlay> {
   }
 
   static const _messages = [
-    'Welcome! Your Home page shows your ID journey, quick actions, and recommendations. Tap this button to start or continue your journey, then come back here.',
+    'Welcome! Your Home page shows your ID journey, quick actions, and recommendations. Tap this button to see the list of IDs, then return here.',
     'Quick actions give you shortcuts. Tap My IDs & Docs to see what you have, then return here.',
     'Tap Office Finder to explore government offices and locations, then return here.',
     'Recommended for you suggests IDs based on your available information. Tap View all to explore the directory, then return here to finish.',

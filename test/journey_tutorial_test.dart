@@ -16,6 +16,17 @@ IdJourney journey({bool completed = false}) => IdJourney.fromJson({
 });
 
 void main() {
+  test('an interrupted journey tutorial does not automatically restart', () async {
+    SharedPreferences.setMockInitialValues({});
+    final first = JourneyTutorial('interrupted');
+    await first.startIfNeeded();
+    expect(first.active, isTrue);
+    first.dispose();
+    final later = JourneyTutorial('interrupted');
+    await later.startIfNeeded();
+    expect(later.active, isFalse);
+    later.dispose();
+  });
   test(
     'resume and skip are stored separately from the Home tutorial',
     () async {

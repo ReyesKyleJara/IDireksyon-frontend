@@ -99,15 +99,23 @@ class HomeScreen extends StatelessWidget {
                           }
                           await _open(
                             context,
-                            Scaffold(
-                              appBar: AppBar(
-                                title: const Text('My ID Journey'),
-                              ),
-                              body: ActiveJourneyScreen(
-                                journeys: journeys,
-                                initialJourney: journey,
-                              ),
-                            ),
+                            tutorial?.step == 0
+                                ? HomeTutorialPage(
+                                    message: 'Here you can see the IDs and documents available for a journey.',
+                                    child: BuildRoadmapScreen(
+                                      existingJourneys: journeys,
+                                      homeTutorialPreview: true,
+                                    ),
+                                  )
+                                : Scaffold(
+                                    appBar: AppBar(
+                                      title: const Text('My ID Journey'),
+                                    ),
+                                    body: ActiveJourneyScreen(
+                                      journeys: journeys,
+                                      initialJourney: journey,
+                                    ),
+                                  ),
                           );
                           if (tutorial?.step == 0) await tutorial?.advance();
                         },
@@ -156,7 +164,10 @@ class HomeScreen extends StatelessWidget {
                         if (tutorial?.step == 3) {
                           await _open(
                             context,
-                            Scaffold(body: const IdsScreen(showBack: true)),
+                            const HomeTutorialPage(
+                              message: 'The directory lists IDs and documents you can explore, including their requirements and details.',
+                              child: Scaffold(body: IdsScreen(showBack: true)),
+                            ),
                           );
                           if (tutorial?.step == 3) await tutorial?.advance();
                         } else {
@@ -354,7 +365,17 @@ class HomeScreen extends StatelessWidget {
                           onPressed: () async {
                             await _open(
                               context,
-                              BuildRoadmapScreen(existingJourneys: journeys),
+                              tutorial?.step == 0
+                                  ? HomeTutorialPage(
+                                      message: 'Here you can see the IDs and documents available for a journey.',
+                                      child: BuildRoadmapScreen(
+                                        existingJourneys: journeys,
+                                        homeTutorialPreview: true,
+                                      ),
+                                    )
+                                  : BuildRoadmapScreen(
+                                      existingJourneys: journeys,
+                                    ),
                             );
                             if (tutorial?.step == 0) await tutorial?.advance();
                           },
@@ -405,8 +426,14 @@ class HomeScreen extends StatelessWidget {
                 await Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        MyIdsDocumentsScreen(onOpenJourneys: onOpenJourneys),
+                    builder: (_) => tutorial?.step == 1
+                        ? HomeTutorialPage(
+                            message: 'My IDs & Documents shows what you have and lets you update your saved inventory.',
+                            child: MyIdsDocumentsScreen(
+                              onOpenJourneys: onOpenJourneys,
+                            ),
+                          )
+                        : MyIdsDocumentsScreen(onOpenJourneys: onOpenJourneys),
                   ),
                 );
                 if (tutorial?.step == 1) await tutorial?.advance();
@@ -424,7 +451,14 @@ class HomeScreen extends StatelessWidget {
             : () async {
                 await Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const OfficeFinderScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => tutorial?.step == 2
+                        ? const HomeTutorialPage(
+                            message: 'Office Finder helps you find government offices and their locations.',
+                            child: OfficeFinderScreen(),
+                          )
+                        : const OfficeFinderScreen(),
+                  ),
                 );
                 if (tutorial?.step == 2) await tutorial?.advance();
               },

@@ -134,7 +134,9 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     _journeyTutorial = account == null
         ? null
         : (JourneyTutorial(account)..addListener(_journeyTutorialChanged));
-    if (_tutorial != null) unawaited(_tutorial!.startIfNeeded());
+    if (_tutorial != null && _auth.isRegistrationSession) {
+      unawaited(_tutorial!.startIfNeeded());
+    }
   }
 
   void _journeyTutorialChanged() {
@@ -142,7 +144,8 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   }
 
   void _startJourneyTutorialIfNeeded() {
-    if (_journeyTutorialChecked || _journeyTutorial == null || _loading) return;
+    if (_journeyTutorialChecked || _journeyTutorial == null || _loading ||
+        !_auth.isRegistrationSession) return;
     _journeyTutorialChecked = true;
     unawaited(_journeyTutorial!.startIfNeeded());
   }

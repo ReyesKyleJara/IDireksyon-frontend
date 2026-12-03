@@ -52,6 +52,8 @@ class AuthService extends ChangeNotifier {
   String? token;
   int inventoryRevision = 0;
   int preparationRevision = 0;
+  // Automatic walkthroughs belong only to the current registration session.
+  bool isRegistrationSession = false;
   Map<String, dynamic>? _user;
 
   Map<String, dynamic>? get user => _user;
@@ -67,6 +69,7 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<String> startupRoute() async {
+    isRegistrationSession = false;
     final saved = await sessionStore.read();
     if (saved != null) {
       if (!DateTime.now().toUtc().isBefore(saved.expiresAt)) {
@@ -138,6 +141,7 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> _clearSession() async {
+    isRegistrationSession = false;
     final account = offlineAccount;
     // Invalidate in-flight downloads before any asynchronous cleanup begins.
     token = null;
@@ -446,6 +450,7 @@ class AuthService extends ChangeNotifier {
         'Could not save your session securely. Please try again.',
       );
     }
+    isRegistrationSession = path == 'register';
     _expiresAt = expiresAt;
     token = newToken;
     user = newUser;

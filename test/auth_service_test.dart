@@ -20,17 +20,20 @@ void main() {
     auth.addListener(() => names.add(auth.user?['name'] as String?));
 
     await auth.login('kai@example.com', 'password123');
+    expect(auth.isRegistrationSession, isFalse);
     await auth.register(
       emailVerificationToken: 'test-proof',
       contact: 'kai@example.com', usePhone: false,
       password: 'password123', confirmation: 'password123', accepted: true,
     );
+    expect(auth.isRegistrationSession, isTrue);
     await auth.saveProfileSetup(
       name: 'Kai', dateOfBirth: '2000-01-01', barangayId: 1,
       governmentIdIds: [], documentIds: [],
     );
     await auth.updateAccount(name: 'Kyle', contact: 'kai@example.com', usePhone: false);
     await auth.logout();
+    expect(auth.isRegistrationSession, isFalse);
 
     expect(names, ['login', 'register', 'profile-setup', 'account', null]);
     expect(auth.token, isNull);

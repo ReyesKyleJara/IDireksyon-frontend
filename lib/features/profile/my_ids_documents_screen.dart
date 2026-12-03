@@ -4,6 +4,7 @@ import '../../core/auth/auth_service.dart';
 import '../../core/api_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/catalog_image.dart';
+import '../../core/widgets/page_header.dart';
 import '../home/diro_poses.dart';
 import '../home/home_art.dart';
 import '../roadmap/roadmap_widgets.dart';
@@ -149,108 +150,107 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          leading: IconButton(
-            tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_rounded),
-            onPressed: () => Navigator.of(context).pop(_changed),
-          ),
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(_error!, textAlign: TextAlign.center),
-                    ),
-                    TextButton(
-                      onPressed: _load,
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
-                children: [
-                  const Text(
-                    'My IDs & Documents',
-                    style: TextStyle(
-                      fontSize: 27,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  _banner(),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _edit,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(54),
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      elevation: 1,
-                    ),
-                    icon: Icon(
-                      _ownedKeys.isEmpty
-                          ? Icons.add_rounded
-                          : Icons.edit_outlined,
-                    ),
-                    label: Text(
-                      _ownedKeys.isEmpty
-                          ? 'Add IDs & Documents'
-                          : 'Edit IDs & Documents',
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  if (_showJourneyNotice && widget.onOpenJourneys != null) ...[
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const BackPageHeader('My IDs & Documents'),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null
+                    ? Center(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
-                              'Your saved ID journeys may need review. Open a journey and use its options to refresh requirements with your updated IDs and documents.',
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Text(_error!, textAlign: TextAlign.center),
                             ),
-                            const SizedBox(height: 8),
                             TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pop(_changed);
-                                widget.onOpenJourneys!();
-                              },
-                              child: const Text('Open ID Journey'),
+                              onPressed: _load,
+                              child: const Text('Try again'),
                             ),
                           ],
                         ),
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+                        children: [
+                          _banner(),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: _edit,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(54),
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primary,
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimary,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              elevation: 1,
+                            ),
+                            icon: Icon(
+                              _ownedKeys.isEmpty
+                                  ? Icons.add_rounded
+                                  : Icons.edit_outlined,
+                            ),
+                            label: Text(
+                              _ownedKeys.isEmpty
+                                  ? 'Add IDs & Documents'
+                                  : 'Edit IDs & Documents',
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          if (_showJourneyNotice &&
+                              widget.onOpenJourneys != null) ...[
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Your saved ID journeys may need review. Open a journey and use its options to refresh requirements with your updated IDs and documents.',
+                                    ),
+                                    const SizedBox(height: 8),
+                                    TextButton(
+                                      onPressed: () {
+                                        Navigator.of(context).pop(_changed);
+                                        widget.onOpenJourneys!();
+                                      },
+                                      child: const Text('Open ID Journey'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          if (_ownedKeys.isEmpty)
+                            const Text(
+                              'You haven’t added any IDs or documents yet.',
+                            )
+                          else ...[
+                            _section('IDs', _ids, document: false),
+                            const SizedBox(height: 20),
+                            _section('Documents', _documents, document: true),
+                          ],
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (_ownedKeys.isEmpty)
-                    const Text('You haven’t added any IDs or documents yet.')
-                  else ...[
-                    _section('IDs', _ids, document: false),
-                    const SizedBox(height: 20),
-                    _section('Documents', _documents, document: true),
-                  ],
-                ],
               ),
+            ],
+          ),
+        ),
       ),
     );
   }

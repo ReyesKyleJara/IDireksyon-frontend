@@ -14,6 +14,8 @@ class JourneyTutorial extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     if (disposed) return;
     if (prefs.getBool(_resumeKey) == true || prefs.getBool(_doneKey) != true) {
+      await prefs.setBool(_doneKey, true);
+      if (disposed) return;
       start();
     }
   }

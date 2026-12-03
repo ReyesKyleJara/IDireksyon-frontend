@@ -19,10 +19,12 @@ class BuildRoadmapScreen extends StatefulWidget {
     this.existingJourneys = const [],
     this.loadIds,
     this.tutorial,
+    this.homeTutorialPreview = false,
   });
   final List<IdJourney> existingJourneys;
   final Future<List<GovernmentIdDetails>> Function()? loadIds;
   final JourneyTutorial? tutorial;
+  final bool homeTutorialPreview;
 
   @override
   State<BuildRoadmapScreen> createState() => _BuildRoadmapScreenState();
@@ -117,57 +119,64 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
       ),
       body: SafeArea(
         bottom: false,
-        child: FutureBuilder<List<GovernmentIdDetails>>(
-          future: _catalog,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const PageSkeleton(
-                label: 'Loading ID options',
-                layout: SkeletonLayout.roadmapSelection,
-              );
-            }
-            if (snapshot.hasError) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Unable to load ID journey candidates.'),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _catalog = _loadCandidates();
-                      }),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              );
-            }
-            final records = snapshot.data ?? [];
-            final selected = [
-              for (final key in _selected)
-                ...records.where((r) => (r.recordType, r.id) == key),
-            ];
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.tutorial?.active == true)
-                  JourneyTutorialBanner(
-                    tutorial: widget.tutorial!,
-                    message: records.isEmpty
-                        ? 'There are no available goals right now. Try again later or skip this tutorial.'
-                        : 'Choose the ID or document you want to get, then tap Continue. You can select more than one.',
-                  ),
-                Expanded(child: _body(context, records)),
-                _ContinueBar(
-                  selected: selected,
-                  onClear: () => setState(_selected.clear),
-                  onContinue: selected.isEmpty
-                      ? null
-                      : () => _continue(selected),
-                ),
-              ],
-            );
-          },
+        child: Column(
+          children: [
+            Expanded(
+              child: FutureBuilder<List<GovernmentIdDetails>>(
+                future: _catalog,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const PageSkeleton(
+                      label: 'Loading ID options',
+                      layout: SkeletonLayout.roadmapSelection,
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Unable to load ID journey candidates.'),
+                          TextButton(
+                            onPressed: () => setState(() {
+                              _catalog = _loadCandidates();
+                            }),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final records = snapshot.data ?? [];
+                  final selected = [
+                    for (final key in _selected)
+                      ...records.where((r) => (r.recordType, r.id) == key),
+                  ];
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.tutorial?.active == true)
+                        JourneyTutorialBanner(
+                          tutorial: widget.tutorial!,
+                          message: records.isEmpty
+                              ? 'There are no available goals right now. Try again later or skip this tutorial.'
+                              : 'Choose the ID or document you want to get, then tap Continue. You can select more than one.',
+                        ),
+                      Expanded(child: _body(context, records)),
+                      if (!widget.homeTutorialPreview)
+                        _ContinueBar(
+                          selected: selected,
+                          onClear: () => setState(_selected.clear),
+                          onContinue: selected.isEmpty
+                              ? null
+                              : () => _continue(selected),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -216,10 +225,12 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
       child: _TargetRow(
         record: record,
         selected: _selected.contains((record.recordType, record.id)),
-        onTap: () => setState(() {
-          final key = (record.recordType, record.id);
-          if (!_selected.remove(key)) _selected.add(key);
-        }),
+        onTap: widget.homeTutorialPreview
+            ? null
+            : () => setState(() {
+                final key = (record.recordType, record.id);
+                if (!_selected.remove(key)) _selected.add(key);
+              }),
       ),
     );
 
@@ -480,7 +491,7 @@ class _TargetRow extends StatelessWidget {
   });
   final GovernmentIdDetails record;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

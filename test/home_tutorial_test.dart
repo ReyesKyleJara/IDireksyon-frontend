@@ -11,6 +11,17 @@ import 'package:idireksyon_frontend/features/home/home_tutorial.dart';
 import 'package:idireksyon_frontend/features/profile/help_faq_screen.dart';
 
 void main() {
+  test('an interrupted automatic tutorial does not start again', () async {
+    SharedPreferences.setMockInitialValues({});
+    final first = HomeTutorial('interrupted');
+    await first.startIfNeeded();
+    expect(first.active, isTrue);
+    first.dispose();
+    final later = HomeTutorial('interrupted');
+    await later.startIfNeeded();
+    expect(later.active, isFalse);
+    later.dispose();
+  });
   test('completed tutorial stays complete and can be restarted', () async {
     SharedPreferences.setMockInitialValues({});
     final tutorial = HomeTutorial('account');
@@ -58,7 +69,11 @@ void main() {
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(tutorial.step, 0);
-    await tester.pageBack();
+    expect(
+      find.textContaining('Tap the back button to continue the Home tutorial'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(tutorial.step, 1);
     expect(find.textContaining('Step 2 of 4'), findsOneWidget);
@@ -67,6 +82,8 @@ void main() {
     await tester.tap(find.text('My IDs & Docs'));
     await tester.pumpAndSettle();
     expect(tutorial.step, 1);
+    expect(find.textContaining('shows what you have'), findsOneWidget);
+    expect(find.textContaining('Tap the back button'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(tutorial.step, 2);
@@ -74,6 +91,11 @@ void main() {
     await tester.tap(find.text('Office Finder'));
     await tester.pumpAndSettle();
     expect(tutorial.step, 2);
+    expect(
+      find.textContaining('helps you find government offices'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Tap the back button'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(tutorial.step, 3);
@@ -81,6 +103,11 @@ void main() {
     await tester.tap(find.text('View all'));
     await tester.pumpAndSettle();
     expect(tutorial.step, 3);
+    expect(
+      find.textContaining('directory lists IDs and documents'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Tap the back button'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(tutorial.active, isFalse);
