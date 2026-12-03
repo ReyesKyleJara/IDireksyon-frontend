@@ -108,7 +108,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
         for (var i = 0; i < initialCount && plan.savedChoices.isNotEmpty; i++) {
           final key = plan.savedChoices.first['key'];
           if (key is! String) {
-            throw const FormatException('Invalid roadmap choice');
+            throw const FormatException('Invalid Journey choice');
           }
           plan = await _auth.roadmapPlan(
             widget.targetIds,
@@ -271,7 +271,7 @@ class _RoadmapPlanPanelState extends State<RoadmapPlanPanel> {
             );
             if (mounted) await _reload();
           },
-          child: const Text('Manage Inventory'),
+          child: const Text('Manage My IDs & Docs'),
         ),
     ],
   );
@@ -340,8 +340,8 @@ class RoadmapPlanView extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
-                          '${row['name']}: ${row['status'] == 'missing' && row['resolution'] == 'reference_only' ? 'Not in Inventory — reference prerequisite. ${row['message']}' : switch (row['status']) {
-                                  'satisfied' => 'Already in Inventory',
+                          '${row['name']}: ${row['status'] == 'missing' && row['resolution'] == 'reference_only' ? 'Not in My IDs & Docs — reference prerequisite. ${row['message']}' : switch (row['status']) {
+                                  'satisfied' => 'Already in My IDs & Docs',
                                   'missing' => 'Missing — must come first',
                                   _ => 'Needs manual confirmation',
                                 }}${row['condition'] == null ? '' : '\nApplies when: ${row['condition']}'}',

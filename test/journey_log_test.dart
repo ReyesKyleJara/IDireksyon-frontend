@@ -38,7 +38,7 @@ void main() {
   tearDown(() => AuthService.instance = previousAuth);
 
   for (final acquired in [true, false]) {
-    testWidgets('old completed journey inventory review acquired=$acquired', (
+    testWidgets('old completed journey My IDs & Docs review acquired=$acquired', (
       tester,
     ) async {
       final old = {
@@ -71,7 +71,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Have you received Passport?'), findsOneWidget);
       await tester.tap(
-        find.text(acquired ? 'Yes, add to Inventory' : 'Not yet'),
+        find.text(acquired ? 'Yes, add to My IDs & Docs' : 'Not yet'),
       );
       await tester.pumpAndSettle();
       expect(sent, {'step_identity': 'government_id:1', 'acquired': acquired});
@@ -200,7 +200,7 @@ void main() {
   });
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('empty roadmap has tabs at text scale $scale', (tester) async {
+    testWidgets('empty Journey has tabs at text scale $scale', (tester) async {
       tester.view.physicalSize = const Size(320, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);

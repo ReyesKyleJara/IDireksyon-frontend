@@ -63,7 +63,7 @@ void main() {
         expect(find.text('Overall Progress'), findsOneWidget);
         expect(find.text('0 of 1 completed'), findsOneWidget);
         expect(find.text('Minimize progress'), findsNothing);
-        expect(find.text('Manage Inventory'), findsNothing);
+        expect(find.text('Manage My IDs & Docs'), findsNothing);
         expect(find.text('Birth Certificate'), findsNothing);
         await tester.ensureVisible(find.text('Philippine Passport').last);
         await tester.pumpAndSettle();

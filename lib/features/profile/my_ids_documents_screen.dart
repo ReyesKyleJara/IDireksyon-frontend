@@ -67,13 +67,13 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
       final data = await _auth.getInventory();
       List<_OwnedItem> owned(String key) {
         final rows = data[key];
-        if (rows is! List) throw const FormatException('Invalid inventory');
+        if (rows is! List) throw const FormatException('Invalid My IDs & Docs');
         return rows.whereType<Map>().where((item) => item['owned'] == true).map(
           (item) {
             final id = item['id'];
             final name = item['name'];
             if (id is! int || name is! String) {
-              throw const FormatException('Invalid inventory item');
+              throw const FormatException('Invalid My IDs & Docs item');
             }
             final acronym = item['acronym'];
             return _OwnedItem(
@@ -181,7 +181,7 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
                 children: [
                   const Text(
-                    'My IDs & Documents',
+                    'My IDs & Docs',
                     style: TextStyle(
                       fontSize: 27,
                       fontWeight: FontWeight.w800,

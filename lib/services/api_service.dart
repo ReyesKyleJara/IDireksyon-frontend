@@ -85,7 +85,7 @@ class ApiService {
     if (snapshot?['source'] != baseUrl ||
         records is! Map ||
         !records.containsKey(path)) {
-      throw Exception('This item has not been saved for offline use yet.');
+      throw Exception('Connect to the internet to load this item.');
     }
     usingOfflineCatalog.value = true;
     return records[path];

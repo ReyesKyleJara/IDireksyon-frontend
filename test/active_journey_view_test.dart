@@ -99,7 +99,7 @@ void main() {
   }
 
   testWidgets(
-    'confirmed snapshot keeps all steps without recalculating or updating Inventory',
+    'confirmed snapshot keeps all steps without recalculating or updating My IDs & Docs',
     (tester) async {
       final original = AuthService.instance;
       final calls = <http.Request>[];
@@ -129,8 +129,8 @@ void main() {
       expect(find.text('0 of 4 completed'), findsOneWidget);
       expect(find.text('Current step'), findsOneWidget);
       expect(find.text('Upcoming'), findsNWidgets(3));
-      expect(find.text('Manage Inventory'), findsNothing);
-      expect(find.text('Your roadmap'), findsOneWidget);
+      expect(find.text('Manage My IDs & Docs'), findsNothing);
+      expect(find.text('Your Journey'), findsOneWidget);
       expect(journey.completedStepIdentities, isEmpty);
       expect(journey.minimized, isFalse);
       expect(calls, isEmpty);

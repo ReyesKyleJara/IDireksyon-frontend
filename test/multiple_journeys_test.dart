@@ -34,16 +34,16 @@ void main() {
     ));
     expect(find.text('First ID'), findsOneWidget);
     expect(find.text('Second ID'), findsOneWidget);
-    expect(find.text('Your roadmap'), findsNothing);
+    expect(find.text('Your Journey'), findsNothing);
     expect(find.text('Add another ID journey'), findsOneWidget);
     await tester.tap(find.text('First ID'));
     await tester.pumpAndSettle();
-    expect(find.text('Your roadmap'), findsOneWidget);
+    expect(find.text('Your Journey'), findsOneWidget);
     expect(find.text('Second ID'), findsNothing);
     await tester.tap(find.text('All journeys'));
     await tester.pumpAndSettle();
     expect(find.text('Second ID'), findsOneWidget);
-    expect(find.text('Your roadmap'), findsNothing);
+    expect(find.text('Your Journey'), findsNothing);
   });
   testWidgets(
     'add a journey opens the new timeline and allows reopening the original',

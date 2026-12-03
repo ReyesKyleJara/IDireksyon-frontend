@@ -91,7 +91,7 @@ void main() {
     expect(find.text('Changes saved: 1 added, 0 removed.'), findsOneWidget);
   });
 
-  testWidgets('changed inventory offers to open journeys for review', (
+  testWidgets('changed My IDs & Docs offers to open journeys for review', (
     tester,
   ) async {
     final previous = AuthService.instance;

@@ -4,7 +4,7 @@ import 'package:idireksyon_frontend/core/theme/app_theme.dart';
 import 'package:idireksyon_frontend/core/widgets/page_skeleton.dart';
 
 void main() {
-  testWidgets('roadmap loading matches the landing page sections', (
+  testWidgets('Journey loading matches the landing page sections', (
     tester,
   ) async {
     await tester.pumpWidget(

@@ -161,7 +161,7 @@ void main() {
     final journey = IdJourney.fromJson(snapshot());
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: ActiveJourneyScreen(journeys: [journey])),
+        home: Scaffold(body: ActiveJourneyScreen(journeys: [journey], initialJourney: journey)),
       ),
     );
     await tester.pumpAndSettle();
@@ -436,7 +436,7 @@ void main() {
             theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
             home: RepaintBoundary(
               key: boundary,
-              child: Scaffold(body: ActiveJourneyScreen(journeys: [journey])),
+              child: Scaffold(body: ActiveJourneyScreen(journeys: [journey], initialJourney: journey)),
             ),
           ),
         );
@@ -446,7 +446,7 @@ void main() {
         expect(find.text('50%'), findsOneWidget);
         expect(find.text('1 of 2 completed'), findsOneWidget);
         expect(find.text('Overall Progress'), findsOneWidget);
-        expect(find.text('Your roadmap'), findsOneWidget);
+        expect(find.text('Your Journey'), findsOneWidget);
         expect(find.text('Current step'), findsOneWidget);
         expect(journey.completedStepIdentities, {'document:1'});
         expect(tester.takeException(), isNull);

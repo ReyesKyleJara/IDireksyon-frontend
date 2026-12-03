@@ -279,7 +279,7 @@ void main() {
     },
   );
   testWidgets(
-    'covered saved placeholders require explicit adoption of the updated Roadmap',
+    'covered saved placeholders require explicit adoption of the updated Journey',
     (tester) async {
       final journey = await open(tester, empty: true);
       refreshReady = true;

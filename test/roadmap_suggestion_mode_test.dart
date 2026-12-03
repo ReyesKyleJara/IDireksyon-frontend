@@ -43,7 +43,7 @@ Map<String, dynamic> plan() {
         'owner_key': 'government_id:3',
         'kind': 'requirement',
         'manual_preparation': true,
-        'message': 'You listed Card A in your Inventory. Confirm it.',
+        'message': 'You listed Card A in My IDs & Docs. Confirm it.',
         'suggestions': <Map<String, dynamic>>[],
         'confirmation': {
           'qualification': 'Be valid',
@@ -202,7 +202,7 @@ void main() {
   ) async {
     await open(tester);
     expect(
-      find.text('You listed Card A in your Inventory. Confirm it.'),
+      find.text('You listed Card A in My IDs & Docs. Confirm it.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Mark as Completed').at(1));
@@ -216,7 +216,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Inventory and checklist will not'),
+      find.textContaining('My IDs & Docs and checklist will not'),
       findsOneWidget,
     );
     await tapLast(tester, 'Undo');
@@ -246,29 +246,29 @@ void main() {
     await open(tester, changed: 'Requirements for this item changed.');
     expect(find.text('Requirements for this item changed.'), findsOneWidget);
     expect(requests, isEmpty);
-    await tester.tap(find.byTooltip('Roadmap options'));
+    await tester.tap(find.byTooltip('Journey options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Review updated ID Journey'));
     await tester.pumpAndSettle();
-    await tapLast(tester, 'Update Roadmap');
+    await tapLast(tester, 'Update Journey');
     expect(requests.single.url.path, '/api/auth/journeys/12/refresh');
   });
 
-  testWidgets('removes a Roadmap only after a clear warning', (tester) async {
+  testWidgets('removes a Journey only after a clear warning', (tester) async {
     await open(tester);
-    await tester.tap(find.byTooltip('Roadmap options'));
+    await tester.tap(find.byTooltip('Journey options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove this ID Journey'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Your Inventory and application checklists'),
+      find.textContaining('Your My IDs & Docs and application checklists'),
       findsOneWidget,
     );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(requests, isEmpty);
 
-    await tester.tap(find.byTooltip('Roadmap options'));
+    await tester.tap(find.byTooltip('Journey options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove this ID Journey'));
     await tester.pumpAndSettle();
@@ -278,7 +278,7 @@ void main() {
     expect(find.text('Remove this ID Journey'), findsNothing);
   });
 
-  testWidgets('suggested Roadmap shows the notice, choices and confirm card', (
+  testWidgets('suggested Journey shows the notice, choices and confirm card', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(900, 2600);
@@ -306,7 +306,7 @@ void main() {
     expect(changed?['key'], 'government_id:3:path');
   });
 
-  testWidgets('one unreadable Roadmap does not hide the others', (
+  testWidgets('one unreadable Journey does not hide the others', (
     tester,
   ) async {
     AuthService.instance.dispose();

@@ -16,11 +16,13 @@ class AuthException implements Exception {
     this.fieldErrors = const {},
     this.retryAfterSeconds,
     this.connectionFailure = false,
+    this.httpStatus,
   });
 
   final String message;
   final int? retryAfterSeconds;
   final bool connectionFailure;
+  final int? httpStatus;
   final Map<String, String> fieldErrors;
 
   String? field(String name) => fieldErrors[name];
@@ -615,6 +617,7 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<List<Map<String, dynamic>>> getJourneys() async {
+    await syncPreparedItems();
     final response = await _journeyRequest('GET', 'journeys');
     final data = response['data'];
     if (data is! List) {
@@ -624,6 +627,63 @@ class AuthService extends ChangeNotifier {
       throw const AuthException('The server returned unexpected journey data.');
     }
     return data.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<void>? _preparationSync;
+
+  Future<void> syncPreparedItems() => _preparationSync ??= _syncPreparedItems()
+      .whenComplete(() => _preparationSync = null);
+
+  Future<void> _syncPreparedItems() async {
+    final account = offlineAccount;
+    final session = token;
+    if (account == null) return;
+    while (offlineAccount == account && token == session) {
+      final pending =
+          (await OfflineStore.journeys(account))?['pending_preparations']
+              as List? ??
+          [];
+      if (pending.isEmpty) return;
+      final action = pending.first as Map;
+      try {
+        final response = await _journeyRequest(
+          'PUT',
+          'journeys/${action['journey_id']}/resolution',
+          {'resolution': action['resolution']},
+        );
+        final saved = response['data'];
+        if (saved is! Map || saved['id'] != action['journey_id'] || saved['plan'] is! Map) {
+          throw const AuthException('The server returned unexpected journey data.');
+        }
+      } on AuthException catch (error) {
+        if (![400, 404, 409, 422].contains(error.httpStatus) ||
+            token != session)
+          rethrow;
+        // Do not leave rejected CMS choices permanently blocking later syncs.
+        await OfflineStore.acknowledgePreparation(account);
+        throw const AuthException(
+          'A saved preparation change could not be applied. Reopen your journey to review the latest requirements.',
+        );
+      }
+      if (offlineAccount != account || token != session) return;
+      await OfflineStore.acknowledgePreparation(account);
+      preparationRevision++;
+    }
+  }
+
+  Future<Map<String, dynamic>> prepareJourneyLocally(
+    int journeyId,
+    Map<String, dynamic> resolution,
+  ) {
+    final account = offlineAccount;
+    final session = token;
+    if (account == null) throw const AuthException('Please sign in again.');
+    return OfflineStore.queuePreparation(
+      account,
+      journeyId,
+      resolution,
+      isCurrent: () => offlineAccount == account && token == session,
+    );
   }
 
   Future<Map<String, dynamic>> saveJourney(
@@ -765,6 +825,7 @@ class AuthService extends ChangeNotifier {
         throw AuthException(
           decoded['message']?.toString() ??
               'Unable to update your journey. Please try again.',
+          httpStatus: response.statusCode,
         );
       }
       return decoded;
@@ -812,15 +873,15 @@ class AuthService extends ChangeNotifier {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw AuthException(
           body is Map<String, dynamic>
-              ? body['message']?.toString() ?? 'Unable to load inventory.'
-              : 'Unable to load inventory.',
+              ? body['message']?.toString() ?? 'Unable to load My IDs & Docs.'
+              : 'Unable to load My IDs & Docs.',
         );
       }
 
       if (body is! Map<String, dynamic> ||
           body['data'] is! Map<String, dynamic>) {
         throw const AuthException(
-          'The server returned an unexpected inventory response.',
+          'The server returned an unexpected My IDs & Docs response.',
         );
       }
 
@@ -865,7 +926,7 @@ class AuthService extends ChangeNotifier {
       final body = jsonDecode(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        String message = 'Unable to save inventory.';
+        String message = 'Unable to save My IDs & Docs.';
 
         if (body is Map<String, dynamic>) {
           final errors = body['errors'];
@@ -887,7 +948,7 @@ class AuthService extends ChangeNotifier {
       if (body is! Map<String, dynamic> ||
           body['data'] is! Map<String, dynamic>) {
         throw const AuthException(
-          'The server returned an unexpected inventory response.',
+          'The server returned an unexpected My IDs & Docs response.',
         );
       }
 

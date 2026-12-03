@@ -207,7 +207,7 @@ void main() {
       expect(find.text('Specialized credential'), findsNothing);
       expect(
         find.textContaining(
-          'Specialized credential: Not in Inventory — reference prerequisite.',
+          'Specialized credential: Not in My IDs & Docs — reference prerequisite.',
         ),
         findsOneWidget,
       );

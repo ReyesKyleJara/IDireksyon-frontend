@@ -153,7 +153,7 @@ void main() {
     },
   );
 
-  testWidgets('older inventory responses load matching catalog images', (
+  testWidgets('older My IDs & Docs responses load matching catalog images', (
     tester,
   ) async {
     AuthService.instance = AuthService(
@@ -210,7 +210,7 @@ void main() {
   });
 
   testWidgets(
-    'Manage Inventory saves explicitly and returning refreshes read-only confirmation',
+    'Manage My IDs & Docs saves explicitly and returning refreshes read-only confirmation',
     (tester) async {
       var owned = false;
       var puts = 0;
@@ -246,7 +246,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Real document B'), findsNothing);
-      await tester.tap(find.text('Manage Inventory'));
+      await tester.tap(find.text('Manage My IDs & Docs'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Real document B'));
       await tester.tap(find.text('Real document B'));
@@ -321,7 +321,7 @@ void main() {
       expect(find.textContaining('1 of 2 verified — 50%'), findsOneWidget);
       expect(find.textContaining('Needs manual confirmation'), findsOneWidget);
       expect(find.textContaining('Applies when: If required'), findsOneWidget);
-      expect(find.textContaining('Already in Inventory'), findsOneWidget);
+      expect(find.textContaining('Already in My IDs & Docs'), findsOneWidget);
       expect(
         find.text('Preview Guide'),
         findsNWidgets(3),
@@ -383,7 +383,7 @@ void main() {
   );
 
   testWidgets(
-    'plan errors allow retry and saved Inventory changes refresh the plan',
+    'plan errors allow retry and saved IDs & Docs changes refresh the plan',
     (tester) async {
       var requests = 0;
       var owned = false;
@@ -454,7 +454,7 @@ void main() {
   );
 
   testWidgets(
-    'failed Inventory reads do not enable confirmation or show sample ownership',
+    'failed My IDs & Docs reads do not enable confirmation or show sample ownership',
     (tester) async {
       AuthService.instance = AuthService(
         client: MockClient((_) async => http.Response('{}', 503)),
@@ -472,7 +472,7 @@ void main() {
             .onPressed,
         isNull,
       );
-      expect(find.text('Retry Inventory'), findsOneWidget);
+      expect(find.text('Retry My IDs & Docs'), findsOneWidget);
     },
   );
 

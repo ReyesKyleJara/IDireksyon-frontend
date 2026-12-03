@@ -676,7 +676,7 @@ void main() {
     expect(find.text('Guided ID'), findsOneWidget);
     expect(find.text('Accepted 18'), findsOneWidget);
     expect(find.text('Suggested acquisitions'), findsNothing);
-    expect(find.text('In your Inventory'), findsOneWidget);
+    expect(find.text('In My IDs & Docs'), findsOneWidget);
     expect(find.text('Choose an option'), findsOneWidget);
     await tester.tap(find.text('Guided ID'));
     await tester.pump();
@@ -764,7 +764,7 @@ void main() {
 
   for (final active in [false, true]) {
     testWidgets(
-      'structured ${active ? 'active' : 'suggested'} roadmap nests requirements and uses server application order',
+      'structured ${active ? 'active' : 'suggested'} Journey nests requirements and uses server application order',
       (tester) async {
         Map<String, dynamic> requirement(
           int id,
@@ -1504,11 +1504,11 @@ void main() {
         matching: find.byType(Scrollable),
       );
       await tester.scrollUntilVisible(
-        find.text('Already in Inventory'),
+        find.text('Already in My IDs & Docs'),
         150,
         scrollable: scroll,
       );
-      expect(find.text('Already in Inventory'), findsOneWidget);
+      expect(find.text('Already in My IDs & Docs'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('New proof'),
         150,
@@ -1516,7 +1516,7 @@ void main() {
       );
       expect(find.text('Varies'), findsNothing);
       expect(find.text('2 weeks'), findsNothing);
-      expect(find.text('Not in Inventory'), findsNothing);
+      expect(find.text('Not in My IDs & Docs'), findsNothing);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(requests, hasLength(1));
@@ -1680,7 +1680,7 @@ void main() {
     await show(tester);
     await tester.tap(find.text('See Suggested Options'));
     await tester.pumpAndSettle();
-    expect(find.text('Recommended for your Roadmap'), findsNothing);
+    expect(find.text('Recommended for your Journey'), findsNothing);
     // Each shortlisted card carries its own badge.
     expect(find.text('Recommended'), findsNWidgets(3));
     expect(find.text('Accepted option 0'), findsOneWidget);

@@ -105,7 +105,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Filter inventory'));
+    await tester.tap(find.byTooltip('Filter My IDs & Docs'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Owned only').last);
     await tester.pumpAndSettle();

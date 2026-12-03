@@ -681,7 +681,7 @@ void main() {
     expect(step('document', 28), findsOneWidget);
     expect(
       find.text(
-        'Please check the requirements with the issuing office before starting this roadmap.',
+        'Please check the requirements with the issuing office before starting this Journey.',
       ),
       findsOneWidget,
     );

@@ -68,13 +68,13 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
       for (final type in ['government_id', 'document']) {
         final rows =
             data[type == 'government_id' ? 'government_ids' : 'documents'];
-        if (rows is! List) throw const FormatException('Invalid Inventory');
+        if (rows is! List) throw const FormatException('Invalid My IDs & Docs');
         for (final row in rows) {
           if (row is! Map ||
               row['id'] is! int ||
               row['name'] is! String ||
               row['owned'] is! bool) {
-            throw const FormatException('Invalid Inventory item');
+            throw const FormatException('Invalid My IDs & Docs item');
           }
           if (row['owned'] == true) {
             if (row['image_url'] is! String ||
@@ -117,7 +117,7 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
           _loading = false;
           _error = error is AuthException
               ? error.message
-              : 'Unable to load saved Inventory.';
+              : 'Unable to load saved IDs & Docs.';
         });
       }
     }
@@ -306,7 +306,7 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                     const SizedBox(height: 18),
                     if (_loading)
                       const PageSkeleton(
-                        label: 'Loading saved Inventory',
+                        label: 'Loading saved IDs & Docs',
                         layout: SkeletonLayout.confirmation,
                         scrollable: false,
                         padding: EdgeInsets.symmetric(vertical: 12),
@@ -315,7 +315,7 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                       Text(_error!, textAlign: TextAlign.center),
                       TextButton(
                         onPressed: _load,
-                        child: const Text('Retry Inventory'),
+                        child: const Text('Retry My IDs & Docs'),
                       ),
                     ],
                     if (!_loading && _error == null) ...[
@@ -340,7 +340,7 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                         ),
                       ),
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Manage Inventory'),
+                      label: const Text('Manage My IDs & Docs'),
                     ),
                   ],
                 ),

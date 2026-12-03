@@ -282,10 +282,10 @@ void main() {
   );
 
   testWidgets(
-    'Cancel preserves state; confirming saves preparation and linked inventory together',
+    'Cancel preserves state; confirming saves preparation and linked My IDs & Docs together',
     (tester) async {
       await show(tester);
-      expect(find.text('In your inventory'), findsNothing);
+      expect(find.text('In My IDs & Docs'), findsNothing);
       expect(box(tester, 550).value, isFalse);
       await tapItem(tester, 550);
       expect(find.text('Confirm requirement'), findsOneWidget);
@@ -297,7 +297,7 @@ void main() {
       );
       expect(
         find.text(
-          'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Documents stay saved.',
+          'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Docs stay saved.',
         ),
         findsOneWidget,
       );
@@ -313,7 +313,7 @@ void main() {
       expect(writes, hasLength(1));
       expect(auth.inventoryRevision, 1);
       expect(owned, [1]);
-      expect(find.text('In your inventory'), findsOneWidget);
+      expect(find.text('In My IDs & Docs'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await show(tester);
       expect(box(tester, 550).value, isTrue);
@@ -339,24 +339,24 @@ void main() {
   );
 
   testWidgets(
-    'unchecking requires confirmation and autosaves while retaining owned Inventory',
+    'unchecking requires confirmation and autosaves while retaining owned My IDs & Docs',
     (tester) async {
       owned = [1];
       await show(tester);
       expect(box(tester, 550).value, isTrue);
       expect(writes, isEmpty);
-      expect(find.text('In your inventory'), findsOneWidget);
+      expect(find.text('In My IDs & Docs'), findsNothing);
       await tapItem(tester, 550);
       expect(find.text('Remove from checklist?'), findsOneWidget);
       expect(
         find.text(
-          'This requirement is already added to your Own IDs/Documents. Unchecking it only removes it from this application’s checklist.',
+          'This requirement is already added to My IDs & Docs. Unchecking it only removes it from this application’s checklist.',
         ),
         findsOneWidget,
       );
       expect(
         find.text(
-          'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Documents stay saved.',
+          'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Docs stay saved.',
         ),
         findsOneWidget,
       );
@@ -367,7 +367,7 @@ void main() {
       await tapItem(tester, 550);
       await confirm(tester, remove: true);
       expect(box(tester, 550).value, isFalse);
-      expect(find.text('In your inventory'), findsOneWidget);
+      expect(find.text('In My IDs & Docs'), findsNothing);
       expect(owned, [1]);
       expect(stored['government_id:55']![550], isFalse);
       await tester.pumpWidget(const SizedBox());
@@ -432,7 +432,7 @@ void main() {
   );
 
   testWidgets(
-    'failed autosave rolls back optimistic state and leaves inventory and saved readiness unchanged',
+    'failed autosave rolls back optimistic state and leaves My IDs & Docs and saved readiness unchanged',
     (tester) async {
       await show(tester);
       pending = Completer<http.Response>();
@@ -472,7 +472,7 @@ void main() {
   });
 
   testWidgets(
-    'checking a requirement refreshes an already mounted My IDs and Documents screen',
+    'checking a requirement refreshes an already mounted My IDs & Docs screen',
     (tester) async {
       final selected = ValueNotifier(0);
       addTearDown(selected.dispose);
@@ -506,13 +506,13 @@ void main() {
   );
 
   testWidgets(
-    'declining inventory still saves preparation, while dismissing cancels',
+    'declining My IDs & Docs still saves preparation, while dismissing cancels',
     (tester) async {
       await show(tester);
       await tapItem(tester, 550);
       await tester.tap(find.text('Yes, mark as prepared'));
       await tester.pumpAndSettle();
-      expect(find.text('Add to My IDs & Documents?'), findsOneWidget);
+      expect(find.text('Add to My IDs & Docs?'), findsOneWidget);
       expect(writes, isEmpty);
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
