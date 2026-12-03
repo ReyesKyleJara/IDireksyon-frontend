@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../tutorial/tutorial_card.dart';
+
 class JourneyTutorial extends ChangeNotifier {
   JourneyTutorial(this.account);
   final String account;
@@ -29,6 +31,12 @@ class JourneyTutorial extends ChangeNotifier {
   void next() {
     if (!active) return;
     step++;
+    notifyListeners();
+  }
+
+  void back() {
+    if (!active || step == 0) return;
+    step--;
     notifyListeners();
   }
 
@@ -73,55 +81,14 @@ class JourneyTutorialBanner extends StatelessWidget {
     animation: tutorial,
     builder: (context, _) => !tutorial.active
         ? const SizedBox.shrink()
-        : Card(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Image.asset(
-                        'assets/onboarding pictures/mascot-guide-cutout.png',
-                        width: 48,
-                        height: 48,
-                        excludeFromSemantics: true,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Diro’s Journey guide',
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(message),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: tutorial.finish,
-                        child: const Text('Skip tutorial'),
-                      ),
-                      if (onGotIt != null)
-                        TextButton(
-                          onPressed: onGotIt,
-                          child: const Text('Got it'),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+        : TutorialCard(
+            step: tutorial.step + 1,
+            title: 'Journey guide',
+            message: message,
+            onBack: tutorial.step == 0 ? null : tutorial.back,
+            onSkip: tutorial.finish,
+            onContinue: onGotIt,
+            continueLabel: 'Got it',
           ),
   );
 }

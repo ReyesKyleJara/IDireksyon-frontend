@@ -183,6 +183,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      if (find.text('Not now').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Not now'));
+        await tester.pumpAndSettle();
+      }
       await tester.scrollUntilVisible(
         find.text('Log out'),
         300,

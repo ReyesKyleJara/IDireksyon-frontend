@@ -23,7 +23,7 @@ class IdsDocsHeader extends StatelessWidget {
           width: 40,
           child: IconButton(
             padding: EdgeInsets.zero,
-            alignment: Alignment.centerLeft,
+            alignment: Alignment.center,
             tooltip: 'Back',
             onPressed: onBack ?? () => Navigator.maybePop(context),
             icon: Icon(

@@ -7,6 +7,7 @@ import '../../core/widgets/app_error_dialog.dart';
 import '../../models/roadmap_plan.dart';
 import '../ids/guide_steps.dart';
 import '../ids/id_details_screen.dart';
+import '../tutorial/diro_tour.dart';
 
 /// A journey milestone's saved guide. Request methods stay in catalog details.
 class JourneyStepScreen extends StatefulWidget {
@@ -16,9 +17,11 @@ class JourneyStepScreen extends StatefulWidget {
     this.completedIdentities = const {},
     this.onSave,
     this.guideId,
+    this.diroTour,
   });
 
   final RoadmapPlanStep step;
+  final DiroTour? diroTour;
   final Set<String> completedIdentities;
   final int? guideId;
   final Future<Set<String>> Function(String identity, bool completed)? onSave;
@@ -147,7 +150,12 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
   }) => SafeArea(
     top: false,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.pageGutter,
+        12,
+        AppTheme.pageGutter,
+        12,
+      ),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
@@ -177,7 +185,15 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DiroTourHost(
+    tour: widget.diroTour,
+    area: 'practiceGuide',
+    onContinue: () => Navigator.of(context).pop(),
+    onSkip: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final step = widget.step;
     final canSave = widget.onSave != null;
     final savedGuide = (step.journeyPath['guide'] as List? ?? const [])
@@ -242,10 +258,14 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  step.name,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                DiroTarget(
+                  tour: widget.diroTour,
+                  id: 'guideIntro',
+                  child: Text(
+                    step.name,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),

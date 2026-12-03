@@ -2,13 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Background of the Home banners: a bright blue gradient with soft waves and
-/// a faint government-building outline.
+/// Background of the Home banners, matching the journey banner gradient.
 const homeBannerGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF15397A), Color(0xFF1E57B0), Color(0xFF3786E0)],
-  stops: [0, .55, 1],
+  colors: [Color(0xFF103765), Color(0xFF246AA5)],
 );
 
 /// Small cyan line under the banner's eyebrow label.

@@ -65,6 +65,20 @@ void main() {
       await settleSignup(tester);
     }
 
+    testWidgets('password remains editable after using other controls', (tester) async {
+      await open(tester);
+      await tester.enterText(fields.at(1), 'Password123!');
+      await tester.tap(find.byTooltip('Show password').first);
+      await tester.pump();
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await tester.tap(fields.at(1));
+      await tester.pump();
+      tester.testTextInput.enterText('Changed123!');
+      await tester.pump();
+      expect(input(tester, 1).controller!.text, 'Changed123!');
+    });
+
     testWidgets('both can be edited in any order, keeping their own text', (
       tester,
     ) async {

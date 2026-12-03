@@ -14,6 +14,7 @@ import 'roadmap_widgets.dart';
 import 'suggested_roadmap_screen.dart';
 import 'id_journey.dart';
 import 'journey_tutorial.dart';
+import '../tutorial/diro_tour.dart';
 
 class ConfirmDocumentsScreen extends StatefulWidget {
   const ConfirmDocumentsScreen({
@@ -24,6 +25,7 @@ class ConfirmDocumentsScreen extends StatefulWidget {
     this.existingJourneys = const [],
     this.loadCatalog,
     this.tutorial,
+    this.diroTour,
   });
   final List<String> targetIds;
   final List<int> targetCatalogIds;
@@ -31,6 +33,7 @@ class ConfirmDocumentsScreen extends StatefulWidget {
   final List<IdJourney> existingJourneys;
   final Future<List<GovernmentIdDetails>> Function(String type)? loadCatalog;
   final JourneyTutorial? tutorial;
+  final DiroTour? diroTour;
   @override
   State<ConfirmDocumentsScreen> createState() => _ConfirmDocumentsScreenState();
 }
@@ -174,6 +177,7 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
         ownedItems: _owned.map((item) => item.name).toList(),
         existingJourneys: widget.existingJourneys,
         tutorial: widget.tutorial,
+        diroTour: widget.diroTour,
       ),
     ),
   );
@@ -253,7 +257,14 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DiroTourHost(
+    tour: widget.diroTour,
+    area: 'documents',
+    onSkip: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
@@ -347,10 +358,19 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
               ),
             ),
             RoadmapBottomBar(
-              action: ElevatedButton(
-                onPressed: _loading || _error != null ? null : _continue,
-                style: roadmapPrimaryButtonStyle(context),
-                child: const Text('Continue'),
+              action: DiroTarget(
+                tour: widget.diroTour,
+                id: 'documentsContinue',
+                child: ElevatedButton(
+                  onPressed: _loading || _error != null
+                      ? null
+                      : () {
+                          widget.diroTour?.advance('documentsContinue');
+                          _continue();
+                        },
+                  style: roadmapPrimaryButtonStyle(context),
+                  child: const Text('Continue'),
+                ),
               ),
             ),
           ],

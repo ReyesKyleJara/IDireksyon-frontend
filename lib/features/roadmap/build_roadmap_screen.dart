@@ -10,6 +10,7 @@ import 'confirm_documents_screen.dart';
 import 'id_journey.dart';
 import 'roadmap_widgets.dart';
 import 'journey_tutorial.dart';
+import '../tutorial/diro_tour.dart';
 import '../../models/government_id.dart';
 import '../../services/api_service.dart';
 
@@ -20,11 +21,13 @@ class BuildRoadmapScreen extends StatefulWidget {
     this.loadIds,
     this.tutorial,
     this.homeTutorialPreview = false,
+    this.diroTour,
   });
   final List<IdJourney> existingJourneys;
   final Future<List<GovernmentIdDetails>> Function()? loadIds;
   final JourneyTutorial? tutorial;
   final bool homeTutorialPreview;
+  final DiroTour? diroTour;
 
   @override
   State<BuildRoadmapScreen> createState() => _BuildRoadmapScreenState();
@@ -52,10 +55,12 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
 
   Future<List<GovernmentIdDetails>> _loadCandidates() async {
     final journeyIds = {
-      for (final journey in widget.existingJourneys) ...journey.targetCatalogIds,
+      for (final journey in widget.existingJourneys)
+        ...journey.targetCatalogIds,
     };
     final journeyDocuments = {
-      for (final journey in widget.existingJourneys) ...journey.targetDocumentIds,
+      for (final journey in widget.existingJourneys)
+        ...journey.targetDocumentIds,
     };
     final records = widget.loadIds != null
         ? await widget.loadIds!()
@@ -80,6 +85,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
   }
 
   void _continue(List<GovernmentIdDetails> records) {
+    widget.diroTour?.advance('goalContinue');
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ConfirmDocumentsScreen(
@@ -94,6 +100,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
           ],
           existingJourneys: widget.existingJourneys,
           tutorial: widget.tutorial,
+          diroTour: widget.diroTour,
         ),
       ),
     );
@@ -113,7 +120,14 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DiroTourHost(
+    tour: widget.diroTour,
+    area: 'build',
+    onSkip: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 48,
@@ -169,11 +183,17 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
                           tutorial: widget.tutorial!,
                           message: records.isEmpty
                               ? 'There are no available goals right now. Try again later or skip this tutorial.'
-                              : 'Choose the ID or document you want to get, then tap Continue.',
+                              : records.any(
+                                  (r) =>
+                                      r.name.toLowerCase().contains('passport'),
+                                )
+                              ? 'Let’s use the Philippine Passport as an example. Select it below, then tap Continue.'
+                              : 'The passport is not available in this list right now. Choose an available ID or document, then tap Continue.',
                         ),
                       Expanded(child: _body(context, records)),
                       if (!widget.homeTutorialPreview)
                         _ContinueBar(
+                          diroTour: widget.diroTour,
                           selected: selected,
                           onContinue: selected.isEmpty
                               ? null
@@ -202,6 +222,13 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
         )
         .toList();
     final ids = visible.where((r) => !isDocument(r)).toList();
+    if (widget.tutorial?.active == true || widget.diroTour?.active == true) {
+      ids.sort((a, b) {
+        final aPassport = a.name.toLowerCase().contains('passport');
+        final bPassport = b.name.toLowerCase().contains('passport');
+        return aPassport == bPassport ? 0 : (aPassport ? -1 : 1);
+      });
+    }
     final documents = visible.where(isDocument).toList();
     final grouped = ids.isNotEmpty && documents.isNotEmpty;
 
@@ -228,21 +255,29 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
       ),
     );
 
-    Widget row(GovernmentIdDetails record) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: _TargetRow(
-        record: record,
-        selected: _selected.contains((record.recordType, record.id)),
-        onTap: widget.homeTutorialPreview
-            ? null
-            : () => setState(() {
-                final key = (record.recordType, record.id);
-                if (!_selected.remove(key)) {
-                  _selected
-                    ..clear()
-                    ..add(key);
-                }
-              }),
+    Widget row(GovernmentIdDetails record) => DiroTarget(
+      tour: record.name.toLowerCase().contains('passport')
+          ? widget.diroTour
+          : null,
+      id: 'passport',
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: _TargetRow(
+          record: record,
+          selected: _selected.contains((record.recordType, record.id)),
+          onTap: widget.homeTutorialPreview
+              ? null
+              : () => setState(() {
+                  final key = (record.recordType, record.id);
+                  if (widget.diroTour?.active == true ||
+                      !_selected.remove(key)) {
+                    _selected
+                      ..clear()
+                      ..add(key);
+                  }
+                  widget.diroTour?.advance('passport');
+                }),
+        ),
       ),
     );
 
@@ -424,7 +459,12 @@ class _GroupLabel extends StatelessWidget {
 }
 
 class _ContinueBar extends StatelessWidget {
-  const _ContinueBar({required this.selected, required this.onContinue});
+  const _ContinueBar({
+    required this.selected,
+    required this.onContinue,
+    this.diroTour,
+  });
+  final DiroTour? diroTour;
 
   final List<GovernmentIdDetails> selected;
   final VoidCallback? onContinue;
@@ -443,10 +483,14 @@ class _ContinueBar extends StatelessWidget {
               ),
             )
           : null,
-      action: ElevatedButton(
-        onPressed: onContinue,
-        style: roadmapPrimaryButtonStyle(context),
-        child: const Text('Continue'),
+      action: DiroTarget(
+        tour: diroTour,
+        id: 'goalContinue',
+        child: ElevatedButton(
+          onPressed: onContinue,
+          style: roadmapPrimaryButtonStyle(context),
+          child: const Text('Continue'),
+        ),
       ),
     );
   }

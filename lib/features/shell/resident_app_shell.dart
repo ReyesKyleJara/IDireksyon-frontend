@@ -4,6 +4,7 @@ import '../../core/widgets/page_skeleton.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/widgets/app_motion.dart';
 import '../../core/auth/auth_service.dart';
@@ -18,6 +19,9 @@ import '../ids/ids_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../services/offline_store.dart';
 import '../../services/api_service.dart';
+import '../tutorial/diro_tour.dart';
+import '../tutorial/tutorial_spotlight.dart';
+import '../tutorial/tutorial_card.dart';
 
 class ResidentAppShell extends StatefulWidget {
   const ResidentAppShell({
@@ -60,7 +64,10 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   bool _foreground = true;
   HomeTutorial? _tutorial;
   JourneyTutorial? _journeyTutorial;
-  bool _journeyTutorialChecked = false;
+  final _diroTour = DiroTour();
+  final _offeredTutorials = <int>{};
+  bool _offeringTutorial = false;
+  bool _promptScheduled = false;
 
   @override
   void initState() {
@@ -68,6 +75,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     _session = _auth.token;
     _preparationRevision = _auth.preparationRevision;
     _auth.addListener(_sessionChanged);
+    _diroTour.addListener(_diroChanged);
     _initTutorial();
     WidgetsBinding.instance.addObserver(this);
     _syncDirectory();
@@ -83,6 +91,8 @@ class _ResidentAppShellState extends State<ResidentAppShell>
 
   @override
   void dispose() {
+    _diroTour.removeListener(_diroChanged);
+    _diroTour.dispose();
     _auth.removeListener(_sessionChanged);
     _tutorial?.removeListener(_tutorialChanged);
     _tutorial?.dispose();
@@ -124,6 +134,8 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   }
 
   void _initTutorial() {
+    _diroTour.skip();
+    _offeredTutorials.clear();
     _tutorial?.removeListener(_tutorialChanged);
     _tutorial?.dispose();
     _journeyTutorial?.removeListener(_journeyTutorialChanged);
@@ -132,40 +144,117 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     _tutorial = account == null
         ? null
         : (HomeTutorial(account)..addListener(_tutorialChanged));
-    _journeyTutorialChecked = false;
     _journeyTutorial = account == null
         ? null
         : (JourneyTutorial(account)..addListener(_journeyTutorialChanged));
-    if (_tutorial != null && _auth.isRegistrationSession) {
-      unawaited(_tutorial!.startIfNeeded());
-    }
   }
 
   void _journeyTutorialChanged() {
     if (mounted) setState(() {});
   }
 
-  void _startJourneyTutorialIfNeeded() {
-    if (_journeyTutorialChecked ||
-        _journeyTutorial == null ||
-        _loading ||
-        !_auth.isRegistrationSession)
-      return;
-    _journeyTutorialChecked = true;
-    unawaited(_journeyTutorial!.startIfNeeded());
+  void _diroChanged() {
+    if (mounted) setState(() {});
   }
 
   void _restartJourneyTutorial() {
-    if (_journeyTutorial == null) return;
-    setState(() => _currentIndex = 1);
-    _journeyTutorialChecked = true;
-    _journeyTutorial!.start();
+    _restartPageTutorial(1);
   }
 
   void _restartTutorial() {
-    if (_tutorial == null) return;
-    setState(() => _currentIndex = 0);
-    _tutorial!.start();
+    _restartPageTutorial(0);
+  }
+
+  void _restartPageTutorial(int index) {
+    setState(() => _currentIndex = index);
+    unawaited(_offerTutorial(index, force: true));
+  }
+
+  Future<void> _offerTutorial(int index, {bool force = false}) async {
+    final account = _auth.offlineAccount;
+    if (account == null ||
+        (!force && !_auth.isRegistrationSession) ||
+        _offeringTutorial ||
+        _tutorial?.active == true ||
+        _diroTour.active ||
+        (!force && _offeredTutorials.contains(index))) {
+      return;
+    }
+    _offeringTutorial = true;
+    try {
+      const pages = ['Home', 'Journey', 'Directory', 'Profile'];
+      final key =
+          'idireksyon.tutorial_prompt.v1.${pages[index].toLowerCase()}.$account';
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted ||
+          account != _auth.offlineAccount ||
+          (!force && !_auth.isRegistrationSession) ||
+          index != _currentIndex) {
+        return;
+      }
+      if (!force && prefs.getBool(key) == true) {
+        _offeredTutorials.add(index);
+        return;
+      }
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => Theme(
+          data: tutorialTheme(context),
+          child: AlertDialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            elevation: 10,
+            shadowColor: const Color(0x4D103765),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Row(
+              children: [
+                Image.asset(
+                  'assets/onboarding pictures/mascot-guide-cutout.png',
+                  width: 80,
+                  height: 112,
+                  excludeFromSemantics: true,
+                ),
+                const SizedBox(width: 12),
+                const Expanded(child: Text('Hi, I’m Diro!')),
+              ],
+            ),
+            content: Text(
+              'Would you like a quick tutorial of the ${pages[index]} page? You can replay it anytime in Help & FAQs.',
+            ),
+            actions: [
+              OutlinedButton(
+                style: tutorialButtonStyle(),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Not now'),
+              ),
+              FilledButton(
+                style: tutorialButtonStyle(primary: true),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Start tutorial'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await prefs.setBool(key, true);
+      if (!mounted ||
+          account != _auth.offlineAccount ||
+          index != _currentIndex) {
+        return;
+      }
+      _offeredTutorials.add(index);
+      if (accepted != true) return;
+      if (index == 0) {
+        _tutorial?.start();
+      } else {
+        _diroTour.start(page: pages[index].toLowerCase());
+      }
+    } finally {
+      _offeringTutorial = false;
+    }
   }
 
   @override
@@ -278,7 +367,6 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         _loading = false;
         _offlineUpdated = offlineUpdated;
       });
-      if (_currentIndex == 1) _startJourneyTutorialIfNeeded();
     } on Object catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -301,16 +389,25 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         setState(() {
           journey.minimized = false;
           _selectedJourney = journey;
-          _currentIndex = 1;
         });
-        _startJourneyTutorialIfNeeded();
+        _changeTab(1);
       },
       onOpenDirectory: () => _changeTab(2),
       onOpenJourneys: _journeys.any((j) => !j.isCompleted)
           ? () => _changeTab(1)
           : null,
     ),
-    _journeys.isNotEmpty
+    _diroTour.active &&
+            [
+              'journey',
+              'build',
+              'documents',
+              'suggested',
+              'active',
+              'remove',
+            ].contains(_diroTour.current?.area)
+        ? RoadmapScreen(diroTour: _diroTour)
+        : _journeys.isNotEmpty
         ? ActiveJourneyScreen(
             key: ObjectKey(_selectedJourney ?? _session),
             journeys: _journeys,
@@ -324,16 +421,23 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             },
           )
         : RoadmapScreen(
-            onOpenDirectory: () => setState(() => _currentIndex = 2),
+            onOpenDirectory: () => _changeTab(2),
             offlineUpdated: _offlineUpdated,
             tutorial: _journeyTutorial,
           ),
-    const IdsScreen(),
+    IdsScreen(diroTour: _diroTour),
     ProfileScreen(
       onRestartTutorial: _tutorial == null ? null : _restartTutorial,
+      diroTour: _diroTour,
       onRestartJourneyTutorial: _journeyTutorial == null
           ? null
           : _restartJourneyTutorial,
+      onRestartDirectoryTutorial: _tutorial == null
+          ? null
+          : () => _restartPageTutorial(2),
+      onRestartProfileTutorial: _tutorial == null
+          ? null
+          : () => _restartPageTutorial(3),
       onOpenJourneys: _journeys.any((j) => !j.isCompleted)
           ? () => _changeTab(1)
           : null,
@@ -342,6 +446,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
 
   void _changeTab(int index) {
     if (_tutorial?.active == true) return;
+    if (_diroTour.active) return;
     if (_currentIndex == index) {
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() => _tabRefreshVersions[index]++);
@@ -365,9 +470,23 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DiroTourHost(tour: _diroTour, area: 'shell', child: _buildShell(context));
+
+  Widget _buildShell(BuildContext context) {
+    if (!_promptScheduled) {
+      _promptScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _promptScheduled = false;
+        if (mounted) unawaited(_offerTutorial(_currentIndex));
+      });
+    }
     return Scaffold(
-      body: _currentIndex == 1 && _loading && _journeys.isEmpty
+      body:
+          !_diroTour.active &&
+              _currentIndex == 1 &&
+              _loading &&
+              _journeys.isEmpty
           ? const SafeArea(
               child: PageSkeleton(
                 label: 'Loading ID journey',
@@ -375,7 +494,10 @@ class _ResidentAppShellState extends State<ResidentAppShell>
                 padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
               ),
             )
-          : _currentIndex == 1 && _loadError != null && _journeys.isEmpty
+          : !_diroTour.active &&
+                _currentIndex == 1 &&
+                _loadError != null &&
+                _journeys.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -405,9 +527,16 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             ),
       bottomNavigationBar: Stack(
         children: [
-          _ResidentBottomBar(currentIndex: _currentIndex, onTap: _changeTab),
-          if (_tutorial?.active == true)
-            const Positioned.fill(child: ColoredBox(color: Color(0xB8000000))),
+          _ResidentBottomBar(
+            currentIndex: _currentIndex,
+            onTap: _changeTab,
+            diroTour: _diroTour,
+          ),
+          if (_tutorial?.active == true ||
+              (_diroTour.active && _diroTour.current?.area != 'shell'))
+            const Positioned.fill(
+              child: ColoredBox(color: TutorialSpotlight.dimColor),
+            ),
         ],
       ),
     );
@@ -415,7 +544,12 @@ class _ResidentAppShellState extends State<ResidentAppShell>
 }
 
 class _ResidentBottomBar extends StatelessWidget {
-  const _ResidentBottomBar({required this.currentIndex, required this.onTap});
+  const _ResidentBottomBar({
+    required this.currentIndex,
+    required this.onTap,
+    this.diroTour,
+  });
+  final DiroTour? diroTour;
 
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -480,12 +614,21 @@ class _ResidentBottomBar extends StatelessWidget {
                       children: [
                         for (var index = 0; index < items.length; index++)
                           Expanded(
-                            child: _BottomBarItem(
-                              item: items[index],
-                              selected: currentIndex == index,
-                              activeColor: activeColor,
-                              inactiveColor: inactiveColor,
-                              onTap: () => onTap(index),
+                            child: DiroTarget(
+                              tour: diroTour,
+                              id: switch (index) {
+                                1 => 'journeyNav',
+                                2 => 'directoryNav',
+                                3 => 'profileNav',
+                                _ => 'homeNav',
+                              },
+                              child: _BottomBarItem(
+                                item: items[index],
+                                selected: currentIndex == index,
+                                activeColor: activeColor,
+                                inactiveColor: inactiveColor,
+                                onTap: () => onTap(index),
+                              ),
                             ),
                           ),
                       ],
