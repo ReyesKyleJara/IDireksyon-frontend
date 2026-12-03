@@ -7,7 +7,8 @@ import '../../core/widgets/app_motion.dart';
 /// Diro for the Home banners, switching poses every few seconds. Holds one
 /// pose when the device asks for less motion or the tab is not showing.
 class DiroPoses extends StatefulWidget {
-  const DiroPoses({super.key, required this.size});
+  const DiroPoses({super.key, required this.size})
+    : assert(size > 0 && size < double.infinity);
 
   final double size;
 
@@ -23,29 +24,64 @@ class DiroPoses extends StatefulWidget {
   State<DiroPoses> createState() => _DiroPosesState();
 }
 
-class _DiroPosesState extends State<DiroPoses> {
+class _DiroPosesState extends State<DiroPoses> with WidgetsBindingObserver {
   Timer? _timer;
   int _pose = 0;
-  bool _precached = false;
+  int? _cachedWidth;
+  bool _moving = false;
+  bool _appActive = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appActive =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  }
 
   ImageProvider _image(String asset) => ResizeImage(
     AssetImage(asset),
-    width: (widget.size * MediaQuery.devicePixelRatioOf(context)).round(),
+    width: (widget.size * MediaQuery.devicePixelRatioOf(context)).round().clamp(
+      1,
+      1 << 31,
+    ),
   );
+
+  void _precachePoses() {
+    final width = (widget.size * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 1 << 31);
+    if (_cachedWidth == width) return;
+    _cachedWidth = width;
+    for (final pose in DiroPoses.poses) {
+      unawaited(precacheImage(_image(pose), context));
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_precached) {
-      _precached = true;
-      for (final pose in DiroPoses.poses) {
-        // Loaded ahead so a new pose never appears as a blank gap.
-        unawaited(precacheImage(_image(pose), context, onError: (_, _) {}));
-      }
-    }
-    final moving =
+    _precachePoses();
+    _moving =
         !AppMotion.reduced(context) && TickerMode.valuesOf(context).enabled;
-    if (!moving) {
+    _updateTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant DiroPoses oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.size != widget.size) _precachePoses();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    _updateTimer();
+  }
+
+  void _updateTimer() {
+    if (!_moving || !_appActive) {
       _timer?.cancel();
       _timer = null;
     } else {
@@ -57,6 +93,7 @@ class _DiroPosesState extends State<DiroPoses> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }

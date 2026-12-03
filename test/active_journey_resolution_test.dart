@@ -151,7 +151,12 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: ActiveJourneyScreen(journeys: [journey])),
+        home: Scaffold(
+          body: ActiveJourneyScreen(
+            journeys: [journey],
+            initialJourney: journey,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();

@@ -84,6 +84,13 @@ void main() {
     expect(find.text('Postal ID'), findsNothing);
   });
 
+  testWidgets('other guided catalog records can be recommended', (
+    tester,
+  ) async {
+    await showCards(tester, loadCatalog: () async => [catalog[3]]);
+    expect(find.text('Postal ID'), findsOneWidget);
+  });
+
   testWidgets('records the resident owns are left out', (tester) async {
     await showCards(
       tester,
@@ -122,7 +129,7 @@ void main() {
   });
 
   testWidgets('no matching records shows a plain note', (tester) async {
-    await showCards(tester, loadCatalog: () async => [catalog[3]]);
+    await showCards(tester, loadCatalog: () async => []);
     expect(find.textContaining('No recommendations right now'), findsOneWidget);
   });
 

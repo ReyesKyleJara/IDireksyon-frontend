@@ -1,3 +1,5 @@
+import 'journey_route_art.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -44,11 +46,12 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         children: [
           JourneyHeader(
             edgeToEdge: true,
+            showTabs: false,
             showCompleted: _showCompleted,
             onChanged: (value) => setState(() => _showCompleted = value),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -139,7 +142,7 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                   right: 20,
                   top: 0,
                   bottom: 0,
-                  child: ExcludeSemantics(child: _RouteArt()),
+                  child: ExcludeSemantics(child: JourneyRouteArt()),
                 ),
               Padding(
                 padding: EdgeInsets.fromLTRB(18, 20, showArt ? 126 : 18, 20),
@@ -213,89 +216,6 @@ class _EmptyRoadmapBanner extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A short dotted route ending at a gold flag, like the journey it leads to.
-class _RouteArt extends StatelessWidget {
-  const _RouteArt();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 92,
-      child: Center(
-        child: SizedBox(
-          width: 92,
-          height: 120,
-          child: Stack(
-            children: [
-              Positioned.fill(child: CustomPaint(painter: _RoutePainter())),
-              Positioned(
-                right: 0,
-                top: 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppTheme.accentGold,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const SizedBox.square(
-                    dimension: 40,
-                    child: Icon(
-                      Icons.flag_rounded,
-                      size: 22,
-                      color: Color(0xFF163F65),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoutePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final start = Offset(8, size.height - 8);
-    final middle = Offset(size.width * .46, size.height * .56);
-    final route = Path()
-      ..moveTo(start.dx, start.dy)
-      ..cubicTo(
-        size.width * .62,
-        size.height * .98,
-        size.width * .02,
-        size.height * .62,
-        middle.dx,
-        middle.dy,
-      )
-      ..cubicTo(
-        size.width * .78,
-        size.height * .5,
-        size.width * .78,
-        size.height * .46,
-        size.width - 20,
-        36,
-      );
-    final dash = Paint()
-      ..color = Colors.white.withValues(alpha: .5)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    for (final metric in route.computeMetrics()) {
-      for (double d = 0; d < metric.length; d += 10) {
-        canvas.drawPath(metric.extractPath(d, d + 3), dash);
-      }
-    }
-    final dot = Paint()..color = Colors.white;
-    canvas.drawCircle(start, 6, dot);
-    canvas.drawCircle(middle, 6, dot);
-  }
-
-  @override
-  bool shouldRepaint(_RoutePainter oldDelegate) => false;
 }
 
 /// A numbered stop, joined to the next one like the stops on a route.

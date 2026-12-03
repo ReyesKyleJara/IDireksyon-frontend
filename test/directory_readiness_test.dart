@@ -141,85 +141,78 @@ void main() {
     AuthService.instance = previousAuth;
   });
 
-  testWidgets(
-    'signed-in My IDs & Docs restores ranked top three despite empty prerequisites; only four details load',
-    (tester) async {
-      final national = catalog(501, 'PhilSys National ID');
-      final passport = catalog(502, 'Philippine Passport');
-      final nbi = catalog(501, 'NBI Clearance', type: 'document');
-      final police = catalog(
-        503,
-        'National Police Clearance',
-        type: 'document',
-      );
-      final records = [
-        national,
-        passport,
-        nbi,
-        police,
-        for (var i = 0; i < 50; i++) catalog(1000 + i, 'Other guide $i'),
-      ];
-      final details = {
-        ('government_id', national.id): detail(national, [
-          group([
-            way([document(10)]),
-          ]),
+  testWidgets('signed-in My IDs & Docs ranks all guided catalog records', (
+    tester,
+  ) async {
+    final national = catalog(501, 'PhilSys National ID');
+    final passport = catalog(502, 'Philippine Passport');
+    final nbi = catalog(501, 'NBI Clearance', type: 'document');
+    final police = catalog(503, 'National Police Clearance', type: 'document');
+    final records = [
+      national,
+      passport,
+      nbi,
+      police,
+      for (var i = 0; i < 50; i++) catalog(1000 + i, 'Other guide $i'),
+    ];
+    final details = {
+      ('government_id', national.id): detail(national, [
+        group([
+          way([document(10)]),
         ]),
-        ('government_id', passport.id): detail(passport, [
-          group([
-            way([
-              document(10),
-              document(11),
-              document(12),
-              document(13),
-            ], count: 4),
-          ]),
+      ]),
+      ('government_id', passport.id): detail(passport, [
+        group([
+          way([
+            document(10),
+            document(11),
+            document(12),
+            document(13),
+          ], count: 4),
         ]),
-        ('document', nbi.id): detail(nbi, [
-          group([
-            way([document(10), document(11)], count: 2),
-          ]),
+      ]),
+      ('document', nbi.id): detail(nbi, [
+        group([
+          way([document(10), document(11)], count: 2),
         ]),
-        ('document', police.id): detail(police, [
-          group([
-            way([document(11)]),
-          ]),
+      ]),
+      ('document', police.id): detail(police, [
+        group([
+          way([document(11)]),
         ]),
-      };
-      final requests = <(String, int)>[];
-      await showDirectory(tester, records, (type, id) async {
-        requests.add((type, id));
-        return details[(type, id)]!;
-      });
-      expect(inventoryCalls, 1);
-      expect(requests, hasLength(4));
-      final text = suggestionText(tester);
-      expect(text.where((t) => records.any((r) => r.name == t)), [
-        'PhilSys National ID',
-        'NBI Clearance',
-        'Philippine Passport',
-      ]);
-      expect(
-        text,
-        containsAll(['Ready Now', 'Almost Ready', 'Needs Preparation']),
-      );
-      expect(text, isNot(contains('National Police Clearance')));
-      await tester.tap(find.text('PhilSys National ID').first);
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<IdDetailsScreen>(find.byType(IdDetailsScreen))
-            .governmentId,
-        501,
-      );
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(requests, hasLength(4));
-      // Requirements opens directly when Overview is empty and loads its inventory indicators.
-      expect(inventoryCalls, 2);
-      expect(tester.takeException(), isNull);
-    },
-  );
+      ]),
+    };
+    final requests = <(String, int)>[];
+    await showDirectory(tester, records, (type, id) async {
+      requests.add((type, id));
+      return details[(type, id)]!;
+    });
+    expect(inventoryCalls, 1);
+    expect(requests, hasLength(54));
+    final text = suggestionText(tester);
+    expect(text.where((t) => records.any((r) => r.name == t)), [
+      'PhilSys National ID',
+      'NBI Clearance',
+      'Philippine Passport',
+    ]);
+    expect(
+      text,
+      containsAll(['Ready Now', 'Almost Ready', 'Needs Preparation']),
+    );
+    expect(text, isNot(contains('National Police Clearance')));
+    await tester.tap(find.text('PhilSys National ID').first);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<IdDetailsScreen>(find.byType(IdDetailsScreen)).governmentId,
+      501,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(requests, hasLength(54));
+    // Requirements opens directly when Overview is empty and loads its inventory indicators.
+    expect(inventoryCalls, 2);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'empty saved IDs & Docs still produces real missing checklist calculations',

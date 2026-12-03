@@ -68,6 +68,15 @@ AuthService journeyAuth({
       if (request.url.path.endsWith('/journeys') && request.method == 'GET') {
         return http.Response(jsonEncode({'data': saved}), 200);
       }
+      if (request.url.path.endsWith('/refresh')) {
+        final id = int.parse(
+          request.url.pathSegments[request.url.pathSegments.length - 2],
+        );
+        return http.Response(
+          jsonEncode({'data': saved.firstWhere((item) => item['id'] == id)}),
+          200,
+        );
+      }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final targets = List<int>.from(body['target_government_id_ids']);
       final documents = List<int>.from(body['target_document_ids'] ?? []);

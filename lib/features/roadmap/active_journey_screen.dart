@@ -1,3 +1,4 @@
+import 'journey_route_art.dart';
 import 'roadmap_dialog.dart';
 import '../../core/widgets/app_error_dialog.dart';
 import '../../core/widgets/page_header.dart';
@@ -32,6 +33,7 @@ class JourneyLoadingScreen extends StatelessWidget {
     canPop: false,
     child: LoadingScreen(
       onComplete: (context) {
+        final confirmedJourney = journey ?? IdJourney();
         for (final existing in existingJourneys) {
           existing.minimized = true;
         }
@@ -39,7 +41,8 @@ class JourneyLoadingScreen extends StatelessWidget {
           MaterialPageRoute(
             builder: (_) => ResidentAppShell(
               initialIndex: 1,
-              journeys: [...existingJourneys, journey ?? IdJourney()],
+              journeys: [...existingJourneys, confirmedJourney],
+              initialJourney: confirmedJourney,
             ),
           ),
           (_) => false,
@@ -69,7 +72,8 @@ class ActiveJourneyScreen extends StatefulWidget {
 }
 
 class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
-  late bool _showList = widget.initialJourney == null;
+  late bool _showList =
+      widget.initialJourney == null && widget.tutorial?.active != true;
   late final List<IdJourney> _journeys = widget.journeys.isEmpty
       ? [IdJourney()]
       : widget.journeys;
@@ -645,6 +649,17 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         children: [
           const PageHeader('My Journey'),
           const SizedBox(height: 16),
+          if (widget.offlineUpdated == null) ...[
+            _AddJourneyBanner(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      BuildRoadmapScreen(existingJourneys: _journeys),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           JourneyStatusTabs(
             showCompleted: _showCompleted,
             inProgress: inProgress.length,
@@ -666,6 +681,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                         : 'Start a new journey whenever you need another ID or document.',
                   ),
                 for (final journey in shown) ...[
+                  if (_showCompleted && journey.completedDateLabel != null) ...[
+                    Text('Completed ${journey.completedDateLabel}'),
+                    const SizedBox(height: 8),
+                  ],
                   ActiveJourneyView(
                     key: ObjectKey(journey),
                     heroLayout: true,
@@ -678,19 +697,6 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                     onOpen: () => _open(journey),
                   ),
                   const SizedBox(height: 14),
-                ],
-                if (widget.offlineUpdated == null) ...[
-                  const SizedBox(height: 4),
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            BuildRoadmapScreen(existingJourneys: _journeys),
-                      ),
-                    ),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add another ID journey'),
-                  ),
                 ],
               ],
             ),
@@ -728,7 +734,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       if (completedOnly)
         return tutorial!.step == 0
             ? 'Your completed journeys are listed here. Open one to review what you finished.'
-            : 'To plan another ID, switch to In Progress and use Add another ID journey.';
+            : 'To plan another ID, switch to In Progress and use Add another journey.';
       switch (tutorial!.step) {
         case 0:
           return 'This card shows your goal and journey progress: completed steps out of the total. Tap Got it to continue.';
@@ -751,23 +757,47 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(() => _showList = true),
-              icon: const Icon(Icons.arrow_back_rounded),
-              label: const Text('All journeys'),
+          Container(
+            color: const Color(0xFF1D4F86),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  button: true,
+                  label: 'All journeys',
+                  child: InkWell(
+                    onTap: () => setState(() => _showList = true),
+                    borderRadius: BorderRadius.circular(20),
+                    child: const SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Icon(
+                          Icons.arrow_back_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'My Journey',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Track your progress toward your ID.',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Colors.white70),
+                ),
+              ],
             ),
-          ),
-          JourneyHeader(
-            edgeToEdge: true,
-            showCompleted: _showCompleted,
-            inProgress: inProgress.length,
-            completed: completed.length,
-            onChanged: (value) => setState(() {
-              _showCompleted = value;
-              _showList = true;
-            }),
           ),
           Stack(
             children: [
@@ -988,4 +1018,86 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       ),
     );
   }
+}
+
+class _AddJourneyBanner extends StatelessWidget {
+  const _AddJourneyBanner({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => RoadmapGradientCard(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final showArt =
+            constraints.maxWidth >= 340 &&
+            MediaQuery.textScalerOf(context).scale(1) < 1.3;
+        return Stack(
+          children: [
+            if (showArt)
+              const Positioned(
+                right: 20,
+                top: 0,
+                bottom: 0,
+                child: ExcludeSemantics(child: JourneyRouteArt()),
+              ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, 24, showArt ? 126 : 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Start another journey',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                      letterSpacing: -.5,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Create a plan for another ID or document.',
+                    style: TextStyle(
+                      color: Color(0xFFD5E7FA),
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: onPressed,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppTheme.primaryBlue,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Add another journey',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        SizedBox(width: 10),
+                        Icon(Icons.arrow_forward_rounded, size: 17),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }

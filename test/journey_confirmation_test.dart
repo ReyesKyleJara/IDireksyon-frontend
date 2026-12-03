@@ -49,6 +49,8 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
         expect(find.byType(ActiveJourneyScreen), findsOneWidget);
+        expect(find.text('Current step'), findsOneWidget);
+        expect(find.text('Overall Progress'), findsOneWidget);
         expect(
           tester
               .widget<ResidentAppShell>(find.byType(ResidentAppShell))

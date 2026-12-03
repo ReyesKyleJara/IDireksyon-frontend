@@ -31,7 +31,7 @@ class BuildRoadmapScreen extends StatefulWidget {
 }
 
 class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
-  // Keeps the order they were picked in; the server decides the final sequence.
+  // A journey has one selected ID or document target.
   final _selected = <(String, int)>{};
   late Future<List<GovernmentIdDetails>> _catalog;
   final _searchController = TextEditingController();
@@ -51,6 +51,12 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
   }
 
   Future<List<GovernmentIdDetails>> _loadCandidates() async {
+    final journeyIds = {
+      for (final journey in widget.existingJourneys) ...journey.targetCatalogIds,
+    };
+    final journeyDocuments = {
+      for (final journey in widget.existingJourneys) ...journey.targetDocumentIds,
+    };
     final records = widget.loadIds != null
         ? await widget.loadIds!()
         : (await Future.wait([
@@ -60,6 +66,9 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
     return records
         .where(
           (record) =>
+              !(record.recordType == 'document'
+                  ? journeyDocuments.contains(record.id)
+                  : journeyIds.contains(record.id)) &&
               record.includeInSmartSequencing &&
               record.guidanceMode == 'guided' &&
               [
@@ -160,13 +169,12 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
                           tutorial: widget.tutorial!,
                           message: records.isEmpty
                               ? 'There are no available goals right now. Try again later or skip this tutorial.'
-                              : 'Choose the ID or document you want to get, then tap Continue. You can select more than one.',
+                              : 'Choose the ID or document you want to get, then tap Continue.',
                         ),
                       Expanded(child: _body(context, records)),
                       if (!widget.homeTutorialPreview)
                         _ContinueBar(
                           selected: selected,
-                          onClear: () => setState(_selected.clear),
                           onContinue: selected.isEmpty
                               ? null
                               : () => _continue(selected),
@@ -229,7 +237,11 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
             ? null
             : () => setState(() {
                 final key = (record.recordType, record.id);
-                if (!_selected.remove(key)) _selected.add(key);
+                if (!_selected.remove(key)) {
+                  _selected
+                    ..clear()
+                    ..add(key);
+                }
               }),
       ),
     );
@@ -304,7 +316,7 @@ class _SearchHeader extends StatelessWidget {
     return RoadmapStepHeader(
       step: 'STEP 1 OF 3',
       title: 'Build My ID Journey',
-      subtitle: 'Choose the IDs or documents you want to get. You can pick more than one.',
+      subtitle: 'Choose the ID or document you want to get.',
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -412,68 +424,25 @@ class _GroupLabel extends StatelessWidget {
 }
 
 class _ContinueBar extends StatelessWidget {
-  const _ContinueBar({
-    required this.selected,
-    required this.onClear,
-    required this.onContinue,
-  });
+  const _ContinueBar({required this.selected, required this.onContinue});
 
   final List<GovernmentIdDetails> selected;
-  final VoidCallback onClear;
   final VoidCallback? onContinue;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final names = selected.map((record) => record.name).join(', ');
     return RoadmapBottomBar(
-      note: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text.rich(
-                selected.isEmpty
-                    ? const TextSpan(
-                        text: 'Select one or more IDs or documents to continue',
-                      )
-                    : TextSpan(
-                        children: [
-                          TextSpan(
-                            text: selected.length == 1
-                                ? 'Selected: '
-                                : '${selected.length} selected: ',
-                          ),
-                          TextSpan(
-                            text: names,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.35,
-                  color: colors.onSurfaceVariant,
-                ),
+      note: selected.isEmpty
+          ? Text(
+              'Select an ID or document to continue',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: colors.onSurfaceVariant,
               ),
-            ),
-          ),
-          if (selected.isNotEmpty)
-            TextButton(
-              onPressed: onClear,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(44, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: const Text('Clear'),
-            ),
-        ],
-      ),
+            )
+          : null,
       action: ElevatedButton(
         onPressed: onContinue,
         style: roadmapPrimaryButtonStyle(context),

@@ -25,11 +25,13 @@ class ResidentAppShell extends StatefulWidget {
     this.initialIndex = 0,
     this.journeyConfirmed = false,
     this.journeys = const [],
+    this.initialJourney,
   });
 
   final int initialIndex;
   final bool journeyConfirmed;
   final List<IdJourney> journeys;
+  final IdJourney? initialJourney;
 
   @override
   State<ResidentAppShell> createState() => _ResidentAppShellState();
@@ -48,7 +50,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   late final AuthService _auth = AuthService.instance;
   String? _session;
   late int _preparationRevision;
-  IdJourney? _selectedJourney;
+  late IdJourney? _selectedJourney = widget.initialJourney;
   bool _loading = false;
   String? _loadError;
   DateTime? _offlineUpdated;
@@ -144,8 +146,11 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   }
 
   void _startJourneyTutorialIfNeeded() {
-    if (_journeyTutorialChecked || _journeyTutorial == null || _loading ||
-        !_auth.isRegistrationSession) return;
+    if (_journeyTutorialChecked ||
+        _journeyTutorial == null ||
+        _loading ||
+        !_auth.isRegistrationSession)
+      return;
     _journeyTutorialChecked = true;
     unawaited(_journeyTutorial!.startIfNeeded());
   }

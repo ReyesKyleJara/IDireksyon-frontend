@@ -51,11 +51,11 @@ void main() {
     expect(pushedPage(tester), isFalse);
   });
 
-  testWidgets('Home shows the My My IDs & Docs and Office Finder quick actions', (
+  testWidgets('Home shows the My IDs & Docs and Office Finder quick actions', (
     tester,
   ) async {
     await openHome(tester);
-    expect(find.text('My My IDs & Docs'), findsOneWidget);
+    expect(find.text('My IDs & Docs'), findsOneWidget);
     expect(find.text('Office Finder'), findsOneWidget);
     expect(find.text('ID\nDirectory'), findsNothing);
   });

@@ -23,6 +23,22 @@ void main() {
     AuthService.instance.dispose();
     AuthService.instance = previousAuth;
   });
+  testWidgets('add journey banner stays above tabs on a narrow screen', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(body: ActiveJourneyScreen(journeys: [IdJourney(targetIds: ['Passport'])])),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Start another journey'), findsOneWidget);
+    expect(find.text('Create a plan for another ID or document.'), findsOneWidget);
+    expect(find.text('Add another journey'), findsOneWidget);
+    expect(tester.getBottomLeft(find.text('Add another journey')).dy,
+        lessThan(tester.getTopLeft(find.text('In Progress (1)')).dy));
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('journey list opens only the selected journey and returns', (
     tester,
   ) async {
@@ -35,7 +51,7 @@ void main() {
     expect(find.text('First ID'), findsOneWidget);
     expect(find.text('Second ID'), findsOneWidget);
     expect(find.text('Your Journey'), findsNothing);
-    expect(find.text('Add another ID journey'), findsOneWidget);
+    expect(find.text('Add another journey'), findsOneWidget);
     await tester.tap(find.text('First ID'));
     await tester.pumpAndSettle();
     expect(find.text('Your Journey'), findsOneWidget);
@@ -60,15 +76,15 @@ void main() {
           expect(find.text(original.title), findsOneWidget);
           expect(find.text('0%'), findsOneWidget);
           await tester.scrollUntilVisible(
-            find.text('Add another ID journey'),
+            find.text('Add another journey'),
             300,
           );
           await Scrollable.ensureVisible(
-            tester.element(find.text('Add another ID journey')),
+            tester.element(find.text('Add another journey')),
             alignment: 1,
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Add another ID journey'));
+          await tester.tap(find.text('Add another journey'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('PhilSys National ID'));
           await tester.pumpAndSettle();
@@ -264,13 +280,13 @@ void main() {
         home: ResidentAppShell(initialIndex: 1, journeys: [original]),
       ),
     );
-    await tester.scrollUntilVisible(find.text('Add another ID journey'), 300);
+    await tester.scrollUntilVisible(find.text('Add another journey'), 300);
     await Scrollable.ensureVisible(
-      tester.element(find.text('Add another ID journey')),
+      tester.element(find.text('Add another journey')),
       alignment: 1,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add another ID journey'));
+    await tester.tap(find.text('Add another journey'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
