@@ -98,7 +98,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('the mismatch message follows edits to either field', (
+    testWidgets('mismatch waits for Done and clears when editing resumes', (
       tester,
     ) async {
       await open(tester);
@@ -107,11 +107,22 @@ void main() {
       expect(find.text(mismatch), findsNothing);
       await tester.enterText(fields.at(2), 'Different123!');
       await tester.pump();
+      expect(find.text(mismatch), findsNothing);
+      await tester.tap(fields.at(0));
+      await tester.pump();
+      expect(find.text(mismatch), findsNothing);
+      await tester.tap(fields.at(2));
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
       expect(find.text(mismatch), findsOneWidget);
       await tester.enterText(fields.at(1), 'Different123!');
       await tester.pump();
       expect(find.text(mismatch), findsNothing);
       await tester.enterText(fields.at(2), 'Different123');
+      await tester.pump();
+      expect(find.text(mismatch), findsNothing);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
       expect(find.text(mismatch), findsOneWidget);
       await tester.enterText(fields.at(2), 'Different123!');
@@ -151,6 +162,8 @@ void main() {
       tester,
     ) async {
       await open(tester);
+      expect(input(tester, 1).autofillHints, [AutofillHints.newPassword]);
+      expect(input(tester, 2).autofillHints, isNull);
       await tester.enterText(fields.at(1), 'Password123!');
       await tester.enterText(fields.at(2), 'Password123!');
       await tester.pump();
@@ -166,9 +179,9 @@ void main() {
       await tester.pump();
       expect(input(tester, 1).controller!.text, 'Changed123!');
       expect(input(tester, 2).controller!.text, 'Password123!');
-      expect(find.text(mismatch), findsOneWidget);
+      expect(find.text(mismatch), findsNothing);
 
-      // Tapping back into Password works as well, and fixing it clears the error.
+      // Clicking between fields also keeps the mismatch hidden until Done.
       await tester.tap(fields.at(2));
       await tester.pump();
       await tester.tap(fields.at(1));

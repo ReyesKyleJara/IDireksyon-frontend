@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -65,10 +66,19 @@ void main() {
           };
   });
 
-  Widget app(Widget home) => MaterialApp(
+  Widget app(Widget home, {ThemeData? theme}) => MaterialApp(
     home: home,
+    theme: theme,
     routes: {'/home': (_) => const Scaffold(body: Text('Resident home'))},
     onGenerateRoute: AppRouter.generateRoute,
+  );
+
+  final birthdayField = find.byWidgetPredicate(
+    (widget) => widget is TextField && widget.readOnly &&
+        widget.decoration?.hintText == 'MM/DD/YYYY',
+  );
+  final birthdayInput = find.byWidgetPredicate(
+    (widget) => widget is TextField && widget.decoration?.labelText == 'MM/DD/YYYY',
   );
 
   Future<void> finishSetup(WidgetTester tester) async {
@@ -84,6 +94,83 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('birthday typing keeps the format and rejects impossible dates', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const ProfileSetupScreen(), theme: ThemeData.dark()));
+    await tester.pumpAndSettle();
+    expect(find.text('Used to check age-based eligibility.'), findsNothing);
+    expect(
+      find.text('Used to show relevant barangay offices and local services.'),
+      findsNothing,
+    );
+    expect(find.byTooltip('Open birthday picker'), findsNothing);
+    await tester.tap(birthdayField);
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Select your birthday'))).brightness,
+      Brightness.light,
+    );
+    expect(
+      CupertinoTheme.brightnessOf(tester.element(find.byType(CupertinoPicker).first)),
+      Brightness.light,
+    );
+    expect(find.byType(CupertinoPicker), findsNWidgets(3));
+    for (final invalid in ['13312000', '04312000', '02292001', '01011899', '01019999']) {
+      await tester.enterText(birthdayInput, invalid);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a valid birthday in MM/DD/YYYY.'), findsOneWidget);
+    }
+
+    await tester.enterText(birthdayInput, '02292000');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('02/29/2000'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Which government IDs do you already have?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Previous step'));
+    await tester.pumpAndSettle();
+    expect(find.text('02/29/2000'), findsOneWidget);
+  });
+
+  testWidgets('birthday wheels clamp the day and only apply on Done', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const ProfileSetupScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(birthdayField);
+    await tester.pumpAndSettle();
+    await tester.enterText(birthdayInput, '01312000');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    Future<void> pickFebruary() async {
+      await tester.tap(birthdayField);
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoPicker), findsNWidgets(3));
+      final month = tester.widget<CupertinoPicker>(find.byType(CupertinoPicker).first);
+      final scroll = month.scrollController!.animateToItem(
+        1,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.linear,
+      );
+      await tester.pumpAndSettle();
+      await scroll;
+    }
+
+    await pickFebruary();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('01/31/2000'), findsOneWidget);
+
+    await pickFebruary();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('02/29/2000'), findsOneWidget);
+  });
 
   testWidgets(
     'IDs then documents preserve selection on back and save to account',

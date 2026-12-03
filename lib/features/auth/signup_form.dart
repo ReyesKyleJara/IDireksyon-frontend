@@ -306,7 +306,10 @@ class _SignupFormState
             onFieldSubmitted:
                 label ==
                         'Confirm Password'
-                    ? (_) => FocusScope.of(context).unfocus()
+                    ? (_) {
+                        _confirmationField.currentState?.validate();
+                        FocusScope.of(context).unfocus();
+                      }
                     : label == 'Password'
                         ? (_) => _confirmationFocus.requestFocus()
                         : null,
@@ -539,10 +542,7 @@ class _SignupFormState
                                           },
                                         );
                                       }
-                                      // Only once there is something to compare.
-                                      if (_confirmation.text.isNotEmpty) {
-                                        _confirmationField.currentState?.validate();
-                                      }
+                                      _confirmationField.currentState?.clearError();
                                     },
                                     controller:
                                         _password,
@@ -587,17 +587,13 @@ class _SignupFormState
                                           },
                                         );
                                       }
-                                      _confirmationField.currentState?.validate();
+                                      _confirmationField.currentState?.clearError();
                                     },
                                     fieldKey:
                                         _confirmationField,
+                                    // Let users type confirmation independently of password autofill.
                                     controller:
                                         _confirmation,
-                                    autofill:
-                                        const [
-                                      AutofillHints
-                                          .newPassword,
-                                    ],
                                     validator: (value) {
   if (value == null || value.isEmpty) {
     // One message at a time while the password itself still needs fixing.

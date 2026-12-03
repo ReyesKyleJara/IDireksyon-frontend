@@ -2,6 +2,7 @@ import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/app_error_dialog.dart';
 import '../../core/widgets/page_skeleton.dart';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -19,6 +20,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   static const _blue = Color(0xFF10469B);
 
   final _aboutFormKey = GlobalKey<FormState>();
+  final _birthdayFieldKey = GlobalKey<FormFieldState<String>>();
 
   final List<_ProfileSetupOption> _ids = [];
   final List<_ProfileSetupOption> _documents = [];
@@ -33,7 +35,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   int _step = 0;
 
-  DateTime? _birthDate;
+  static final _firstBirthday = DateTime(1900);
+  static final _nonDateDigits = RegExp(r'[^0-9]');
   int? _selectedBarangayId;
 
   bool _saving = false;
@@ -164,8 +167,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           _nameController.text = existingName.trim();
         }
 
-        _birthDate = birthDate;
-
         if (birthDate != null) {
           _birthDateController.text = _formatDisplayDate(birthDate);
         }
@@ -191,7 +192,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     }
   }
 
-  String _formatDisplayDate(DateTime date) {
+  static String _formatDisplayDate(DateTime date) {
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');
 
@@ -205,39 +206,90 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     return '${date.year}-$month-$day';
   }
 
-  Future<void> _pickBirthDate() async {
+  static DateTime _lastBirthday() {
+    final today = DateTime.now();
+    return DateTime(today.year, today.month, today.day - 1);
+  }
+
+  static final _birthdayFormatter = TextInputFormatter.withFunction((
+    oldValue,
+    newValue,
+  ) {
+    if (!newValue.composing.isCollapsed) return newValue;
+    final digits = newValue.text.replaceAll(_nonDateDigits, '');
+    final length = digits.length.clamp(0, 8);
+    final formatted = [
+      if (length > 0) digits.substring(0, length.clamp(0, 2)),
+      if (length > 2) digits.substring(2, length.clamp(0, 4)),
+      if (length > 4) digits.substring(4, length),
+    ].join('/');
+
+    int offsetFor(int offset) {
+      if (offset < 0) return formatted.length;
+      final before = newValue.text.substring(0, offset);
+      final digitCount = before
+          .replaceAll(_nonDateDigits, '')
+          .length
+          .clamp(0, length);
+      return digitCount + (digitCount > 2 ? 1 : 0) + (digitCount > 4 ? 1 : 0);
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection(
+        baseOffset: offsetFor(newValue.selection.baseOffset),
+        extentOffset: offsetFor(newValue.selection.extentOffset),
+      ),
+    );
+  });
+
+  static DateTime? _parseBirthday(String? value) {
+    final parts = value?.split('/');
+    if (parts == null ||
+        parts.length != 3 ||
+        parts[0].length != 2 ||
+        parts[1].length != 2 ||
+        parts[2].length != 4) {
+      return null;
+    }
+    final month = int.tryParse(parts[0]);
+    final day = int.tryParse(parts[1]);
+    final year = int.tryParse(parts[2]);
+    if (month == null || day == null || year == null) return null;
+    final date = DateTime(year, month, day);
+    if (date.month != month ||
+        date.day != day ||
+        date.year != year ||
+        date.isBefore(_firstBirthday) ||
+        date.isAfter(_lastBirthday())) {
+      return null;
+    }
+    return date;
+  }
+
+  Future<void> _pickBirthDate(BuildContext fieldContext) async {
+    FocusScope.of(context).unfocus();
     final now = DateTime.now();
-
-    final lastDate = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).subtract(const Duration(days: 1));
-
     final initialDate =
-        _birthDate ?? DateTime(now.year - 18, now.month, now.day);
-
-    final picked = await showDatePicker(
-      context: context,
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-      initialDate: initialDate,
-      firstDate: DateTime(1900),
-      lastDate: lastDate,
-      helpText: 'Select your birthday',
-
-      // Keep onboarding dialogs light even when
-      // the device itself is using dark mode.
-      builder: (context, child) {
-        return Theme(data: AppTheme.lightTheme, child: child!);
-      },
+        _parseBirthday(_birthDateController.text) ??
+        DateTime(now.year - 18, now.month, now.day);
+    final picked = await showModalBottomSheet<DateTime>(
+      context: fieldContext,
+      isScrollControlled: true,
+      builder: (context) => CupertinoTheme(
+        data: MaterialBasedCupertinoThemeData(materialTheme: Theme.of(context)),
+        child: _BirthdayWheel(
+          initialDate: initialDate,
+          firstYear: _firstBirthday.year,
+          lastDate: _lastBirthday(),
+        ),
+      ),
     );
 
     if (picked == null || !mounted) return;
 
-    setState(() {
-      _birthDate = picked;
-      _birthDateController.text = _formatDisplayDate(picked);
-    });
+    _birthDateController.text = _formatDisplayDate(picked);
+    _birthdayFieldKey.currentState?.validate();
   }
 
   void _switchStep(int step) {
@@ -318,7 +370,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       return;
     }
 
-    if (_birthDate == null ||
+    final birthDate = _parseBirthday(_birthDateController.text);
+    if (birthDate == null ||
         _selectedBarangayId == null ||
         _nameController.text.trim().isEmpty) {
       _switchStep(0);
@@ -343,7 +396,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     try {
       await AuthService.instance.saveProfileSetup(
         name: _nameController.text.trim(),
-        dateOfBirth: _formatApiDate(_birthDate!),
+        dateOfBirth: _formatApiDate(birthDate),
         barangayId: _selectedBarangayId!,
         governmentIdIds: _selectedIds.toList()..sort(),
         documentIds: _selectedDocuments.toList()..sort(),
@@ -413,7 +466,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                             : _errorMessage != null
                             ? _buildErrorState()
                             : _aboutStep
-                            ? _buildAboutContent()
+                            ? Builder(builder: _buildAboutContent)
                             : _buildSelectionContent(filteredOptions, selected),
                       ),
 
@@ -537,7 +590,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     );
   }
 
-  Widget _buildAboutContent() {
+  Widget _buildAboutContent(BuildContext context) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -610,32 +663,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             const SizedBox(height: 6),
 
             TextFormField(
+              key: _birthdayFieldKey,
               controller: _birthDateController,
               readOnly: true,
-              onTap: _pickBirthDate,
+              showCursor: false,
+              enableInteractiveSelection: false,
+              onTap: () => _pickBirthDate(context),
               style: const TextStyle(color: Color(0xFF20242B), fontSize: 14),
-              decoration: _inputDecoration(
-                hintText: 'MM/DD/YYYY',
-                suffixIcon: const Icon(
-                  Icons.calendar_today_outlined,
-                  size: 19,
-                  color: Color(0xFF697386),
-                ),
-              ),
-              validator: (_) {
-                if (_birthDate == null) {
-                  return 'Select your birthday.';
+              decoration: _inputDecoration(hintText: 'MM/DD/YYYY'),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Enter or select your birthday.';
+                }
+                if (_parseBirthday(value) == null) {
+                  return 'Enter a valid birthday in MM/DD/YYYY.';
                 }
 
                 return null;
               },
-            ),
-
-            const SizedBox(height: 6),
-
-            const Text(
-              'Used to check age-based eligibility.',
-              style: TextStyle(fontSize: 11.5, color: Color(0xFF777D89)),
             ),
 
             const SizedBox(height: 18),
@@ -688,13 +733,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
                 return null;
               },
-            ),
-
-            const SizedBox(height: 6),
-
-            const Text(
-              'Used to show relevant barangay offices and local services.',
-              style: TextStyle(fontSize: 11.5, color: Color(0xFF777D89)),
             ),
           ],
         ),
@@ -1083,6 +1121,231 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             FilledButton(
               onPressed: _loadSetupData,
               child: const Text('Try Again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BirthdayWheel extends StatefulWidget {
+  const _BirthdayWheel({
+    required this.initialDate,
+    required this.firstYear,
+    required this.lastDate,
+  });
+
+  final DateTime initialDate;
+  final int firstYear;
+  final DateTime lastDate;
+
+  @override
+  State<_BirthdayWheel> createState() => _BirthdayWheelState();
+}
+
+class _BirthdayWheelState extends State<_BirthdayWheel> {
+  final _inputKey = GlobalKey<FormFieldState<String>>();
+  late final TextEditingController _inputController;
+  late DateTime _date;
+  late final FixedExtentScrollController _monthController;
+  late final FixedExtentScrollController _dayController;
+  late final FixedExtentScrollController _yearController;
+  bool _aligningWheels = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _date = widget.initialDate;
+    _inputController = TextEditingController(
+      text: _ProfileSetupScreenState._formatDisplayDate(_date),
+    );
+    _monthController = FixedExtentScrollController(
+      initialItem: _date.month - 1,
+    );
+    _dayController = FixedExtentScrollController(initialItem: _date.day - 1);
+    _yearController = FixedExtentScrollController(
+      initialItem: _date.year - widget.firstYear,
+    );
+  }
+
+  @override
+  void dispose() {
+    _inputController.dispose();
+    _monthController.dispose();
+    _dayController.dispose();
+    _yearController.dispose();
+    super.dispose();
+  }
+
+  int _monthCount(int year) =>
+      year == widget.lastDate.year ? widget.lastDate.month : 12;
+
+  int _dayCount(int year, int month) {
+    final lastDate = widget.lastDate;
+    return year == lastDate.year && month == lastDate.month
+        ? lastDate.day
+        : DateUtils.getDaysInMonth(year, month);
+  }
+
+  void _selectDate({int? year, int? month, int? day}) {
+    if (_aligningWheels) return;
+    final selectedYear = year ?? _date.year;
+    final selectedMonth = (month ?? _date.month).clamp(
+      1,
+      _monthCount(selectedYear),
+    );
+    final selectedDay = (day ?? _date.day).clamp(
+      1,
+      _dayCount(selectedYear, selectedMonth),
+    );
+    final nextDate = DateTime(selectedYear, selectedMonth, selectedDay);
+    if (nextDate == _date) return;
+
+    setState(() => _date = nextDate);
+    _inputController.text = _ProfileSetupScreenState._formatDisplayDate(
+      nextDate,
+    );
+    _clearInputError();
+    if (_monthController.selectedItem != selectedMonth - 1) {
+      _monthController.jumpToItem(selectedMonth - 1);
+    }
+    if (_dayController.selectedItem != selectedDay - 1) {
+      _dayController.jumpToItem(selectedDay - 1);
+    }
+  }
+
+  void _clearInputError() {
+    final field = _inputKey.currentState;
+    if (field != null && field.hasError) field.clearError();
+  }
+
+  void _onDateTyped(String value) {
+    _clearInputError();
+    final date = _ProfileSetupScreenState._parseBirthday(value);
+    if (date == null || date == _date) return;
+
+    _aligningWheels = true;
+    setState(() => _date = date);
+    // Wait for the month and day ranges to rebuild before scrolling to them.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _date != date) return;
+      _yearController.jumpToItem(date.year - widget.firstYear);
+      _monthController.jumpToItem(date.month - 1);
+      _dayController.jumpToItem(date.day - 1);
+      _aligningWheels = false;
+    });
+  }
+
+  void _confirmDate() {
+    if (!(_inputKey.currentState?.validate() ?? false)) return;
+    Navigator.pop(
+      context,
+      _ProfileSetupScreenState._parseBirthday(_inputController.text),
+    );
+  }
+
+  Widget _column({
+    required String label,
+    required FixedExtentScrollController controller,
+    required int first,
+    required int count,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(label),
+          Expanded(
+            child: CupertinoPicker.builder(
+              scrollController: controller,
+              itemExtent: 36,
+              childCount: count,
+              onSelectedItemChanged: (index) => onChanged(first + index),
+              itemBuilder: (context, index) =>
+                  Center(child: Text('${first + index}'.padLeft(2, '0'))),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Select your birthday',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: _inputKey,
+              controller: _inputController,
+              decoration: const InputDecoration(labelText: 'MM/DD/YYYY'),
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [_ProfileSetupScreenState._birthdayFormatter],
+              onChanged: _onDateTyped,
+              onFieldSubmitted: (_) => _confirmDate(),
+              validator: (value) =>
+                  _ProfileSetupScreenState._parseBirthday(value) == null
+                  ? 'Enter a valid birthday in MM/DD/YYYY.'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 190,
+              child: Row(
+                children: [
+                  _column(
+                    label: 'Month',
+                    controller: _monthController,
+                    first: 1,
+                    count: _monthCount(_date.year),
+                    onChanged: (month) => _selectDate(month: month),
+                  ),
+                  _column(
+                    label: 'Day',
+                    controller: _dayController,
+                    first: 1,
+                    count: _dayCount(_date.year, _date.month),
+                    onChanged: (day) => _selectDate(day: day),
+                  ),
+                  _column(
+                    label: 'Year',
+                    controller: _yearController,
+                    first: widget.firstYear,
+                    count: widget.lastDate.year - widget.firstYear + 1,
+                    onChanged: (year) => _selectDate(year: year),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: _confirmDate,
+                  child: const Text('Done'),
+                ),
+              ],
             ),
           ],
         ),
