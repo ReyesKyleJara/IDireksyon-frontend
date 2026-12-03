@@ -353,12 +353,6 @@ class _MyIdsDocumentsScreenState extends State<MyIdsDocumentsScreen> {
       children: [
         Row(
           children: [
-            Icon(
-              document ? Icons.description_outlined : Icons.badge_outlined,
-              color: colors.primary,
-              size: 24,
-            ),
-            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 '$title (${items.length})',

@@ -23,6 +23,7 @@ import 'agency_verification_card.dart';
 import 'catalog_source_card.dart';
 import 'review_dates_note.dart';
 import 'inventory_readiness_card.dart';
+import '../tutorial/diro_tour.dart';
 
 /// General catalog details with optional, read-only request-method information.
 class IdDetailsScreen extends StatefulWidget {
@@ -43,7 +44,9 @@ class IdDetailsScreen extends StatefulWidget {
     this.loadDetail,
     this.officesMapBuilder,
     this.shareRecord,
+    this.diroTour,
   });
+  final DiroTour? diroTour;
   @override
   State<IdDetailsScreen> createState() => _IdDetailsScreenState();
 }
@@ -256,7 +259,19 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<GovernmentIdDetails>(
+  Widget build(BuildContext context) => DiroTourHost(
+    tour: widget.diroTour,
+    area: 'detail',
+    onContinue: () {
+      if (widget.diroTour?.active == false) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    },
+    onSkip: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) => FutureBuilder<GovernmentIdDetails>(
     future: _detail,
     builder: (context, snapshot) {
       if (_detail == null) {
@@ -678,6 +693,9 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(0, 12, 0, 6),
                                 child: TabBar(
+                                  onTap: (index) => widget.diroTour?.advance(
+                                    sections[index].$1,
+                                  ),
                                   isScrollable: true,
                                   tabAlignment: TabAlignment.start,
                                   padding: const EdgeInsets.symmetric(
@@ -717,8 +735,25 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                                   ),
                                   tabs: sections
                                       .map(
-                                        (section) =>
-                                            Tab(height: 34, text: section.$1),
+                                        (section) => widget.diroTour == null
+                                            ? Tab(height: 34, text: section.$1)
+                                            : DiroTarget(
+                                                tour: widget.diroTour,
+                                                id: section.$1,
+                                                child: section.$1 == 'Offices'
+                                                    ? DiroTarget(
+                                                        tour: widget.diroTour,
+                                                        id: 'detailDone',
+                                                        child: Tab(
+                                                          height: 34,
+                                                          text: section.$1,
+                                                        ),
+                                                      )
+                                                    : Tab(
+                                                        height: 34,
+                                                        text: section.$1,
+                                                      ),
+                                              ),
                                       )
                                       .toList(),
                                 ),

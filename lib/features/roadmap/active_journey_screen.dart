@@ -804,7 +804,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                       width: 40,
                       height: 40,
                       child: Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: Alignment.center,
                         child: Icon(
                           Icons.arrow_back_rounded,
                           color: Colors.white,

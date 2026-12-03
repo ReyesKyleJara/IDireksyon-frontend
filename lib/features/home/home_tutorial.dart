@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../tutorial/tutorial_spotlight.dart';
+import '../tutorial/tutorial_card.dart';
 
 class HomeTutorial extends ChangeNotifier {
   HomeTutorial(this.account);
   final String account;
+  VoidCallback? onCompleted;
   int? step;
   bool _disposed = false;
   String get _key => 'idireksyon.home_tutorial.v1.$account';
@@ -23,12 +29,19 @@ class HomeTutorial extends ChangeNotifier {
     notifyListeners();
   }
 
+  void back() {
+    if (step == null || step == 0) return;
+    step = step! - 1;
+    notifyListeners();
+  }
+
   Future<void> advance() async {
     if (step != null && step! < 3) {
       step = step! + 1;
       notifyListeners();
     } else if (step == 3) {
       await finish();
+      if (!_disposed) onCompleted?.call();
     }
   }
 
@@ -55,58 +68,79 @@ class HomeTutorialOverlay extends StatefulWidget {
 }
 
 /// Explains a destination while leaving its own back button available.
-class HomeTutorialPage extends StatelessWidget {
+class HomeTutorialPage extends StatefulWidget {
   const HomeTutorialPage({
     super.key,
     required this.child,
     required this.message,
+    this.step = 1,
   });
 
   final Widget child;
   final String message;
+  final int step;
+
+  @override
+  State<HomeTutorialPage> createState() => _HomeTutorialPageState();
+}
+
+class _HomeTutorialPageState extends State<HomeTutorialPage> {
+  final _childKey = GlobalKey();
+  final _hostKey = GlobalKey();
+  Rect? _backRect;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureBack());
+  }
+
+  void _measureBack() {
+    if (!mounted) return;
+    BuildContext? back;
+    void visit(Element element) {
+      if (back != null) return;
+      final widget = element.widget;
+      if (widget is BackButton ||
+          (widget is IconButton && widget.tooltip == 'Back')) {
+        back = element;
+      } else {
+        element.visitChildElements(visit);
+      }
+    }
+
+    _childKey.currentContext?.visitChildElements(visit);
+    final box = back?.findRenderObject();
+    final host = _hostKey.currentContext?.findRenderObject();
+    if (box is RenderBox && host is RenderBox && box.hasSize) {
+      setState(
+        () => _backRect =
+            (host.globalToLocal(box.localToGlobal(Offset.zero)) & box.size)
+                .inflate(3),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Stack(
+    key: _hostKey,
     children: [
-      Positioned.fill(child: child),
+      Positioned.fill(
+        child: KeyedSubtree(key: _childKey, child: widget.child),
+      ),
+      Positioned.fill(child: TutorialSpotlight(target: _backRect)),
       Positioned(
         left: 16,
         right: 16,
-        bottom: 16,
+        top: (_backRect?.bottom ?? MediaQuery.paddingOf(context).top + 56) + 8,
         child: SafeArea(
-          child: Card(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Image.asset(
-                    'assets/onboarding pictures/mascot-guide-cutout.png',
-                    width: 48,
-                    height: 48,
-                    excludeFromSemantics: true,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Diro',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$message Tap the back button to continue the Home tutorial.',
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          child: TutorialCard(
+            step: widget.step,
+            totalSteps: 4,
+            title: 'Home guide',
+            message:
+                '${widget.message} Tap the back button to continue the Home tutorial.',
+            showActions: false,
           ),
         ),
       ),
@@ -117,40 +151,75 @@ class HomeTutorialPage extends StatelessWidget {
 class _HomeTutorialOverlayState extends State<HomeTutorialOverlay> {
   Rect? _target;
   final _overlayKey = GlobalKey();
+  Timer? _targetPoll;
+  BuildContext? _revealedContext;
+  bool _revealing = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+    _targetPoll = Timer.periodic(
+      const Duration(milliseconds: 180),
+      (_) => _reveal(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _targetPoll?.cancel();
+    super.dispose();
   }
 
   Future<void> _reveal() async {
+    if (!mounted || _revealing || widget.tutorial.step == null) return;
     final target =
         widget.tutorial.targets[widget.tutorial.step!].currentContext;
     if (target == null) return;
-    await Scrollable.ensureVisible(
-      target,
-      alignment: .08,
-      duration: const Duration(milliseconds: 250),
-    );
-    if (!mounted) return;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || !target.mounted) return;
-    final targetBox = target.findRenderObject() as RenderBox?;
-    final overlayBox =
-        _overlayKey.currentContext?.findRenderObject() as RenderBox?;
-    if (targetBox == null || overlayBox == null || !targetBox.attached) return;
-    final offset = overlayBox.globalToLocal(
-      targetBox.localToGlobal(Offset.zero),
-    );
-    setState(() => _target = (offset & targetBox.size).inflate(5));
+    _revealing = true;
+    try {
+      if (_revealedContext != target) {
+        _revealedContext = target;
+        if (widget.tutorial.step == 0) {
+          final position = Scrollable.maybeOf(target)?.position;
+          if (position != null && position.pixels != position.minScrollExtent) {
+            await position.animateTo(
+              position.minScrollExtent,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+            );
+          }
+        } else {
+          await Scrollable.ensureVisible(
+            target,
+            alignment: 1,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            duration: const Duration(milliseconds: 220),
+          );
+        }
+      }
+      if (!mounted || !target.mounted) return;
+      final targetBox = target.findRenderObject() as RenderBox?;
+      final overlayBox =
+          _overlayKey.currentContext?.findRenderObject() as RenderBox?;
+      if (targetBox == null || overlayBox == null || !targetBox.attached) {
+        return;
+      }
+      final offset = overlayBox.globalToLocal(
+        targetBox.localToGlobal(Offset.zero),
+      );
+      final rect = (offset & targetBox.size).inflate(5);
+      if (_target != rect) setState(() => _target = rect);
+    } finally {
+      _revealing = false;
+    }
   }
 
   static const _messages = [
-    'Welcome! Your Home page shows your ID journey, quick actions, and recommendations. Tap this button to see the list of IDs, then return here.',
-    'Quick actions give you shortcuts. Tap My IDs & Docs to see what you have, then return here.',
-    'Tap Office Finder to explore government offices and locations, then return here.',
-    'Recommended for you suggests IDs based on your available information. Tap View all to explore the directory, then return here to finish.',
+    'Hi, I’m Diro! This is your Journey shortcut. Tap it to see your current journey or explore IDs you can work toward, then return here.',
+    'My IDs & Docs keeps track of the IDs and documents you already have. Tap it to take a look, then come back.',
+    'Need to find an office? Tap Office Finder to explore locations, then return here.',
+    'Here are IDs you may want to explore. Tap View all to browse the directory, then return here.',
   ];
 
   @override
@@ -163,54 +232,36 @@ class _HomeTutorialOverlayState extends State<HomeTutorialOverlay> {
       final right = target?.right.clamp(0.0, width) ?? 0.0;
       final top = target?.top.clamp(0.0, height) ?? 0.0;
       final bottom = target?.bottom.clamp(0.0, height) ?? 0.0;
-      const dim = Color(0xB8000000);
-      Widget barrier(double x, double y, double w, double h) => Positioned(
-        left: x,
-        top: y,
-        width: w,
-        height: h,
-        child: const ColoredBox(
-          color: dim,
-          child: AbsorbPointer(child: SizedBox.expand()),
-        ),
-      );
       return Stack(
         key: _overlayKey,
         children: [
-          if (target == null)
-            barrier(0, 0, width, height)
-          else ...[
-            barrier(0, 0, width, top),
-            barrier(0, top, left, bottom - top),
-            barrier(right, top, width - right, bottom - top),
-            barrier(0, bottom, width, height - bottom),
-            Positioned(
-              left: left,
-              top: top,
-              width: right - left,
-              height: bottom - top,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: const Color(0xFFFFD576),
-                      width: 3,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
+          Positioned.fill(
+            child: TutorialSpotlight(
+              target: target == null
+                  ? null
+                  : Rect.fromLTRB(left, top, right, bottom),
             ),
-          ],
+          ),
           Positioned(
             left: 12,
             right: 12,
-            top: target != null && target.center.dy > height * .5 ? 12 : null,
-            bottom: target == null || target.center.dy <= height * .5
+            top: target != null && target.center.dy <= height * .5
+                ? (bottom + 8).clamp(12.0, height - 12)
+                : null,
+            bottom: target == null
                 ? 12
+                : target.center.dy > height * .5
+                ? (height - top + 8).clamp(12.0, height - 12)
                 : null,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: height * .48),
+              constraints: BoxConstraints(
+                maxHeight: target == null
+                    ? height * .48
+                    : (target.center.dy > height * .5
+                              ? top - 20
+                              : height - bottom - 20)
+                          .clamp(0.0, height * .48),
+              ),
               child: _prompt(context),
             ),
           ),
@@ -219,52 +270,12 @@ class _HomeTutorialOverlayState extends State<HomeTutorialOverlay> {
     },
   );
 
-  Widget _prompt(BuildContext context) => Card(
-    color: Theme.of(context).colorScheme.primaryContainer,
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Image.asset(
-                    'assets/onboarding pictures/mascot-guide-cutout.png',
-                    width: 54,
-                    height: 54,
-                    excludeFromSemantics: true,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Diro · Step ${widget.tutorial.step! + 1} of 4',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(_messages[widget.tutorial.step!]),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: widget.tutorial.finish,
-              child: const Text('Skip tutorial'),
-            ),
-          ),
-        ],
-      ),
-    ),
+  Widget _prompt(BuildContext context) => TutorialCard(
+    step: widget.tutorial.step! + 1,
+    totalSteps: 4,
+    title: 'Home guide',
+    message: _messages[widget.tutorial.step!],
+    onBack: widget.tutorial.step == 0 ? null : widget.tutorial.back,
+    onSkip: widget.tutorial.finish,
   );
 }

@@ -10,6 +10,8 @@ import 'roadmap_widgets.dart';
 import '../../models/roadmap_plan.dart';
 import 'suggested_journey_view.dart';
 import 'journey_tutorial.dart';
+import '../tutorial/diro_tour.dart';
+import '../tutorial/practice_journey_screen.dart';
 
 class SuggestedRoadmapScreen extends StatefulWidget {
   const SuggestedRoadmapScreen({
@@ -20,6 +22,7 @@ class SuggestedRoadmapScreen extends StatefulWidget {
     this.ownedItems = const [],
     this.existingJourneys = const [],
     this.tutorial,
+    this.diroTour,
   });
   final List<String> targetIds;
   final List<int> targetCatalogIds;
@@ -27,6 +30,7 @@ class SuggestedRoadmapScreen extends StatefulWidget {
   final List<String> ownedItems;
   final List<IdJourney> existingJourneys;
   final JourneyTutorial? tutorial;
+  final DiroTour? diroTour;
 
   @override
   State<SuggestedRoadmapScreen> createState() => _SuggestedRoadmapScreenState();
@@ -48,7 +52,10 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
       targetCatalogIds.isNotEmpty || widget.targetDocumentIds.isNotEmpty;
 
   bool get _canConfirm =>
-      !_saving && (!_usesPlan || (_plan?.blocked == false && !_nothingToDo));
+      !_saving &&
+      (widget.diroTour?.active == true
+          ? _plan != null
+          : (!_usesPlan || (_plan?.blocked == false && !_nothingToDo)));
 
   /// True once the plan shows there is nothing left to obtain.
   bool get _nothingToDo =>
@@ -56,6 +63,16 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
 
   Future<void> _confirm() async {
     if (!_canConfirm) return;
+    if (widget.diroTour?.isAt('confirm') == true && _plan != null) {
+      widget.diroTour!.advance('confirm');
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              PracticeJourneyScreen(tour: widget.diroTour!, plan: _plan!),
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final journey = IdJourney.fromJson(
@@ -95,7 +112,14 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DiroTourHost(
+    tour: widget.diroTour,
+    area: 'suggested',
+    onSkip: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -176,7 +200,7 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
                               targetIds: targetCatalogIds,
                               targetDocumentIds: widget.targetDocumentIds,
                               guidedPresentation: true,
-                              startFresh: true,
+                              startFresh: widget.diroTour?.active != true,
                               onPlan: (plan) {
                                 if (mounted) setState(() => _plan = plan);
                               },
@@ -215,10 +239,14 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
                       ),
                     )
                   : null,
-              action: ElevatedButton(
-                onPressed: _canConfirm ? _confirm : null,
-                style: roadmapPrimaryButtonStyle(context),
-                child: const Text('Confirm Suggested Journey'),
+              action: DiroTarget(
+                tour: widget.diroTour,
+                id: 'confirm',
+                child: ElevatedButton(
+                  onPressed: _canConfirm ? _confirm : null,
+                  style: roadmapPrimaryButtonStyle(context),
+                  child: const Text('Confirm Suggested Journey'),
+                ),
               ),
             ),
           ],

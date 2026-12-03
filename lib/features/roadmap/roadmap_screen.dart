@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import 'build_roadmap_screen.dart';
 import 'roadmap_widgets.dart';
 import 'journey_tutorial.dart';
+import '../tutorial/diro_tour.dart';
 import '../ids/ids_screen.dart';
 
 class RoadmapScreen extends StatefulWidget {
@@ -14,10 +15,12 @@ class RoadmapScreen extends StatefulWidget {
     this.onOpenDirectory,
     this.offlineUpdated,
     this.tutorial,
+    this.diroTour,
   });
   final VoidCallback? onOpenDirectory;
   final DateTime? offlineUpdated;
   final JourneyTutorial? tutorial;
+  final DiroTour? diroTour;
 
   @override
   State<RoadmapScreen> createState() => _RoadmapScreenState();
@@ -39,7 +42,13 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DiroTourHost(
+    tour: widget.diroTour,
+    area: 'journey',
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     return SafeArea(
       child: ListView(
         padding: EdgeInsets.zero,
@@ -83,6 +92,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                   _EmptyRoadmapBanner(
                     readOnly: widget.offlineUpdated != null,
                     tutorial: widget.tutorial,
+                    diroTour: widget.diroTour,
                   ),
                   const SizedBox(height: AppTheme.sectionGap),
                   const Text(
@@ -128,9 +138,14 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
 }
 
 class _EmptyRoadmapBanner extends StatelessWidget {
-  const _EmptyRoadmapBanner({this.readOnly = false, this.tutorial});
+  const _EmptyRoadmapBanner({
+    this.readOnly = false,
+    this.tutorial,
+    this.diroTour,
+  });
   final bool readOnly;
   final JourneyTutorial? tutorial;
+  final DiroTour? diroTour;
 
   @override
   Widget build(BuildContext context) {
@@ -180,36 +195,45 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     if (!readOnly)
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppTheme.primaryBlue,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                BuildRoadmapScreen(tutorial: tutorial),
-                          ),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                'Build My ID Journey',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
+                      DiroTarget(
+                        tour: diroTour,
+                        id: 'build',
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppTheme.primaryBlue,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
                             ),
-                            SizedBox(width: 10),
-                            Icon(Icons.arrow_forward_rounded, size: 17),
-                          ],
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () {
+                            diroTour?.advance('build');
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => BuildRoadmapScreen(
+                                  tutorial: tutorial,
+                                  diroTour: diroTour,
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'Build My ID Journey',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              SizedBox(width: 10),
+                              Icon(Icons.arrow_forward_rounded, size: 17),
+                            ],
+                          ),
                         ),
                       ),
                   ],

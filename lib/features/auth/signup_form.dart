@@ -39,6 +39,8 @@ class _SignupFormState
       TextEditingController();
   final _confirmation =
       TextEditingController();
+  final _passwordToggleFocus = FocusNode(canRequestFocus: false);
+  final _confirmationToggleFocus = FocusNode(canRequestFocus: false);
 
   late bool _usePhone;
 
@@ -65,6 +67,8 @@ class _SignupFormState
     _contact.dispose();
     _password.dispose();
     _confirmation.dispose();
+    _passwordToggleFocus.dispose();
+    _confirmationToggleFocus.dispose();
 
     super.dispose();
   }
@@ -315,6 +319,11 @@ class _SignupFormState
               suffixIcon: secret
                   ? ExcludeFocusTraversal(
                       child: IconButton(
+                        // Tapping the visibility control must not take focus
+                        // away from the field on desktop and web.
+                        focusNode: label == 'Confirm Password'
+                            ? _confirmationToggleFocus
+                            : _passwordToggleFocus,
                         tooltip: showSecret ? 'Hide password' : 'Show password',
                         onPressed: onToggleSecret,
                         icon: Icon(

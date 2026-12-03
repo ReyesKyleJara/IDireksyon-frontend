@@ -17,6 +17,7 @@ import '../../services/checklist_readiness_summary.dart';
 import '../../services/directory_suggestions.dart';
 import '../roadmap/roadmap_widgets.dart';
 import 'id_details_screen.dart';
+import '../tutorial/diro_tour.dart';
 
 class IdsScreen extends StatefulWidget {
   final bool documents;
@@ -39,7 +40,9 @@ class IdsScreen extends StatefulWidget {
     this.loadDetail,
     this.loadRecordDetail,
     this.loadInventory,
+    this.diroTour,
   });
+  final DiroTour? diroTour;
 
   @override
   State<IdsScreen> createState() => _IdsScreenState();
@@ -183,6 +186,7 @@ class _IdsScreenState extends State<IdsScreen> {
       );
 
   void _open(GovernmentIdDetails record) async {
+    widget.diroTour?.advance('directoryPassport');
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => IdDetailsScreen(
@@ -190,6 +194,7 @@ class _IdsScreenState extends State<IdsScreen> {
           governmentId: record.id,
           recordType: record.recordType,
           loadDetail: (_) => _detailFor(record),
+          diroTour: widget.diroTour,
         ),
       ),
     );
@@ -568,7 +573,13 @@ class _IdsScreenState extends State<IdsScreen> {
   };
 
   @override
-  Widget build(
+  Widget build(BuildContext context) => DiroTourHost(
+    tour: widget.diroTour,
+    area: 'directory',
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(
     BuildContext context,
   ) => FutureBuilder<List<GovernmentIdDetails>>(
     future: _catalog,
@@ -620,6 +631,19 @@ class _IdsScreenState extends State<IdsScreen> {
             (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
           );
       final suggestions = rankedSuggestions(records, _readiness);
+      if (widget.diroTour?.active == true) {
+        bool example(GovernmentIdDetails r) =>
+            r.recordType == 'government_id' &&
+            r.guidanceMode == 'guided' &&
+            r.name.toLowerCase().contains('passport');
+        visible.sort(
+          (a, b) => example(a) == example(b)
+              ? a.name.compareTo(b.name)
+              : example(a)
+              ? -1
+              : 1,
+        );
+      }
       final colors = Theme.of(context).colorScheme;
       final title = categoryTitle ?? 'Directory';
       final resultCount =
@@ -694,7 +718,9 @@ class _IdsScreenState extends State<IdsScreen> {
                               onAction: _retry,
                             ),
                           ] else ...[
-                            if (!browsing && suggestions.isNotEmpty) ...[
+                            if (!browsing &&
+                                suggestions.isNotEmpty &&
+                                widget.diroTour?.active != true) ...[
                               _heading(
                                 'Recommended for you',
                                 'Based on the IDs and documents saved in My IDs & Docs.',
@@ -715,7 +741,19 @@ class _IdsScreenState extends State<IdsScreen> {
                                     : _resultsTitle(),
                                 resultCount,
                               ),
-                              for (final record in visible) _row(record),
+                              for (final record in visible)
+                                DiroTarget(
+                                  tour:
+                                      record.recordType == 'government_id' &&
+                                          record.guidanceMode == 'guided' &&
+                                          record.name.toLowerCase().contains(
+                                            'passport',
+                                          )
+                                      ? widget.diroTour
+                                      : null,
+                                  id: 'directoryPassport',
+                                  child: _row(record),
+                                ),
                             ],
                           ],
                         ],

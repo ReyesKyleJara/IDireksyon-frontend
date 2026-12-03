@@ -6,6 +6,7 @@ import '../../models/roadmap_plan.dart';
 import '../ids/id_details_screen.dart';
 import 'roadmap_widgets.dart';
 import 'suggested_journey_view.dart' show RoadmapGoalCard;
+import '../tutorial/diro_tour.dart';
 
 /// Active progress is explicit completion, never Inventory or prerequisite readiness.
 class ActiveJourneyView extends StatelessWidget {
@@ -35,9 +36,11 @@ class ActiveJourneyView extends StatelessWidget {
     this.totalSteps,
     this.completedSteps,
     this.onOptionsOpened,
+    this.diroTour,
   });
 
   final bool heroLayout, structured;
+  final DiroTour? diroTour;
   final int? totalSteps, completedSteps;
   final VoidCallback? onOptionsOpened;
   final String title;
@@ -117,25 +120,29 @@ class ActiveJourneyView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (heroLayout) ...[
-          InkWell(
-            onTap: expanded ? null : onOpen,
-            borderRadius: BorderRadius.circular(22),
-            child: RoadmapGoalCard(
-              title: title,
-              goals: goals.map((step) => step.name).toList(),
-              imageUrl: goals.firstOrNull?.imageUrl,
-              showImage: goals.length == 1,
-              stepCount: count,
-              readiness: completed < count
-                  ? (progress * 100).round().clamp(0, 99)
-                  : (progress * 100).round(),
-              progressLabel: 'Overall Progress',
-              stepLabel: '$completed of $count completed',
-              targetLabel: goals.length > 1
-                  ? 'TARGETS'
-                  : goals.firstOrNull?.type == 'document'
-                  ? 'TARGET DOCUMENT'
-                  : 'TARGET ID',
+          DiroTarget(
+            tour: diroTour,
+            id: 'progress',
+            child: InkWell(
+              onTap: expanded ? null : onOpen,
+              borderRadius: BorderRadius.circular(22),
+              child: RoadmapGoalCard(
+                title: title,
+                goals: goals.map((step) => step.name).toList(),
+                imageUrl: goals.firstOrNull?.imageUrl,
+                showImage: goals.length == 1,
+                stepCount: count,
+                readiness: completed < count
+                    ? (progress * 100).round().clamp(0, 99)
+                    : (progress * 100).round(),
+                progressLabel: 'Overall Progress',
+                stepLabel: '$completed of $count completed',
+                targetLabel: goals.length > 1
+                    ? 'TARGETS'
+                    : goals.firstOrNull?.type == 'document'
+                    ? 'TARGET DOCUMENT'
+                    : 'TARGET ID',
+              ),
             ),
           ),
           if (expanded) ...[
@@ -151,12 +158,16 @@ class ActiveJourneyView extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  heroLayout ? 'Your Journey' : 'Your Journey',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                child: DiroTarget(
+                  tour: diroTour,
+                  id: 'steps',
+                  child: Text(
+                    heroLayout ? 'Your Journey' : 'Your Journey',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),

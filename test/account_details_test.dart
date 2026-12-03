@@ -70,12 +70,18 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          await tester.tap(find.text('Not now'));
+          await tester.pumpAndSettle();
           expect(find.text('Kai'), findsOneWidget);
           final startupDirectoryRequests = directoryRequests;
 
           for (final name in ['Kyle', 'Kai']) {
             await tester.tap(find.text('Profile').last);
             await tester.pumpAndSettle();
+            if (find.text('Not now').evaluate().isNotEmpty) {
+              await tester.tap(find.text('Not now'));
+              await tester.pumpAndSettle();
+            }
             await tester.scrollUntilVisible(
               find.text('Personal information'),
               250,

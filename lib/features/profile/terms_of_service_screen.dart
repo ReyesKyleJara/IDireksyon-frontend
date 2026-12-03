@@ -12,7 +12,7 @@ class TermsOfServiceScreen extends StatelessWidget {
     return LegalPage(
       isModal: isModal,
       title: 'Terms of Service',
-      subtitle: 'Last updated: November 9, 2026',
+      subtitle: 'Last updated: December 3, 2026',
       introIcon: Icons.article_outlined,
       introTitle: 'A guide, not a government service.',
       introBody: const [
@@ -179,6 +179,12 @@ class TermsOfServiceScreen extends StatelessWidget {
                 'project, IDireksyon may go through testing, maintenance, '
                 'or changes, and some functions may not always be '
                 'available.',
+              ),
+              LegalParagraph(
+                'Previously loaded information may be available offline. '
+                'Some preparation changes are stored on your device until '
+                'they can be synced. Signing out before synchronization '
+                'removes those pending changes.',
               ),
             ],
           ),

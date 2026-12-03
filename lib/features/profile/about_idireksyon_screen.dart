@@ -102,7 +102,8 @@ class AboutIDireksyonScreen extends StatelessWidget {
               Icons.route_outlined,
               'Plan your ID journey',
               'Get a suggested order for preparing IDs '
-                  'based on your available documents.',
+                  'based on your available documents, track progress, and '
+                  'manage multiple journeys.',
             ),
             _featureDivider(colors),
             _feature(
@@ -119,6 +120,15 @@ class AboutIDireksyonScreen extends StatelessWidget {
               'Find government offices',
               'View relevant office locations and '
                   'open map navigation when available.',
+            ),
+
+            _featureDivider(colors),
+            _feature(
+              context,
+              Icons.offline_bolt_outlined,
+              'Use saved information offline',
+              'Access previously loaded directory information and journeys '
+                  'when available. Some preparation changes sync after reconnecting.',
             ),
 
             const SizedBox(height: 34),

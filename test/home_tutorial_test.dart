@@ -82,7 +82,10 @@ void main() {
     await tester.tap(find.text('My IDs & Docs'));
     await tester.pumpAndSettle();
     expect(tutorial.step, 1);
-    expect(find.textContaining('shows what you have'), findsOneWidget);
+    expect(
+      find.textContaining('shows the IDs and documents you have'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Tap the back button'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
@@ -189,6 +192,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(find.text('Skip tutorial'), findsOneWidget);
+    final homeScroll = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(HomeScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(homeScroll.position.pixels, homeScroll.position.minScrollExtent);
+    await tester.pump(const Duration(seconds: 1));
+    expect(homeScroll.position.pixels, homeScroll.position.minScrollExtent);
     expect(find.text('Get started').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Skip tutorial'));

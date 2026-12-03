@@ -5,10 +5,14 @@ class HelpFaqScreen extends StatelessWidget {
     super.key,
     this.canRestartTutorial = false,
     this.canRestartJourneyTutorial = false,
+    this.canRestartDirectoryTutorial = false,
+    this.canRestartProfileTutorial = false,
   });
 
   final bool canRestartTutorial;
   final bool canRestartJourneyTutorial;
+  final bool canRestartDirectoryTutorial;
+  final bool canRestartProfileTutorial;
 
   static const _navy = Color(0xFF1E3A8A);
 
@@ -47,20 +51,33 @@ class HelpFaqScreen extends StatelessWidget {
             ),
             const SizedBox(height: 30),
 
-            if (canRestartTutorial)
-              OutlinedButton.icon(
+            if (canRestartTutorial) ...[
+              _RestartTutorialButton(
+                label: 'Restart Home tutorial',
                 onPressed: () => Navigator.of(context).pop('home'),
-                icon: const Icon(Icons.replay_rounded),
-                label: const Text('Restart Home tutorial'),
               ),
-            if (canRestartTutorial) const SizedBox(height: 20),
+              const SizedBox(height: 10),
+            ],
             if (canRestartJourneyTutorial) ...[
-              OutlinedButton.icon(
+              _RestartTutorialButton(
+                label: 'Restart ID Journey tutorial',
                 onPressed: () => Navigator.of(context).pop('journey'),
-                icon: const Icon(Icons.replay_rounded),
-                label: const Text('Restart ID Journey tutorial'),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 10),
+            ],
+            if (canRestartDirectoryTutorial) ...[
+              _RestartTutorialButton(
+                label: 'Restart Directory tutorial',
+                onPressed: () => Navigator.of(context).pop('directory'),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (canRestartProfileTutorial) ...[
+              _RestartTutorialButton(
+                label: 'Restart Profile tutorial',
+                onPressed: () => Navigator.of(context).pop('profile'),
+              ),
+              const SizedBox(height: 10),
             ],
 
             const _FaqItem(
@@ -83,14 +100,15 @@ class HelpFaqScreen extends StatelessWidget {
               answer:
                   'The ID Journey suggests an order for preparing '
                   'government IDs based on your available '
-                  'documents and selected goal.',
+                  'documents and selected goal. You can track progress, '
+                  'mark requirements as prepared, and manage multiple journeys.',
             ),
             const _FaqItem(
               question: 'How do I manage my documents?',
               answer:
                   'Go to Profile and tap My IDs & Docs. '
-                  'You can update the list of documents '
-                  'you already have.',
+                  'You can update the list of IDs and documents '
+                  'you already have. The app does not ask you to upload copies.',
             ),
             const _FaqItem(
               question: 'Can IDireksyon apply for IDs on my behalf?',
@@ -109,9 +127,11 @@ class HelpFaqScreen extends StatelessWidget {
             const _FaqItem(
               question: 'Does IDireksyon require internet?',
               answer:
-                  'Some features, including map navigation '
-                  'and online account services, require '
-                  'an internet connection.',
+                  'Some features, including maps and account services, '
+                  'require internet. Previously loaded directory information '
+                  'and journeys may be available offline. Some preparation '
+                  'changes are saved on your device and synced when possible '
+                  'after you reconnect.',
             ),
             const _FaqItem(
               question: 'Are the listed requirements always updated?',
@@ -119,6 +139,27 @@ class HelpFaqScreen extends StatelessWidget {
                   'Requirements and procedures may change. '
                   'Always confirm the latest information '
                   'with the relevant government agency.',
+            ),
+
+            const _FaqItem(
+              question: 'How do I find a government office?',
+              answer:
+                  'Open Office Finder from Home to browse offices and their '
+                  'details. Location access is optional; directions and maps '
+                  'require an internet connection.',
+            ),
+            const _FaqItem(
+              question: 'How do I delete my account?',
+              answer:
+                  'Go to Profile > Password & security and select Delete account. '
+                  'Deletion is permanent. If you cannot sign in, visit '
+                  'www.idireksyon.online/account-deletion for instructions.',
+            ),
+            const _FaqItem(
+              question: 'How do I restart a tutorial?',
+              answer:
+                  'Open Help & FAQs from Profile and select the restart button '
+                  'for the Home, ID Journey, Directory, or Profile tutorial.',
             ),
 
             const SizedBox(height: 30),
@@ -150,6 +191,59 @@ class HelpFaqScreen extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RestartTutorialButton extends StatelessWidget {
+  const _RestartTutorialButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Material(
+      color: const Color(0xFFE1EFFD),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(18),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFBBDCFB),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.replay_rounded, color: colors.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: colors.primary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right_rounded, color: colors.primary),
+              ],
+            ),
+          ),
         ),
       ),
     );

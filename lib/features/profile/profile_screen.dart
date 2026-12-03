@@ -15,6 +15,8 @@ import 'about_idireksyon_screen.dart';
 import 'help_faq_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_of_service_screen.dart';
+import '../tutorial/diro_tour.dart';
+import '../home/home_art.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -22,11 +24,17 @@ class ProfileScreen extends StatefulWidget {
     this.onOpenJourneys,
     this.onRestartTutorial,
     this.onRestartJourneyTutorial,
+    this.onRestartDirectoryTutorial,
+    this.onRestartProfileTutorial,
+    this.diroTour,
   });
 
   final VoidCallback? onOpenJourneys;
   final VoidCallback? onRestartTutorial;
   final VoidCallback? onRestartJourneyTutorial;
+  final VoidCallback? onRestartDirectoryTutorial;
+  final VoidCallback? onRestartProfileTutorial;
+  final DiroTour? diroTour;
 
   static const Color primaryBlue = Color(0xFF1E3A8A);
 
@@ -81,12 +89,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (_) => HelpFaqScreen(
           canRestartTutorial: widget.onRestartTutorial != null,
           canRestartJourneyTutorial: widget.onRestartJourneyTutorial != null,
+          canRestartDirectoryTutorial:
+              widget.onRestartDirectoryTutorial != null,
+          canRestartProfileTutorial: widget.onRestartProfileTutorial != null,
         ),
       ),
     );
     if (!mounted) return;
     if (restart == 'home') widget.onRestartTutorial?.call();
     if (restart == 'journey') widget.onRestartJourneyTutorial?.call();
+    if (restart == 'directory') widget.onRestartDirectoryTutorial?.call();
+    if (restart == 'profile') widget.onRestartProfileTutorial?.call();
   }
 
   // ABOUT IDIREKSYON
@@ -192,7 +205,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DiroTourHost(
+    tour: widget.diroTour,
+    area: 'profile',
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
@@ -243,14 +262,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   width: double.infinity,
                                   height: 120,
                                   decoration: const BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        Color(0xFF1955B7),
-                                        Color(0xFF70A8F2),
-                                      ],
-                                      begin: Alignment.bottomLeft,
-                                      end: Alignment.topRight,
-                                    ),
+                                    gradient: homeBannerGradient,
                                   ),
                                   child: const CustomPaint(
                                     painter: _ProfileHeaderPainter(),
@@ -451,6 +463,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Icons.person_outline_rounded,
                   'Personal information',
                   _openAccountDetails,
+                  tourId: 'profileDetails',
                 ),
                 _entry(
                   Icons.lock_outline_rounded,
@@ -462,7 +475,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // HELP & INFORMATION
               _heading('HELP & INFORMATION', muted),
               _group(colors, [
-                _entry(Icons.help_outline_rounded, 'Help & FAQs', _openHelpFaq),
+                _entry(
+                  Icons.help_outline_rounded,
+                  'Help & FAQs',
+                  _openHelpFaq,
+                  tourId: 'help',
+                ),
                 _entry(
                   Icons.info_outline_rounded,
                   'About IDireksyon',
@@ -535,8 +553,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // PROFILE MENU ENTRY
-  _ProfileEntry _entry(IconData icon, String label, VoidCallback onTap) {
-    return _ProfileEntry(icon, label, onTap);
+  _ProfileEntry _entry(
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    String? tourId,
+  }) {
+    return _ProfileEntry(icon, label, onTap, tourId: tourId);
   }
 
   // GROUPED SETTINGS
@@ -559,37 +582,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           for (var i = 0; i < entries.length; i++) ...[
-            InkWell(
-              onTap: entries[i].onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 17,
-                  vertical: 18,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      entries[i].icon,
-                      size: 21,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        entries[i].label,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: colors.onSurface,
+            DiroTarget(
+              tour: entries[i].tourId == null ? null : widget.diroTour,
+              id: entries[i].tourId ?? '',
+              child: InkWell(
+                onTap: entries[i].onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 17,
+                    vertical: 18,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        entries[i].icon,
+                        size: 21,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 15),
+                      Expanded(
+                        child: Text(
+                          entries[i].label,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurface,
+                          ),
                         ),
                       ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ],
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -611,7 +638,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 // PROFILE ENTRY MODEL
 class _ProfileEntry {
-  const _ProfileEntry(this.icon, this.label, this.onTap);
+  const _ProfileEntry(this.icon, this.label, this.onTap, {this.tourId});
+  final String? tourId;
 
   final IconData icon;
   final String label;

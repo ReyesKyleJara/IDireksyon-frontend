@@ -170,6 +170,7 @@ class HomeScreen extends StatelessWidget {
                           await _open(
                             context,
                             const HomeTutorialPage(
+                              step: 4,
                               message: 'The directory lists IDs and documents you can explore, including their requirements and details.',
                               child: Scaffold(body: IdsScreen(showBack: true)),
                             ),
@@ -424,7 +425,6 @@ class HomeScreen extends StatelessWidget {
         glow: const Color(0xFF8DBDF5),
         title: 'My IDs & Docs',
         subtitle: 'View and manage your IDs and documents',
-        highlighted: tutorial?.step == 1,
         onTap: tutorial?.active == true && tutorial?.step != 1
             ? null
             : () async {
@@ -433,6 +433,7 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => tutorial?.step == 1
                         ? HomeTutorialPage(
+                            step: 2,
                             message: 'My IDs & Docs shows the IDs and documents you have and lets you update your saved items.',
                             child: MyIdsDocumentsScreen(
                               onOpenJourneys: onOpenJourneys,
@@ -450,7 +451,6 @@ class HomeScreen extends StatelessWidget {
         glow: const Color(0xFFF6B7C0),
         title: 'Office Finder',
         subtitle: 'Find ID offices and service locations',
-        highlighted: tutorial?.step == 2,
         onTap: tutorial?.active == true && tutorial?.step != 2
             ? null
             : () async {
@@ -459,6 +459,7 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => tutorial?.step == 2
                         ? const HomeTutorialPage(
+                            step: 3,
                             message: 'Office Finder helps you find government offices and their locations.',
                             child: OfficeFinderScreen(),
                           )
@@ -506,7 +507,6 @@ class _QuickAction extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.highlighted = false,
   });
 
   final Widget art;
@@ -516,7 +516,6 @@ class _QuickAction extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
-  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
@@ -569,10 +568,8 @@ class _QuickAction extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: shape,
           side: BorderSide(
-            width: highlighted ? 3 : 1,
-            color: highlighted
-                ? colors.primary
-                : dark
+            width: 1,
+            color: dark
                 ? colors.outlineVariant.withValues(alpha: .35)
                 : const Color(0xFFE3ECF7),
           ),

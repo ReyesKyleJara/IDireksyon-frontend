@@ -12,7 +12,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
     return LegalPage(
       isModal: isModal,
       title: 'Privacy Policy',
-      subtitle: 'Last updated: November 9, 2026',
+      subtitle: 'Last updated: December 3, 2026',
       introIcon: Icons.privacy_tip_outlined,
       introTitle: 'What we collect, and why.',
       introBody: const [
@@ -149,6 +149,26 @@ class PrivacyPolicyScreen extends StatelessWidget {
           ),
         ]),
         LegalGroup('YOUR DATA AND CHOICES', [
+          LegalSection(
+            icon: Icons.offline_bolt_outlined,
+            title: 'Information saved on your device',
+            body: [
+              LegalParagraph(
+                'The app saves your session and a cached profile in secure '
+                'storage. It also saves loaded journeys and pending offline '
+                'preparation changes in secure storage for your account. '
+                'Those changes are sent to the server when synchronization '
+                'succeeds after you reconnect. Directory information is also '
+                'cached on your device for offline access.',
+              ),
+              LegalParagraph(
+                'Signing out or deleting your account clears the local session '
+                'and saved journeys, including any changes not yet synced. '
+                'The directory cache can remain on the device. You can remove '
+                'your locally saved profile photo in the app.',
+              ),
+            ],
+          ),
           LegalSection(
             icon: Icons.lock_outline_rounded,
             title: 'How your information is protected',
