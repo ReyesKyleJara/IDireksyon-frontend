@@ -131,6 +131,9 @@ void main() {
               if (request.url.path.endsWith('/journeys')) {
                 return http.Response(jsonEncode({'data': rows}), 200);
               }
+              if (request.url.path.endsWith('/journeys/12/refresh')) {
+                return http.Response(jsonEncode({'data': rows.single}), 200);
+              }
               return http.Response(
                 jsonEncode({
                   'data': {'government_ids': [], 'documents': []},
@@ -150,11 +153,13 @@ void main() {
       const MaterialApp(home: ResidentAppShell(initialIndex: 1)),
     );
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
     final cached = await OfflineStore.journeys(auth.offlineAccount!);
     expect(cached?['rows'], rows);
   });
 
-  testWidgets('offline saved roadmap is readable and cannot be edited', (
+  testWidgets('offline saved Journey is readable and cannot be edited', (
     tester,
   ) async {
     final previous = AuthService.instance;
@@ -183,7 +188,7 @@ void main() {
       const MaterialApp(home: ResidentAppShell(initialIndex: 1)),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Offline copy'), findsOneWidget);
+    expect(find.textContaining('Offline copy'), findsNothing);
     expect(find.text('Saved ID'), findsWidgets);
     expect(find.text('Add another ID journey'), findsNothing);
     expect(find.text('Mark as Completed'), findsNothing);

@@ -88,7 +88,7 @@ class HelpFaqScreen extends StatelessWidget {
             const _FaqItem(
               question: 'How do I manage my documents?',
               answer:
-                  'Go to Profile and tap My IDs & Documents. '
+                  'Go to Profile and tap My IDs & Docs. '
                   'You can update the list of documents '
                   'you already have.',
             ),

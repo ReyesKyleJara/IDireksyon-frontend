@@ -41,7 +41,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   lead: 'Profile details',
                 ),
                 LegalItem(
-                  'the items you mark as already having in your inventory.',
+                  'the items you mark as already having in My IDs & Docs.',
                   lead: 'IDs and documents you own',
                 ),
                 LegalItem(
@@ -102,7 +102,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             body: [
               LegalParagraph(
                 'We use this information to run your account, save your '
-                'inventory and ID journey progress, and show guidance based on '
+                'My IDs & Docs and ID journey progress, and show guidance based on '
                 'what you enter. We also use your email address to send '
                 'sign-up verification codes and password reset links.',
               ),
@@ -168,7 +168,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             body: [
               LegalParagraph(
                 'Your account information stays saved until your account is '
-                'deleted. You can edit your details, update your inventory, '
+                'deleted. You can edit your details, update My IDs & Docs, '
                 'change your password, or permanently delete your account in '
                 'Profile > Password & security. Deletion happens right away '
                 'and cannot be undone.',

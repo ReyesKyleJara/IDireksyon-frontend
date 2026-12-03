@@ -21,7 +21,7 @@ Future<Map<String, dynamic>?> showSuggestedRoadmapOptions(
       builder: (context) => RoadmapDialog(
         title: const Text('Review updated ID Journey'),
         content: const Text(
-          'Your current Inventory and the latest requirements produce an updated ID Journey. Apply it to this journey? Existing completion history will be retained.',
+          'Your current My IDs & Docs and the latest requirements produce an updated ID Journey. Apply it to this journey? Existing completion history will be retained.',
         ),
         actions: [
           TextButton(

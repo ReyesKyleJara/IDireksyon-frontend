@@ -198,7 +198,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Already in your Inventory, so no steps needed: PhilSys National ID',
+          'Already in My IDs & Docs, so no steps needed: PhilSys National ID',
         ),
         findsOneWidget,
       );
@@ -224,7 +224,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Already in your Inventory'), findsOneWidget);
+      expect(find.text('Already in My IDs & Docs'), findsOneWidget);
       expect(find.text('0 of 1 completed'), findsOneWidget);
       expect(find.text('Mark as Completed'), findsOneWidget);
       final journey = IdJourney.fromJson({

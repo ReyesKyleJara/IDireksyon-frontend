@@ -56,7 +56,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                   JourneyTutorialBanner(
                     tutorial: widget.tutorial!,
                     message: widget.offlineUpdated != null
-                        ? 'You are viewing an offline copy. Connect to start an ID journey.'
+                        ? 'Connect to the internet to start an ID journey.'
                         : _showCompleted
                         ? 'Completed journeys appear here. Switch to In Progress to start your first ID journey.'
                         : 'Let’s build your first ID journey. Tap Build My ID Journey to choose your goal.',
@@ -65,12 +65,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                         : null,
                   ),
                   const SizedBox(height: 12),
-                ],
-                if (widget.offlineUpdated != null) ...[
-                  Text(
-                    'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to create an ID journey.',
-                  ),
-                  const SizedBox(height: 16),
                 ],
                 if (_showCompleted)
                   const JourneyLogEmpty(
@@ -152,7 +146,7 @@ class _EmptyRoadmapBanner extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Narrow enough to break as "No active / roadmap yet"
+                    // Narrow enough to break as "No active / Journey yet"
                     // and never leave "yet" alone on a line.
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 180),

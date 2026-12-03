@@ -35,7 +35,7 @@ class RoadmapPlan {
             (step) => step.type == 'government_id' && step.id == id,
           ),
         )) {
-      throw const FormatException('Invalid roadmap plan');
+      throw const FormatException('Invalid Journey plan');
     }
   }
 
@@ -173,7 +173,7 @@ class RoadmapPlanStep {
         readiness['total'] is! int ||
         readiness['manual'] is! int ||
         (readiness['percentage'] != null && readiness['percentage'] is! int)) {
-      throw const FormatException('Invalid roadmap step');
+      throw const FormatException('Invalid Journey step');
     }
   }
 

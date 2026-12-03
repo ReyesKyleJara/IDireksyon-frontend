@@ -57,7 +57,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
 
       if (rawIds is! List || rawDocuments is! List) {
         throw const AuthException(
-          'The server returned an unexpected inventory response.',
+          'The server returned an unexpected My IDs & Docs response.',
         );
       }
 
@@ -121,7 +121,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
 
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Unable to load your inventory.';
+        _errorMessage = 'Unable to load My IDs & Docs.';
       });
     }
   }
@@ -172,7 +172,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
 
       setState(() {
         _isSaving = false;
-        _errorMessage = 'Unable to save your inventory.';
+        _errorMessage = 'Unable to save My IDs & Docs.';
       });
     }
   }
@@ -232,7 +232,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                   Expanded(
                     child: _isLoading
                         ? const PageSkeleton(
-                            label: 'Loading inventory',
+                            label: 'Loading My IDs & Docs',
                             layout: SkeletonLayout.inventory,
                           )
                         : loadFailed
@@ -436,7 +436,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
         Flexible(
           flex: 2,
           child: PopupMenuButton<bool>(
-            tooltip: 'Filter inventory',
+            tooltip: 'Filter My IDs & Docs',
             initialValue: _onlyOwned,
             onSelected: (value) => setState(() => _onlyOwned = value),
             itemBuilder: (_) => const [
@@ -782,7 +782,7 @@ class _InventoryOption {
     final name = json['name'];
 
     if (id is! int || name is! String) {
-      throw const FormatException('Invalid inventory item.');
+      throw const FormatException('Invalid My IDs & Docs item.');
     }
 
     final acronym = json['acronym'];

@@ -12,7 +12,6 @@ import '../../core/widgets/catalog_image.dart';
 import '../../core/widgets/page_header.dart';
 import '../../models/government_id.dart';
 import '../../services/api_service.dart';
-import '../../services/offline_store.dart';
 import '../../services/requirement_readiness.dart';
 import '../../services/checklist_readiness_summary.dart';
 import '../../services/directory_suggestions.dart';
@@ -604,30 +603,6 @@ class _IdsScreenState extends State<IdsScreen> {
                                 PageHeader(title),
                                 const SizedBox(height: 10),
                               ],
-                              if (snapshot.connectionState ==
-                                      ConnectionState.done &&
-                                  ApiService.usingOfflineCatalog.value)
-                                FutureBuilder<Map<String, dynamic>?>(
-                                  future: OfflineStore.catalog(),
-                                  builder: (context, saved) {
-                                    final date = DateTime.tryParse(
-                                      '${saved.data?['updated']}',
-                                    )?.toLocal();
-                                    final label = date == null
-                                        ? 'Offline copy'
-                                        : 'Offline copy · Last updated ${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Text(
-                                        label,
-                                        style: TextStyle(
-                                          color: colors.onSurfaceVariant,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
                               _searchField(colors),
                               if (categoryTitle == null) ...[
                                 const SizedBox(height: 8),
@@ -664,7 +639,7 @@ class _IdsScreenState extends State<IdsScreen> {
                             if (!browsing && suggestions.isNotEmpty) ...[
                               _heading(
                                 'Recommended for you',
-                                'Based on the IDs and documents saved in your Inventory.',
+                                'Based on the IDs and documents saved in My IDs & Docs.',
                               ),
                               for (final record in suggestions.take(3))
                                 _row(record, suggestion: true),

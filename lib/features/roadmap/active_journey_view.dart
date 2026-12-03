@@ -152,7 +152,7 @@ class ActiveJourneyView extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  heroLayout ? 'Your roadmap' : 'Your Roadmap',
+                  heroLayout ? 'Your Journey' : 'Your Journey',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -197,7 +197,7 @@ class ActiveJourneyView extends StatelessWidget {
                           value: 'remove',
                           height: 44,
                           child: menuItem(
-                            'Remove this Roadmap',
+                            'Remove this Journey',
                             destructive: true,
                           ),
                         ),
@@ -619,7 +619,7 @@ class _ActiveStep extends StatelessWidget {
         ? colors.primary
         : colors.outlineVariant;
     final status = owned
-        ? 'Already in your Inventory'
+        ? 'Already in My IDs & Docs'
         : completed
         ? 'Completed'
         : current

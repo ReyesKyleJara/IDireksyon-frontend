@@ -87,7 +87,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
       if (rawIds is! List || rawDocuments is! List) {
         throw const AuthException(
-          'The server returned an unexpected inventory response.',
+          'The server returned an unexpected My IDs & Docs response.',
         );
       }
 
@@ -1506,7 +1506,7 @@ class _ProfileSetupOption {
 
     if (id is! int || name is! String) {
       throw const FormatException(
-        'Invalid inventory item.',
+        'Invalid My IDs & Docs item.',
       );
     }
 

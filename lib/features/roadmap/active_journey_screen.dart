@@ -260,7 +260,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                       '${step.identity}:guide:${row['id']}',
                     ),
               ))
-            'This is the last guide step. Confirm that you received ${step.name} so it can be added to your Inventory.',
+            'This is the last guide step. Confirm that you received ${step.name} so it can be added to My IDs & Docs.',
         ].join('\n\n'),
         done ? 'Mark as done' : 'Undo',
       );
@@ -309,10 +309,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         ),
         content: Text(
           step.needsConfirmation
-              ? '$outOfOrder${step.message} This is saved to this ID Journey only. It does not change your Inventory or checklist, and it is not an official verification.'
+              ? '$outOfOrder${step.message} This is saved to this ID Journey only. It does not change My IDs & Docs or checklist, and it is not an official verification.'
               : step.isManualPreparation
               ? '${outOfOrder}Mark ${step.name} as prepared? This updates your journey progress.'
-              : '${outOfOrder}Confirm that you received ${step.name}? It will be added to your Inventory as acquired.',
+              : '${outOfOrder}Confirm that you received ${step.name}? It will be added to My IDs & Docs as acquired.',
         ),
         actions: [
           TextButton(
@@ -351,7 +351,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${step.name} was marked as received and added to your Inventory.',
+              '${step.name} was marked as received and added to My IDs & Docs.',
             ),
           ),
         );
@@ -384,13 +384,25 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     bool fromCheckbox = false,
   ]) async {
     if (_saving || _confirming || journey.id == null) return;
+    if (widget.offlineUpdated != null && fromCheckbox) {
+      await _prepareLocally(journey, requested, itemId);
+      return;
+    }
     _confirming = true;
     final auth = AuthService.instance;
     final session = auth.token;
     try {
       // Review the current account-owned choice, including legacy snapshots
       // and choices that another device may already have resolved.
-      final rows = await auth.getJourneys();
+      late List<Map<String, dynamic>> rows;
+      try {
+        rows = await auth.getJourneys();
+      } on AuthException catch (error) {
+        if (!error.connectionFailure || !fromCheckbox) rethrow;
+        _confirming = false;
+        await _prepareLocally(journey, requested, itemId);
+        return;
+      }
       final row = rows.where((item) => item['id'] == journey.id).firstOrNull;
       if (row == null) {
         throw const AuthException('Please reload your journeys.');
@@ -446,6 +458,69 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     }
   }
 
+  Future<void> _prepareLocally(
+    IdJourney journey,
+    RoadmapPlanStep step,
+    int? itemId,
+  ) async {
+    final auth = AuthService.instance;
+    final session = auth.token;
+    final way =
+        step.acceptedWays
+            .where((way) => way['way_id'] == step.selectedWayId)
+            .firstOrNull ??
+        (step.acceptedWays.length == 1 ? step.acceptedWays.single : null);
+    final items = step.preparationItems;
+    final item = itemId == null
+        ? (items.length == 1 ? items.single : null)
+        : items.where((item) => item['item_id'] == itemId).firstOrNull;
+    if (way == null ||
+        item == null ||
+        step.conditionNeedsReview ||
+        way['qualification_label'] != null ||
+        item['requires_validity_confirmation'] == true ||
+        item['can_confirm'] != true) {
+      showAppError(
+        context,
+        'Connect to review the required choices or qualifications first.',
+      );
+      return;
+    }
+    final prepared = item['confirmed'] == true;
+    _confirming = true;
+    try {
+      final accepted = await _ask(
+        prepared ? 'Undo preparation?' : 'Mark as prepared?',
+        prepared
+            ? 'Mark ${item['name']} as pending again?'
+            : 'Confirm you have ${item['name']} ready${item['submission_label'] == null ? '' : ' (${item['submission_label']})'}.',
+        prepared ? 'Undo' : 'Mark as prepared',
+      );
+      if (!accepted || !mounted || auth.token != session) return;
+      setState(() => _saving = true);
+      final saved = await auth.prepareJourneyLocally(journey.id!, {
+        'key': step.resolutionKey,
+        'way_id': way['way_id'],
+        'item_id': item['item_id'],
+        if (prepared) 'unconfirm': true,
+        if (!prepared && item['requestable_copy'] == true)
+          'has_required_copy': true,
+      });
+      if (!mounted || auth.token != session) return;
+      _applySaved(journey, IdJourney.fromJson(saved));
+      widget.onJourneyChanged?.call();
+    } catch (_) {
+      if (mounted)
+        showAppError(
+          context,
+          'Could not save this preparation. Connect and review the requirement.',
+        );
+    } finally {
+      _confirming = false;
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   /// Saves one resident action and keeps earlier state if it fails.
   Future<void> _save(
     IdJourney journey,
@@ -497,7 +572,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
   Future<void> _undo(IdJourney journey, RoadmapPlanStep step) async {
     if (!await _ask(
           'Undo ${step.name}?',
-          'This step will be marked as not completed. Your Inventory and checklist will not change.',
+          'This step will be marked as not completed. Your My IDs & Docs and checklist will not change.',
           'Undo',
         ) ||
         !mounted) {
@@ -527,7 +602,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     if (_saving || _confirming) return;
     if (!await _ask(
           'Remove this ID Journey?',
-          'This permanently removes ${journey.title}, its progress and its saved choices. Your Inventory and application checklists stay the same.',
+          'This permanently removes ${journey.title}, its progress and its saved choices. Your My IDs & Docs and application checklists stay the same.',
           'Remove',
         ) ||
         !mounted) {
@@ -581,10 +656,6 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.offlineUpdated != null) ...[
-                  const Text('Offline copy. Connect to update progress.'),
-                  const SizedBox(height: 12),
-                ],
                 if (shown.isEmpty)
                   JourneyLogEmpty(
                     title: _showCompleted
@@ -672,7 +743,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
               ? 'When you are online, reopen your journey to load the latest requirements.'
               : 'Tap the journey options to see how you can remove this journey. You can dismiss the menu without making changes.';
         default:
-          return 'When you actually receive an ID or document, use the received action to update your journey and inventory. You do not need to mark it received for this tutorial.';
+          return 'When you actually receive an ID or document, use the received action to update your journey and My IDs & Docs. You do not need to mark it received for this tutorial.';
       }
     }
 
@@ -688,12 +759,6 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
               label: const Text('All journeys'),
             ),
           ),
-          if (widget.offlineUpdated != null) ...[
-            Text(
-              'Offline copy · Last updated ${widget.offlineUpdated!.year}-${widget.offlineUpdated!.month.toString().padLeft(2, '0')}-${widget.offlineUpdated!.day.toString().padLeft(2, '0')}. Connect to update progress.',
-            ),
-            const SizedBox(height: 12),
-          ],
           JourneyHeader(
             edgeToEdge: true,
             showCompleted: _showCompleted,
@@ -773,7 +838,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                                     ),
                                     const SizedBox(height: 6),
                                     const Text(
-                                      'Confirm to add it to your Inventory. If not yet, you can continue this journey later.',
+                                      'Confirm to add it to My IDs & Docs. If not yet, you can continue this journey later.',
                                     ),
                                     const SizedBox(height: 8),
                                     Wrap(
@@ -788,7 +853,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                                                   true,
                                                 ),
                                           child: const Text(
-                                            'Yes, add to Inventory',
+                                            'Yes, add to My IDs & Docs',
                                           ),
                                         ),
                                         TextButton(
@@ -863,9 +928,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                               ? null
                               : (step, itemId) =>
                                     _resolve(journey, step, itemId),
-                          onCheckItem:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
+                          onCheckItem: journey.id == null
                               ? null
                               : (step, itemId) =>
                                     _resolve(journey, step, itemId, true),

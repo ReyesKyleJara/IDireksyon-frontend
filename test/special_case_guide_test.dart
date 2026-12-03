@@ -105,7 +105,7 @@ void main() {
   );
 
   testWidgets(
-    'dedicated requirements never fetch inventory or calculate completion',
+    'dedicated requirements never fetch My IDs & Docs or calculate completion',
     (tester) async {
       final original = AuthService.instance;
       var requests = 0;
@@ -127,7 +127,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(requests, 0);
-      expect(find.textContaining('inventory readiness'), findsNothing);
+      expect(find.textContaining('My IDs & Docs readiness'), findsNothing);
       expect(find.textContaining('% complete'), findsNothing);
       expect(tester.takeException(), isNull);
     },

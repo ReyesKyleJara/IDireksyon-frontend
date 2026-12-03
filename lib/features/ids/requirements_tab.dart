@@ -199,7 +199,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
             if (prepared && _inventory?.owns(item) == true) ...[
               const SizedBox(height: 12),
               const Text(
-                'This requirement is already added to your Own IDs/Documents. Unchecking it only removes it from this application’s checklist.',
+                'This requirement is already added to My IDs & Docs. Unchecking it only removes it from this application’s checklist.',
                 style: TextStyle(
                   fontFamily: 'Google Sans',
                   fontSize: 12,
@@ -210,7 +210,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
             ],
             const SizedBox(height: 12),
             Text(
-              'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Documents stay saved.',
+              'This updates preparation in your checklist and ID Journeys for this application. Items already in My IDs & Docs stay saved.',
               style: const TextStyle(
                 fontFamily: 'Google Sans',
                 fontSize: 12,
@@ -265,9 +265,9 @@ class _RequirementsTabState extends State<RequirementsTab> {
       final choice = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Add to My IDs & Documents?'),
+          title: const Text('Add to My IDs & Docs?'),
           content: Text(
-            'Would you also like to add ${item.name} to My IDs & Documents? Your requirement will be marked as prepared either way.',
+            'Would you also like to add ${item.name} to My IDs & Docs? Your requirement will be marked as prepared either way.',
           ),
           actions: [
             TextButton(
@@ -551,7 +551,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
         if (_inventoryError)
           TextButton(
             onPressed: _load,
-            child: const Text('Could not load Inventory availability. Retry'),
+            child: const Text('Could not load My IDs & Docs availability. Retry'),
           ),
         if (_auth.token == null && widget.loadPreparation == null)
           const Padding(
@@ -600,7 +600,7 @@ class _RequirementsTabState extends State<RequirementsTab> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'Tick an item when it is prepared for this application. You can also choose to add linked IDs and documents to My IDs & Documents. Preparation is shared with your ID Journeys. Some requirements still need an applicability or validity review in your journey. The issuing office checks your documents.',
+                'Tick an item when it is prepared for this application. You can also choose to add linked IDs and documents to My IDs & Docs. Preparation is shared with your ID Journeys. Some requirements still need an applicability or validity review in your journey. The issuing office checks your documents.',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.45,
@@ -803,11 +803,13 @@ class _WayView extends StatelessWidget {
       for (final item in way.items)
         if (preparation?.owns(item) == true) item.name,
     ];
-    final availableCount = way.items
-        .where((item) => inventory?.owns(item) == true)
-        .length;
+    // Partition within this way only, preserving CMS order in each partition.
+    final orderedItems = [
+      ...way.items.where((item) => preparation?.owns(item) == true),
+      ...way.items.where((item) => preparation?.owns(item) != true),
+    ];
     final items = [
-      for (final item in way.items)
+      for (final item in orderedItems)
         _ItemView(
           item: item,
           inventory: inventory,
@@ -872,14 +874,6 @@ class _WayView extends StatelessWidget {
                       color: colors.onSurfaceVariant,
                     ),
                   )
-                : availableCount > 0
-                ? Text(
-                    '$availableCount in your inventory',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  )
                 : null,
             children: items,
           )
@@ -920,7 +914,6 @@ class _ItemView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final owned = inventory?.owns(item) == true;
     final checked = preparation?.owns(item) == true;
     final style = TextStyle(
       fontSize: 13,
@@ -972,28 +965,6 @@ class _ItemView extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (owned)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.completedGreen.withValues(alpha: .1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'In your inventory',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colors.brightness == Brightness.dark
-                            ? const Color(0xFF81C784)
-                            : AppTheme.completedGreen,
-                        height: 1.3,
-                      ),
-                    ),
-                  ),
                 if (item.quantity != null)
                   Text('Quantity: ${item.quantity}', style: style),
                 if (item.submission != null)

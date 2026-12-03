@@ -174,7 +174,7 @@ void main() {
   );
 
   testWidgets(
-    'confirmed completion advances 0/33/67/100 and survives reload and login without Inventory writes',
+    'confirmed completion advances 0/33/67/100 and survives reload and login without My IDs & Docs writes',
     (tester) async {
       AuthService.instance = account();
       await open(tester);

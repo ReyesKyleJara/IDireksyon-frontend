@@ -347,7 +347,7 @@ class _OwnedTargets extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Already in your Inventory, so no steps needed: ${names.join(', ')}',
+                'Already in My IDs & Docs, so no steps needed: ${names.join(', ')}',
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.4,

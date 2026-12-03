@@ -15,7 +15,7 @@ class RequirementReadiness {
       final rows = data[key];
       if (rows is! List || rows.any((row) => row is! Map ||
           row['id'] is! int || row['owned'] is! bool)) {
-        throw const FormatException('Invalid inventory');
+        throw const FormatException('Invalid My IDs & Docs');
       }
       return {for (final row in rows)
         if (row['owned'] == true) row['id'] as int};

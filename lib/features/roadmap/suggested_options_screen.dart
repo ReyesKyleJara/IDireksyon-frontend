@@ -242,7 +242,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                         ? 'Use selected item'
                         : _selectedOption != null
                         ? 'Add to Journey'
-                        : 'Review Inventory',
+                        : 'Review My IDs & Docs',
                   ),
                 ),
               ),
@@ -1003,7 +1003,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                             const SizedBox(height: 4),
                             Text(
                               owned
-                                  ? 'In your Inventory'
+                                  ? 'In My IDs & Docs'
                                   : confirmed
                                   ? 'Confirmed'
                                   : acquired
@@ -1193,7 +1193,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
                           if (owned || acquired || option != null)
                             Text(
                               owned
-                                  ? 'In your Inventory'
+                                  ? 'In My IDs & Docs'
                                   : acquired
                                   ? 'Acquisition completed'
                                   : option?['in_journey'] == true
@@ -1248,9 +1248,9 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
     final review = await showDialog<bool>(
       context: context,
       builder: (context) => RoadmapDialog(
-        title: const Text('Review your Inventory'),
+        title: const Text('Review My IDs & Docs'),
         content: const Text(
-          'Record the ID or document you already have in Inventory, then return here to confirm its use for this requirement.',
+          'Record the ID or document you already have in My IDs & Docs, then return here to confirm its use for this requirement.',
         ),
         actions: [
           TextButton(
@@ -1259,7 +1259,7 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Review Inventory'),
+            child: const Text('Review My IDs & Docs'),
           ),
         ],
       ),
@@ -1729,7 +1729,7 @@ class SuggestedOptionCard extends StatelessWidget {
                                 ? Icons.check_circle_outline
                                 : Icons.route_rounded,
                             owned
-                                ? 'Already in Inventory'
+                                ? 'Already in My IDs & Docs'
                                 : 'Already in your ID Journey',
                           ),
                         ],
@@ -1823,7 +1823,7 @@ class _AddOptionDialog extends StatelessWidget {
         : remaining > 1
         ? 'IDireksyon will use this option and recalculate your ID Journey. This accepted combination still needs ${remaining - 1} additional item${remaining == 2 ? '' : 's'}.'
         : owned
-        ? 'This is already in your Inventory. No new acquisition is needed.'
+        ? 'This is already in My IDs & Docs. No new acquisition is needed.'
         : planned
         ? 'This is already in your ID journey. It will be scheduled before what needs it.'
         : 'IDireksyon will add $name before $before and recalculate the most efficient sequence based on your current documents.';

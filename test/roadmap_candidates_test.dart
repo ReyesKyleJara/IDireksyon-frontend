@@ -98,7 +98,7 @@ void main() {
     expect(confirmation.targetIds, ['National ID', 'Passport']);
   });
 
-  testWidgets('search and typed document selection reach the real roadmap', (
+  testWidgets('search and typed document selection reach the real Journey', (
     tester,
   ) async {
     final records = [

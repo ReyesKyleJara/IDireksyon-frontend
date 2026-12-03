@@ -59,13 +59,13 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
         content: Text(
           parent && completed
               ? (widget.step.explicitMilestone
-                    ? 'Confirm that you received this ID or document. It will be added to your Inventory.'
-                    : 'Confirm that you received this ID or document. It will be added to your Inventory and its guide steps will be marked completed.')
+                    ? 'Confirm that you received this ID or document. It will be added to My IDs & Docs.'
+                    : 'Confirm that you received this ID or document. It will be added to My IDs & Docs and its guide steps will be marked completed.')
               : finishesLegacy
-              ? 'Completing this last step will add ${widget.step.name} to your Inventory as acquired. Confirm that you received it.'
+              ? 'Completing this last step will add ${widget.step.name} to My IDs & Docs as acquired. Confirm that you received it.'
               : completed
               ? 'Record this step as done?'
-              : 'This reopens the milestone. Any item already added to Inventory stays there; you can update Inventory separately.',
+              : 'This reopens the milestone. Any item already added to My IDs & Docs stays there; you can update My IDs & Docs separately.',
         ),
         actions: [
           TextButton(
@@ -91,7 +91,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                '${widget.step.name} was marked as received and added to your Inventory.',
+                '${widget.step.name} was marked as received and added to My IDs & Docs.',
               ),
             ),
           );

@@ -142,7 +142,7 @@ void main() {
   });
 
   testWidgets(
-    'signed-in inventory restores ranked top three despite empty prerequisites; only four details load',
+    'signed-in My IDs & Docs restores ranked top three despite empty prerequisites; only four details load',
     (tester) async {
       final national = catalog(501, 'PhilSys National ID');
       final passport = catalog(502, 'Philippine Passport');
@@ -222,7 +222,7 @@ void main() {
   );
 
   testWidgets(
-    'empty saved inventory still produces real missing checklist calculations',
+    'empty saved IDs & Docs still produces real missing checklist calculations',
     (tester) async {
       inventory = {'government_ids': [], 'documents': []};
       final national = catalog(56, 'PhilSys National ID');
@@ -557,7 +557,7 @@ void main() {
   );
 
   testWidgets(
-    'failed inventory retries on a filter interaction without a revision change',
+    'failed My IDs & Docs retries on a filter interaction without a revision change',
     (tester) async {
       final national = catalog(56, 'PhilSys National ID');
       var attempts = 0;
@@ -589,7 +589,7 @@ void main() {
   );
 
   testWidgets(
-    'inventory revisions rescore cached details and exclude already-owned targets',
+    'My IDs & Docs revisions rescore cached details and exclude already-owned targets',
     (tester) async {
       final national = catalog(56, 'PhilSys National ID');
       var calls = 0;
@@ -650,7 +650,7 @@ void main() {
   );
 
   testWidgets(
-    'late old-session inventory cannot replace the new session result',
+    'late old-session My IDs & Docs cannot replace the new session result',
     (tester) async {
       final national = catalog(56, 'PhilSys National ID');
       final old = Completer<Map<String, dynamic>>();
@@ -683,7 +683,7 @@ void main() {
   // Run explicitly with DIRECTORY_LIVE_API=true and API_BASE_URL pointing to
   // the local server; Flutter tests otherwise default to an Android host.
   testWidgets(
-    'local API checklists produce suggestions with empty saved inventory and empty prerequisites',
+    'local API checklists produce suggestions with empty saved IDs & Docs and empty prerequisites',
     (tester) async {
       final live = await tester.runAsync(
         () => HttpOverrides.runWithHttpOverrides(() async {

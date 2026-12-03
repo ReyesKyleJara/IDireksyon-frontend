@@ -53,6 +53,27 @@ Future<void> openRequirement(WidgetTester tester, String title) async {
 }
 
 void main() {
+  testWidgets('prepared options appear first without hiding accepted items', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RequirementsTab(
+      governmentId: record(sets: [scenario(1, 'All applicants', [
+        requirement('Accepted proof', [
+          {'id': 1, 'type': 'government_id', 'government_id_id': 1, 'name': 'First ID'},
+          {'id': 2, 'type': 'government_id', 'government_id_id': 2, 'name': 'Prepared ID'},
+          {'id': 3, 'type': 'custom', 'name': 'Custom proof'},
+        ]),
+      ])]),
+      loadPreparation: () async => {'items': [{'item_id': 2, 'prepared': true}]},
+    ))));
+    await tester.pumpAndSettle();
+    await openRequirement(tester, 'Accepted proof');
+    await tester.tap(find.text('View 3 accepted items'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byKey(const ValueKey('prepare-item-2'))).value, isTrue);
+    expect(tester.getTopLeft(find.text('Prepared ID')).dy,
+        lessThan(tester.getTopLeft(find.text('First ID')).dy));
+    expect(find.text('Custom proof'), findsOneWidget);
+    expect(find.text('In My IDs & Docs'), findsNothing);
+  });
   for (final brightness in Brightness.values) {
     testWidgets('compact progress and clean section counts in $brightness', (
       tester,
@@ -111,7 +132,7 @@ void main() {
   }
 
   testWidgets(
-    'inventory availability does not automatically select an OR path',
+    'My IDs & Docs availability does not automatically select an OR path',
     (tester) async {
       final data = record(
         sets: [
@@ -166,13 +187,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Prepared'), findsNothing);
       expect(find.textContaining('% complete'), findsNothing);
-      expect(find.textContaining('% inventory readiness'), findsNothing);
+      expect(find.textContaining('% My IDs & Docs readiness'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'inventory failure is unavailable rather than zero and can retry',
+    'My IDs & Docs failure is unavailable rather than zero and can retry',
     (tester) async {
       var calls = 0;
       await tester.pumpWidget(
@@ -206,9 +227,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('0% inventory readiness'), findsNothing);
+      expect(find.text('0% My IDs & Docs readiness'), findsNothing);
       await tester.tap(
-        find.text('Could not load Inventory availability. Retry'),
+        find.text('Could not load My IDs & Docs availability. Retry'),
       );
       await tester.pumpAndSettle();
       expect(find.text('Prepared'), findsNothing);
@@ -324,7 +345,7 @@ void main() {
       );
       expect(find.text('About this checklist'), findsOneWidget);
       expect(
-        find.textContaining('Your inventory is saved separately.'),
+        find.textContaining('Your My IDs & Docs is saved separately.'),
         findsNothing,
       );
       expect(
@@ -791,9 +812,9 @@ void main() {
         await tester.tap(find.text('View 3 accepted items'));
         await tester.pumpAndSettle();
         expect(find.text('Accepted ID 1'), findsOneWidget);
-        expect(find.text('In your inventory'), findsNWidgets(ownedCount));
+        expect(find.text('In My IDs & Docs'), findsNothing);
         expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
-        expect(find.textContaining('% inventory readiness'), findsNothing);
+        expect(find.textContaining('% My IDs & Docs readiness'), findsNothing);
         expect(find.textContaining('% complete'), findsNothing);
         expect(tester.takeException(), isNull);
       },
@@ -844,7 +865,7 @@ void main() {
   }
 
   testWidgets(
-    'unavailable inventory never displays a missing count or a completed checklist',
+    'unavailable My IDs & Docs never displays a missing count or a completed checklist',
     (tester) async {
       await showRequirements(
         tester,
