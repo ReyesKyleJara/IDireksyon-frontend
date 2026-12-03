@@ -428,7 +428,7 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => tutorial?.step == 1
                         ? HomeTutorialPage(
-                            message: 'My IDs & Documents shows what you have and lets you update your saved inventory.',
+                            message: 'My IDs & Docs shows the IDs and documents you have and lets you update your saved items.',
                             child: MyIdsDocumentsScreen(
                               onOpenJourneys: onOpenJourneys,
                             ),
