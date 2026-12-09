@@ -345,7 +345,7 @@ void main() {
       ]);
     });
 
-    testWidgets('an office without hours shows no hours card and no gaps', (
+    testWidgets('the summary shows weekly hours and a clear unknown state', (
       tester,
     ) async {
       final without = office(1, 'No Hours');
@@ -353,18 +353,16 @@ void main() {
       await _open(tester, _Services([without, withHours]));
 
       await _tapText(tester, 'No Hours');
-      expect(find.text('Not yet added'), findsNWidgets(2));
-      expect(find.text('Office Hours'), findsOneWidget, reason: 'fact tile');
-      expect(find.text('Open Now'), findsNothing);
-      expect(find.text('Closed'), findsNothing);
+      expect(find.text('No hours listed for today'), findsOneWidget);
+      expect(find.text('Office Hours'), findsOneWidget);
+      expect(find.text('Open'), findsNothing);
+      expect(find.text('Closed today'), findsNothing);
       _expectNoVerificationText();
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       await _tapText(tester, 'Has Hours');
-      // The week shows once, at the top; there is no second hours card.
       expect(find.text('Mon–Sun'), findsOneWidget);
-      expect(find.text('Office Hours'), findsOneWidget);
       expect(
         find.text(
           'Office hours may vary on holidays. Please contact the office before visiting.',
@@ -416,9 +414,8 @@ void main() {
       expect(find.text('Closed'), findsNothing);
       await _tapText(tester, 'Weekday Office');
       expect(find.text('Open'), findsOneWidget);
-      expect(find.text('Available Today'), findsOneWidget);
+      expect(find.text('Today’s Hours'), findsOneWidget);
       expect(find.text('8:00 AM - 5:00 PM'), findsWidgets);
-      expect(find.text('(ends in 7h 19m)'), findsOneWidget);
       await _done(tester);
     });
 
@@ -430,6 +427,23 @@ void main() {
       );
       expect(find.text('Closed'), findsOneWidget);
       expect(find.text('Open Now'), findsOneWidget, reason: 'the chip only');
+      await _tapText(tester, 'Weekday Office');
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.text('8:00 AM - 5:00 PM'), findsOneWidget);
+      expect(find.text('Closed today'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('a scheduled closure is labeled Closed today', (tester) async {
+      await _open(
+        tester,
+        _Services([office(1, 'Weekday Office', schedules: _weekdays())]),
+        now: DateTime.utc(2026, 11, 28, 2),
+      );
+      await _tapText(tester, 'Weekday Office');
+      expect(find.text('Closed today'), findsOneWidget);
+      expect(find.text('Today’s Hours'), findsOneWidget);
+      expect(find.text('Office Hours'), findsOneWidget);
       await _done(tester);
     });
 

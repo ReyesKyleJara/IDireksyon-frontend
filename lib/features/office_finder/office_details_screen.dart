@@ -62,6 +62,8 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
   LatLng? _position;
   String? _message;
   bool _openingMaps = false;
+  bool _locatingDistance = false;
+  String? _distanceError;
   RoadEstimate? _road;
   String? _roadError;
   String? _roadMissing;
@@ -117,7 +119,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
     } else {
       _scheduleRoad();
     }
-    // "Open Now" and "ends in" stay true while the page is open.
+    // Refresh the displayed status as the office moves between scheduled hours.
     _clock = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -165,6 +167,29 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
     setState(() => _position = point);
     widget.onPosition?.call(point);
     _fitRoute();
+  }
+
+  Future<void> _requestDistanceLocation() async {
+    setState(() {
+      _locatingDistance = true;
+      _distanceError = null;
+    });
+    try {
+      final point = await _services.locate();
+      if (!mounted) return;
+      _usePosition(point);
+      _scheduleRoad();
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _distanceError = error is StateError
+              ? error.message.toString()
+              : 'Could not find your location. Please try again.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _locatingDistance = false);
+    }
   }
 
   // Travel time ---------------------------------------------------------------
@@ -581,7 +606,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
     final week = _office.weeklyHours;
     final today = _office.todayHours(_now);
     final available = switch (today) {
-      null => 'Not yet added',
+      null => 'No hours listed for today',
       'Closed' => 'Closed today',
       _ => today,
     };
@@ -603,28 +628,37 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
       ),
       _fact(
         Icons.schedule_rounded,
-        'Available Today',
+        'Today’s Hours',
         available,
         left == null ? null : '(ends in ${OfficeLook.timeLeft(left)})',
       ),
-      if (_travelOn && _point != null)
-        _fact(
-          Icons.directions_car_outlined,
-          'Est. Travel Time',
-          road != null
-              ? OfficeLook.duration(road.seconds)
-              : _roadLoading
-              ? 'Calculating…'
-              : '—',
-          road != null ? 'by car' : null,
-        )
-      else
-        _fact(
-          Icons.near_me_outlined,
-          'Distance',
-          meters == null ? '—' : OfficeLook.distance(meters),
-          meters == null ? 'Location not shared' : 'straight line',
-        ),
+      _fact(
+        Icons.near_me_outlined,
+        'Distance',
+        switch ((road?.meters, meters)) {
+          (final double distance, _) =>
+            '${OfficeLook.distance(distance)} by road',
+          (_, final double distance) =>
+            '${OfficeLook.distance(distance)} straight-line',
+          _ => '—',
+        },
+        meters != null
+            ? null
+            : _point == null
+            ? 'Office location unavailable'
+            : _distanceError ?? 'Location needed to show distance',
+        action: _point != null && _position == null
+            ? TextButton(
+                onPressed: _locatingDistance || _roadLoading
+                    ? null
+                    : _requestDistanceLocation,
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                child: Text(
+                  _locatingDistance ? 'Finding location…' : 'Use my location',
+                ),
+              )
+            : null,
+      ),
       _fact(
         Icons.description_outlined,
         'IDs & Documents',
@@ -650,7 +684,13 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
     );
   }
 
-  Widget _fact(IconData icon, String label, String value, String? note) {
+  Widget _fact(
+    IconData icon,
+    String label,
+    String value,
+    String? note, {
+    Widget? action,
+  }) {
     final colors = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -686,6 +726,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
                     color: colors.onSurfaceVariant,
                   ),
                 ),
+              ?action,
             ],
           ),
         ),
@@ -826,7 +867,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
             _numberBoxes([
               (
                 Icons.schedule_rounded,
-                'Estimated Time',
+                'Estimated drive time',
                 OfficeLook.duration(road.seconds),
               ),
               (
@@ -925,7 +966,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
       Align(
         alignment: Alignment.centerLeft,
         child: OutlinedButton.icon(
-          onPressed: _showTravelTime,
+          onPressed: _locatingDistance ? null : _showTravelTime,
           style: OutlinedButton.styleFrom(
             foregroundColor: OfficeLook.ink(context),
             side: BorderSide(color: OfficeLook.border(context)),

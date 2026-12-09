@@ -142,6 +142,45 @@ void main() {
     expect(find.text('Start Route'), findsOneWidget);
     expect(find.text('Show travel time'), findsNothing);
     expect(find.textContaining('Uses your current location'), findsNothing);
+    expect(find.text('Location needed to show distance'), findsOneWidget);
+    expect(services.locates, 0);
+    expect(services.estimates, 0);
+    await close(tester);
+  });
+
+  testWidgets('the distance tile asks for location and allows a retry', (
+    tester,
+  ) async {
+    final services = _TestServices()..denied = true;
+    await open(tester, services);
+    await tester.pumpAndSettle();
+    final useLocation = find.widgetWithText(TextButton, 'Use my location');
+    expect(services.locates, 0);
+
+    await tester.tap(useLocation);
+    await tester.pumpAndSettle();
+    expect(services.locates, 1);
+    expect(find.text('Allow location access to continue.'), findsOneWidget);
+    expect(find.text('Start Route'), findsOneWidget);
+
+    services.denied = false;
+    await tester.tap(useLocation);
+    await tester.pumpAndSettle();
+    expect(services.locates, 2);
+    expect(find.textContaining(' straight-line'), findsOneWidget);
+    expect(useLocation, findsNothing);
+    expect(services.estimates, 0);
+    await close(tester);
+  });
+
+  testWidgets('the header shows straight-line distance with a known location', (
+    tester,
+  ) async {
+    final services = _TestServices()..knownLocation = _here;
+    await open(tester, services);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(' straight-line'), findsOneWidget);
+    expect(find.text('Location needed to show distance'), findsNothing);
     expect(services.estimates, 0);
     await close(tester);
   });
@@ -183,7 +222,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('8 min'), findsWidgets);
       expect(find.text('2.4 km'), findsOneWidget);
-      expect(find.text('by car'), findsOneWidget);
+      expect(find.text('2.4 km by road'), findsOneWidget);
+      expect(find.text('Estimated drive time'), findsOneWidget);
       expect(
         find.text('Estimated without live traffic. Actual time may differ.'),
         findsOneWidget,
