@@ -82,8 +82,9 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
         ),
       );
       if (!mounted) return;
-      if (widget.tutorial?.active == true)
+      if (widget.tutorial?.active == true) {
         await widget.tutorial!.resumeAfterCreation();
+      }
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute(

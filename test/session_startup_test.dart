@@ -1,4 +1,5 @@
 import 'package:idireksyon_frontend/core/widgets/page_skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -120,6 +121,102 @@ void main() {
     expect(await store.read(), isNull);
     expect(auth.token, isNull);
   });
+
+  test(
+    'PIN failures persist, lock after five attempts, and clear on logout',
+    () async {
+      await seed();
+      final saved = (await store.read())!;
+      await store.setAppLockPin(saved, '123456', false);
+      expect(await store.appLockEnabledFor(saved), isTrue);
+      expect(
+        await store.verifyPin(saved, '654321'),
+        contains('4 attempts left'),
+      );
+      expect(await store.verifyPin(saved, '123456'), isEmpty);
+      for (var i = 0; i < 5; i++) {
+        await store.verifyPin(saved, '654321');
+      }
+      expect(
+        await SessionStore().verifyPin(saved, '123456'),
+        contains('Too many'),
+      );
+      await store.clear();
+      expect(await store.appLockEnabledFor(saved), isFalse);
+    },
+  );
+
+  test(
+    'biometrics can be enabled without replacing the existing PIN',
+    () async {
+      await seed();
+      final saved = (await store.read())!;
+      await store.setAppLockPin(saved, '123456', false);
+      await store.setAppLockBiometrics(saved, true);
+      expect(await store.biometricsEnabled(saved), isTrue);
+      expect(await store.verifyPin(saved, '123456'), isEmpty);
+      await store.setAppLockBiometrics(saved, false);
+      expect(await store.biometricsEnabled(saved), isFalse);
+      expect(await store.verifyPin(saved, '123456'), isEmpty);
+    },
+  );
+
+  test('biometric App Lock starts without a PIN and retains biometrics after PIN setup', () async {
+    await seed();
+    final saved = (await store.read())!;
+    await store.setAppLockEnabled(saved, true);
+    expect(await store.appLockEnabledFor(saved), isTrue);
+    expect(await store.biometricsEnabled(saved), isTrue);
+    expect(await store.appLockPinEnabled(saved), isFalse);
+    await store.setAppLockPin(saved, '123456', true);
+    expect(await store.biometricsEnabled(saved), isTrue);
+    expect(await store.appLockPinEnabled(saved), isTrue);
+    expect(await store.verifyPin(saved, '123456'), isEmpty);
+    await store.clear();
+    expect(await store.appLockEnabledFor(saved), isFalse);
+  });
+
+  test(
+    'App Lock gates the saved session before exposing it or calling Laravel',
+    () async {
+      await seed();
+      final saved = (await store.read())!;
+      await store.setAppLockEnabled(saved, true);
+      var requests = 0;
+      final auth = service((_) {
+        requests++;
+        return http.Response('{"user":{"id":7,"name":"Fresh resident"}}', 200);
+      });
+
+      expect(await auth.startupRoute(), AuthService.lockedStartupRoute);
+      expect(auth.token, isNull);
+      expect(auth.user, isNull);
+      expect(requests, 0);
+      expect(await auth.startupRoute(deviceUnlocked: true), '/home');
+      expect(auth.appLockEnabled, isTrue);
+      expect(requests, 1);
+      expect(await store.appLockEnabledFor((await store.read())!), isTrue);
+    },
+  );
+
+  test(
+    'password fallback clears the locked session and its local opt-in',
+    () async {
+      await seed();
+      final saved = (await store.read())!;
+      await store.setAppLockEnabled(saved, true);
+      final auth = service((request) {
+        expect(request.url.path, '/api/auth/logout');
+        expect(request.headers['Authorization'], 'Bearer saved-token');
+        return http.Response('{}', 200);
+      });
+
+      expect(await auth.startupRoute(), AuthService.lockedStartupRoute);
+      await auth.signInWithPassword();
+      expect(await auth.startupRoute(), '/login');
+      expect(await store.appLockEnabledFor(saved), isFalse);
+    },
+  );
 
   for (final failure in ['offline', 'timeout', '503', '429', 'malformed']) {
     test(
@@ -295,7 +392,10 @@ void main() {
     expect(find.byType(PageSkeleton), findsOneWidget);
     expect(find.byKey(const ValueKey('home-skeleton-header')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-skeleton-banner')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-skeleton-action')), findsNWidgets(2));
+    expect(
+      find.byKey(const ValueKey('home-skeleton-action')),
+      findsNWidgets(2),
+    );
     expect(find.text('Restored Home'), findsNothing);
     response.complete(http.Response('{"user":{"id":7}}', 200));
     await tester.pumpAndSettle();

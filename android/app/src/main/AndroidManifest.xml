@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Added by the camera plugin, which only the web build uses. Android
          photos use the system camera and picker, which need none of these. -->
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />

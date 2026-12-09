@@ -17,6 +17,8 @@ import 'home_art.dart';
 import 'home_recommendations.dart';
 import 'journey_banner.dart';
 import 'home_tutorial.dart';
+import 'notifications_screen.dart';
+import '../../services/journey_notifications.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -261,6 +263,8 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(width: 12),
+        _NotificationBell(journeys: journeys),
       ],
     );
   }
@@ -634,6 +638,113 @@ class _QuickAction extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// Unread status is saved per account, not just hidden when the bell is tapped.
+class _NotificationBell extends StatefulWidget {
+  const _NotificationBell({required this.journeys});
+  final List<IdJourney> journeys;
+  @override
+  State<_NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends State<_NotificationBell> {
+  Map<String, dynamic> entries = {};
+  String? account;
+  String? snapshot;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _refresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant _NotificationBell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _refresh();
+  }
+
+  void _refresh({bool force = false}) {
+    final current = AuthService.instance.offlineAccount;
+    final next =
+        '$current|${widget.journeys.map((j) => '${j.id}:${j.completedSteps}:${j.completionProgress}:${j.completedStepIdentities.toList()..sort()}').join('|')}';
+    if (!force && snapshot == next) return;
+    snapshot = next;
+    account = current;
+    if (current == null || widget.journeys.isEmpty) {
+      entries = {};
+      return;
+    }
+    JourneyNotifications.update(current, widget.journeys).then((value) {
+      if (mounted && account == current && snapshot == next) {
+        setState(() => entries = value);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final unread = entries.values.any(
+      (value) =>
+          value is Map && value['notified'] == true && value['read'] != true,
+    );
+    return IconButton(
+      tooltip: 'Notifications',
+      onPressed: () async {
+        final current = account;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => NotificationsScreen(
+              entries: entries,
+              onMarkRead: current == null
+                  ? null
+                  : () => JourneyNotifications.markRead(current),
+            ),
+          ),
+        );
+        if (mounted) _refresh(force: true);
+      },
+      style: IconButton.styleFrom(
+        backgroundColor: colors.surface,
+        foregroundColor: colors.primary,
+        side: BorderSide(color: AppTheme.cardBorder(colors)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        fixedSize: const Size(48, 48),
+      ),
+      icon: SizedBox(
+        width: 30,
+        height: 30,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Center(
+              child: Icon(
+                Icons.notifications_rounded,
+                size: 27,
+                color: colors.primary,
+              ),
+            ),
+            if (unread)
+              PositionedDirectional(
+                top: 0,
+                end: 0,
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE93D48),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.surface, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

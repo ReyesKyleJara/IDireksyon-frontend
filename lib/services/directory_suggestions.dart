@@ -21,8 +21,9 @@ List<GovernmentIdDetails> suggestionCandidates(
   for (final record in records) {
     if (!['government_id', 'document'].contains(record.recordType) ||
         !isSupportedRecord(record) ||
-        record.guidanceMode != 'guided')
+        record.guidanceMode != 'guided') {
       continue;
+    }
     final owned = record.recordType == 'document'
         ? inventory?.documents
         : inventory?.governmentIds;

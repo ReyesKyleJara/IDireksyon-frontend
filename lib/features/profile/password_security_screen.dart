@@ -5,11 +5,14 @@ import 'dart:async';
 import '../../core/widgets/app_error_dialog.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_service.dart';
+import '../../core/auth/device_app_lock.dart';
 import '../../core/auth/password_policy.dart';
 import '../../core/profile/profile_photo_service.dart';
 import '../auth/forgot_password_screen.dart';
+import 'app_lock_setup_screen.dart';
 
 class PasswordSecurityScreen extends StatefulWidget {
   const PasswordSecurityScreen({super.key});
@@ -35,6 +38,11 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
   bool _hideConfirm = true;
   bool _saving = false;
   bool _updated = false;
+  bool _canUseAppLock = false;
+  bool _changingAppLock = false;
+  bool _biometricsEnabled = false;
+  bool _pinEnabled = false;
+  String? _appLockMessage;
   Timer? _updatedTimer;
   Map<String, String> _fieldErrors = {};
 
@@ -44,6 +52,135 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
     _currentPassword.addListener(_edited);
     _newPassword.addListener(_edited);
     _confirmPassword.addListener(_edited);
+    if (DeviceAppLock.isMobile) _checkAppLock();
+    if (AuthService.instance.appLockEnabled) _loadBiometrics();
+  }
+
+  Future<void> _loadBiometrics() async {
+    try {
+      final enabled = await AuthService.instance.appLockBiometricsEnabled();
+      final pinEnabled = await AuthService.instance.appLockPinEnabled();
+      if (mounted) {
+        setState(() {
+          _biometricsEnabled = enabled;
+          _pinEnabled = pinEnabled;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _appLockMessage = 'Could not load biometric settings.');
+      }
+    }
+  }
+
+  Future<void> _setUpPin() async {
+    final auth = AuthService.instance;
+    final session = auth.token;
+    final pin = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const AppLockSetupScreen()),
+    );
+    if (pin == null ||
+        !mounted ||
+        auth.token != session ||
+        !auth.appLockEnabled) {
+      return;
+    }
+    setState(() {
+      _changingAppLock = true;
+      _appLockMessage = null;
+    });
+    try {
+      await auth.configureAppLock(pin, _biometricsEnabled);
+      if (mounted) setState(() => _pinEnabled = true);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _appLockMessage = 'Could not save PIN. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _changingAppLock = false);
+    }
+  }
+
+  Future<void> _checkAppLock() async {
+    try {
+      final available = DeviceAppLock.isMobile;
+      if (mounted) setState(() => _canUseAppLock = available);
+    } catch (_) {
+      // Keep password settings available when the device lock is unsupported.
+    }
+  }
+
+  Future<void> _changeAppLock(bool enabled) async {
+    final auth = AuthService.instance;
+    final session = auth.token;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _changingAppLock = true;
+      _appLockMessage = null;
+    });
+    try {
+      if (enabled || _biometricsEnabled) {
+        if (enabled && !await DeviceAppLock.hasBiometrics()) {
+          _appLockMessage = 'Set up fingerprint or face unlock on your phone, then try again.';
+          return;
+        }
+        final confirmed = await DeviceAppLock.authenticate(
+          reason: enabled
+              ? 'Confirm biometrics to enable App Lock.'
+              : 'Confirm biometrics to turn off App Lock.',
+        );
+        if (!mounted || auth.token != session) return;
+        if (!confirmed) {
+          _appLockMessage = 'App Lock setting was not changed.';
+          return;
+        }
+        await auth.setAppLockEnabled(enabled);
+        _biometricsEnabled = enabled;
+        _pinEnabled = false;
+      } else {
+        final verified = await showDialog<String>(
+          context: context,
+          builder: (dialogContext) {
+            final controller = TextEditingController();
+            return AlertDialog(
+              title: const Text('Turn off App Lock'),
+              content: TextField(
+                controller: controller,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(labelText: 'App Lock PIN'),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.pop(dialogContext, controller.text),
+                  child: const Text('Confirm'),
+                ),
+              ],
+            );
+          },
+        );
+        if (verified == null) return;
+        final error = await auth.verifyAppLockPin(verified);
+        if (error.isNotEmpty) {
+          _appLockMessage = error;
+          return;
+        }
+        await auth.setAppLockEnabled(false);
+      }
+    } catch (_) {
+      _appLockMessage = 'Could not change App Lock. Please try again.';
+    } finally {
+      if (mounted) setState(() => _changingAppLock = false);
+    }
   }
 
   void _edited() {
@@ -160,6 +297,7 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
+    final appLockEnabled = AuthService.instance.appLockEnabled;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -182,6 +320,42 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_canUseAppLock || appLockEnabled) ...[
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'App Lock',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          _appLockMessage ??
+                              'Use biometrics to unlock IDireksyon.',
+                        ),
+                        value: appLockEnabled,
+                        onChanged: _changingAppLock ? null : _changeAppLock,
+                      ),
+                      if (appLockEnabled)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            _pinEnabled ? 'PIN is set up' : 'Set up PIN',
+                          ),
+                          subtitle: Text(
+                            _pinEnabled
+                                ? 'You can also unlock with your PIN.'
+                                : 'Add a 6-digit PIN as another way to unlock.',
+                          ),
+                          trailing: _pinEnabled
+                              ? const Icon(Icons.check_circle_outline)
+                              : const Icon(Icons.chevron_right),
+                          onTap: _changingAppLock || _pinEnabled
+                              ? null
+                              : _setUpPin,
+                        ),
+                      const SizedBox(height: 12),
+                      Divider(color: colors.outlineVariant),
+                      const SizedBox(height: 20),
+                    ],
                     // PAGE HEADING
                     const Text(
                       'Change password',

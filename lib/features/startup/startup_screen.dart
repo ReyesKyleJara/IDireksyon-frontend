@@ -3,6 +3,7 @@ import '../../core/widgets/page_skeleton.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
+import '../auth/app_lock_screen.dart';
 
 class StartupScreen extends StatefulWidget {
   const StartupScreen({super.key});
@@ -13,6 +14,7 @@ class StartupScreen extends StatefulWidget {
 
 class _StartupScreenState extends State<StartupScreen> {
   bool _failed = false;
+  bool _locked = false;
 
   @override
   void initState() {
@@ -20,35 +22,53 @@ class _StartupScreenState extends State<StartupScreen> {
     _start();
   }
 
-  Future<void> _start() async {
+  Future<void> _start({bool deviceUnlocked = false}) async {
     setState(() => _failed = false);
     try {
-      final route = await AuthService.instance.startupRoute();
+      final route = await AuthService.instance.startupRoute(
+        deviceUnlocked: deviceUnlocked,
+      );
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (route == AuthService.lockedStartupRoute) {
+        setState(() => _locked = true);
+        return;
+      }
       Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
     } catch (_) {
       // A locked/unavailable secure store is not evidence of a signed-out user.
+      if (_locked) rethrow;
       if (mounted) setState(() => _failed = true);
     }
   }
 
+  Future<void> _usePassword() async {
+    await AuthService.instance.signInWithPassword();
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: _failed
-        ? Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Could not restore your saved session.'),
-                TextButton(onPressed: _start, child: const Text('Retry')),
-              ],
-            ),
-          )
-        : const SafeArea(
-            child: PageSkeleton(
-              label: 'Loading app',
-              padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
-            ),
-          ),
-  );
+  Widget build(BuildContext context) => _locked
+      ? AppLockScreen(
+          onUnlocked: () => _start(deviceUnlocked: true),
+          onPassword: _usePassword,
+        )
+      : Scaffold(
+          body: _failed
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Could not restore your saved session.'),
+                      TextButton(onPressed: _start, child: const Text('Retry')),
+                    ],
+                  ),
+                )
+              : const SafeArea(
+                  child: PageSkeleton(
+                    label: 'Loading app',
+                    padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
+                  ),
+                ),
+        );
 }

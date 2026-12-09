@@ -103,18 +103,41 @@ void main() {
     );
   });
 
-  testWidgets('selecting another target replaces the selection', (
+  testWidgets('only one target stays selected when tapping radio choices', (
     tester,
   ) async {
     await open(tester);
     await tester.tap(find.text('Government ID 1'));
-    await tester.tap(find.text('Government ID 2'));
+    final secondRadio = find.descendant(
+      of: find.widgetWithText(RadioListTile<(String, int)>, 'Government ID 2'),
+      matching: find.byType(Radio<(String, int)>),
+    );
+    await tester.tap(secondRadio);
     await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<RadioGroup<(String, int)>>(
+            find.byType(RadioGroup<(String, int)>),
+          )
+          .groupValue,
+      ('government_id', 2),
+    );
+    expect(
+      tester
+          .widget<RadioListTile<(String, int)>>(
+            find.widgetWithText(
+              RadioListTile<(String, int)>,
+              'Government ID 1',
+            ),
+          )
+          .selected,
+      isFalse,
+    );
     expect(find.textContaining('Selected:'), findsNothing);
     expect(find.text('Clear'), findsNothing);
     await tester.tap(find.text('Government ID 2'));
     await tester.pumpAndSettle();
-    expect(continueAction(tester), isNull);
+    expect(continueAction(tester), isNotNull);
     expect(find.text('Clear'), findsNothing);
   });
 

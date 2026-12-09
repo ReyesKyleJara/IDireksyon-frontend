@@ -2,6 +2,7 @@ import '../../core/widgets/app_error_dialog.dart';
 import '../../core/widgets/page_skeleton.dart';
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,6 +60,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   bool _loading = false;
   String? _loadError;
   DateTime? _offlineUpdated;
+  bool _syncConflict = false;
   int _generation = 0;
   final List<int> _tabRefreshVersions = List.filled(4, 0);
   Timer? _offlineRetry;
@@ -128,10 +130,11 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   }
 
   void _tutorialChanged() {
-    if (mounted)
+    if (mounted) {
       setState(() {
         if (_tutorial?.active == true) _currentIndex = 0;
       });
+    }
   }
 
   void _initTutorial() {
@@ -284,14 +287,18 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     try {
       List<Map<String, dynamic>> rows;
       DateTime? offlineUpdated;
+      var syncConflict = false;
       try {
         rows = await _auth.getJourneys();
         if (refreshRequirements) {
           final session = _auth.token;
           final updated = <Map<String, dynamic>>[];
           for (final row in rows) {
-            if (!mounted || generation != _generation || _auth.token != session)
+            if (!mounted ||
+                generation != _generation ||
+                _auth.token != session) {
               return;
+            }
             IdJourney journey;
             try {
               journey = IdJourney.fromJson(row);
@@ -308,7 +315,10 @@ class _ResidentAppShellState extends State<ResidentAppShell>
           rows = updated;
         }
       } on AuthException catch (error) {
-        if (!error.connectionFailure || _auth.offlineAccount == null) rethrow;
+        if ((!error.connectionFailure && !error.pendingSyncConflict) ||
+            _auth.offlineAccount == null) {
+          rethrow;
+        }
         final cached = await OfflineStore.journeys(_auth.offlineAccount!);
         final list = cached?['rows'];
         if (list is! List || list.any((row) => row is! Map)) rethrow;
@@ -317,6 +327,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             .toList();
         offlineUpdated = DateTime.tryParse('${cached?['updated']}')?.toLocal();
         if (offlineUpdated == null) rethrow;
+        syncConflict = error.pendingSyncConflict;
       }
       final saved = <IdJourney>[];
       var unreadable = 0;
@@ -372,6 +383,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
           );
         _loading = false;
         _offlineUpdated = offlineUpdated;
+        _syncConflict = syncConflict;
       });
     } on Object catch (error) {
       if (!mounted || generation != _generation) return;
@@ -383,6 +395,133 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       });
       if (_journeys.isNotEmpty) {
         showAppError(context, _loadError!);
+      }
+    }
+  }
+
+  Future<void> _reviewSyncIssue() async {
+    final account = _auth.offlineAccount;
+    final session = _auth.token;
+    if (account == null || session == null) return;
+    try {
+      final snapshot = await OfflineStore.journeys(account);
+      final actions = snapshot?['pending_preparations'] as List? ?? [];
+      if (actions.isEmpty) {
+        await _restore();
+        return;
+      }
+      final expectedActions = jsonEncode(actions);
+      final localRows = (snapshot?['rows'] as List? ?? [])
+          .whereType<Map>()
+          .toList();
+      final serverRows = await _auth.getServerJourneys();
+      if (!mounted || _auth.token != session) return;
+      final journeys = <IdJourney>[];
+      for (final row in serverRows) {
+        journeys.add(IdJourney.fromJson(row));
+      }
+      if (!mounted) return;
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Review saved changes'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${actions.length} unsynced change(s) are saved on this phone. A change could not be applied to the current journey.',
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Saved on this phone',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                for (final action in actions.whereType<Map>())
+                  Builder(
+                    builder: (context) {
+                      final local = localRows
+                          .where((row) => row['id'] == action['journey_id'])
+                          .firstOrNull;
+                      final completion = action['completion'];
+                      final identity = completion is Map
+                          ? completion['step_identity']?.toString()
+                          : null;
+                      final steps =
+                          (local?['plan'] is Map
+                              ? (local!['plan'] as Map)['steps'] as List?
+                              : null) ??
+                          [];
+                      final step = steps
+                          .whereType<Map>()
+                          .where(
+                            (item) =>
+                                identity == '${item['type']}:${item['id']}' ||
+                                (identity?.startsWith(
+                                      '${item['type']}:${item['id']}:guide:',
+                                    ) ??
+                                    false),
+                          )
+                          .firstOrNull;
+                      final name =
+                          step?['name']?.toString() ??
+                          'Journey ${action['journey_id']}';
+                      if (completion is! Map) {
+                        return Text('Preparation update · $name');
+                      }
+                      final operation = completion['completed'] == false
+                          ? 'Undo'
+                          : 'Complete';
+                      final inventory = completion['add_to_inventory'] == true
+                          ? ' · Add to My IDs & Docs'
+                          : '';
+                      return Text('$operation · $name$inventory');
+                    },
+                  ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Current server progress',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                for (final journey in journeys)
+                  Text(
+                    '${journey.title}: ${journey.completedSteps} of ${journey.totalSteps} steps',
+                  ),
+                const SizedBox(height: 12),
+                const Text(
+                  'You can keep these changes and retry, or discard all unsynced journey changes and use the server version.',
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Keep changes'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Discard unsynced changes'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted || _auth.token != session) return;
+      await OfflineStore.discardPendingAfterReview(
+        account,
+        serverRows,
+        expectedActions,
+        isCurrent: () =>
+            _auth.offlineAccount == account && _auth.token == session,
+      );
+      if (mounted && _auth.token == session) await _restore();
+    } on Object {
+      if (mounted && _auth.token == session) {
+        showAppError(
+          context,
+          'Could not review changes. Connect and try again.',
+        );
       }
     }
   }
@@ -419,6 +558,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
             journeys: _journeys,
             initialJourney: _selectedJourney,
             offlineUpdated: _offlineUpdated,
+            onReviewSync: _syncConflict ? _reviewSyncIssue : null,
             tutorial: _journeyTutorial,
             onJourneyChanged: () {
               _generation++; // An older list response must not overwrite a saved completion.

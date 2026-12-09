@@ -21,6 +21,65 @@ import 'package:idireksyon_frontend/features/roadmap/suggested_journey_view.dart
 import 'fixtures/roadmap_auth.dart';
 
 void main() {
+  for (final dark in [false, true]) {
+    testWidgets(
+      'receipt is a separate milestone with gated confirmation and undo dark=$dark',
+      (tester) async {
+        final step = RoadmapPlanStep.fromJson({
+          ...planStep(1, 'Postal ID'),
+          'journey_version': 3,
+          'application_steps': [
+            {'id': 7, 'title': 'Submit application'},
+          ],
+        });
+        var confirmations = 0;
+        var undos = 0;
+        Future<void> show(Set<String> completed) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: RoadmapJourneySections(
+                    timeline: true,
+                    steps: [step],
+                    targetKeys: const {'government_id:1'},
+                    completed: completed,
+                    onOpenApplication: (_) {},
+                    onComplete: (_) => confirmations++,
+                    onUndo: (_) => undos++,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await show({});
+        expect(find.text('Receive Postal ID'), findsOneWidget);
+        expect(find.text('Final step'), findsOneWidget);
+        final button = find.widgetWithText(
+          FilledButton,
+          'Confirm you received Postal ID',
+        );
+        expect(tester.widget<FilledButton>(button).onPressed, isNull);
+        expect(find.text('Complete the guide steps first.'), findsOneWidget);
+        await show({'government_id:1:guide:7'});
+        expect(find.text('Ready to confirm'), findsOneWidget);
+        expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        expect(confirmations, 1);
+        await show({'government_id:1:guide:7', 'government_id:1'});
+        expect(find.text('Postal ID received'), findsOneWidget);
+        expect(find.text('Received'), findsOneWidget);
+        await tester.ensureVisible(find.text('Undo'));
+        await tester.tap(find.text('Undo'));
+        expect(undos, 1);
+      },
+    );
+  }
   for (final state in [
     'unchecked',
     'confirmed',

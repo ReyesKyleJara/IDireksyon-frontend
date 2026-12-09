@@ -12,6 +12,7 @@ class IdJourney {
     this.confirmedPlan,
     this.completedAt,
     this.inventoryReviewPending = const [],
+    this.pendingSync = false,
     this._savedTotalSteps,
     this._savedCompletedSteps,
     this._savedProgressPercentage,
@@ -33,6 +34,7 @@ class IdJourney {
   /// When the last step was finished, as reported by the account API.
   DateTime? completedAt;
   List<String> inventoryReviewPending;
+  bool pendingSync;
 
   /// Explicit journey completion only. Confirmation and Inventory never add here.
   /// Restored from the account API; never inferred from Inventory.
@@ -64,6 +66,7 @@ class IdJourney {
           .toList();
       return IdJourney(
         id: id,
+        pendingSync: json['pending_sync'] == true,
         inventoryReviewPending: List<String>.from(
           json['inventory_review_pending'] as List? ?? const [],
         ),
@@ -99,6 +102,7 @@ class IdJourney {
     confirmedPlan = saved.confirmedPlan;
     completedAt = saved.completedAt;
     inventoryReviewPending = saved.inventoryReviewPending;
+    pendingSync = saved.pendingSync;
     _savedTotalSteps = saved._savedTotalSteps;
     _savedCompletedSteps = saved._savedCompletedSteps;
     _savedProgressPercentage = saved._savedProgressPercentage;

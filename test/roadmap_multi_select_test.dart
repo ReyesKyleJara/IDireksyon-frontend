@@ -93,7 +93,7 @@ void main() {
       )
       .onPressed;
 
-  testWidgets('every selected target reaches the confirmation screen', (
+  testWidgets('only the latest radio choice reaches the confirmation screen', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -133,17 +133,11 @@ void main() {
     final confirm = tester.widget<ConfirmDocumentsScreen>(
       find.byType(ConfirmDocumentsScreen),
     );
-    expect(confirm.targetCatalogIds, [55, 56]);
-    expect(confirm.targetDocumentIds, [28]);
-    expect(confirm.targetIds, [
-      'Philippine Passport',
-      'PSA Birth Certificate',
-      'PhilSys National ID',
-    ]);
+    expect(confirm.targetCatalogIds, [56]);
+    expect(confirm.targetDocumentIds, isEmpty);
+    expect(confirm.targetIds, ['PhilSys National ID']);
     expect(
-      find.text(
-        'Your ID journey will cover: Philippine Passport, PSA Birth Certificate, PhilSys National ID',
-      ),
+      find.text('Your ID journey will cover: PhilSys National ID'),
       findsOneWidget,
     );
   });

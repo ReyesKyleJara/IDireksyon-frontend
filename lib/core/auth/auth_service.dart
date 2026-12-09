@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_config.dart';
+import 'device_app_lock.dart';
 import 'session_store.dart';
 import '../../models/roadmap_plan.dart';
 import '../../services/application_preparation.dart';
@@ -17,12 +18,14 @@ class AuthException implements Exception {
     this.retryAfterSeconds,
     this.connectionFailure = false,
     this.httpStatus,
+    this.pendingSyncConflict = false,
   });
 
   final String message;
   final int? retryAfterSeconds;
   final bool connectionFailure;
   final int? httpStatus;
+  final bool pendingSyncConflict;
   final Map<String, String> fieldErrors;
 
   String? field(String name) => fieldErrors[name];
@@ -47,6 +50,10 @@ class AuthService extends ChangeNotifier {
 
   final SessionStore sessionStore;
   DateTime? _expiresAt;
+  bool _appLockEnabled = false;
+
+  bool get appLockEnabled => _appLockEnabled;
+  static const lockedStartupRoute = '/app-lock';
 
   // Mirrors ResidentAuthController::session(): tokens expire after 30 days.
   // This local upper bound also avoids restoring an expired token offline.
@@ -70,51 +77,132 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String> startupRoute() async {
+  Future<String> startupRoute({bool deviceUnlocked = false}) async {
     isRegistrationSession = false;
     final saved = await sessionStore.read();
-    if (saved != null) {
-      if (!DateTime.now().toUtc().isBefore(saved.expiresAt)) {
-        await _clearSession();
-        return '/login';
-      }
-      token = saved.token;
-      _expiresAt = saved.expiresAt;
-      user = saved.user;
-      try {
-        final response = await _client
-            .get(
-              Uri.parse('$baseUrl/auth/me'),
-              headers: {
-                'Accept': 'application/json',
-                'Authorization': 'Bearer ${saved.token}',
-              },
-            )
-            .timeout(const Duration(seconds: 20));
-        if (response.statusCode == 401 || response.statusCode == 403) {
-          await _clearSession();
-          return '/login';
-        }
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          final data = jsonDecode(response.body);
-          if (data is Map<String, dynamic> &&
-              data['user'] is Map<String, dynamic>) {
-            await _cacheProfile(data['user'] as Map<String, dynamic>);
-          }
-        }
-        // 5xx, rate limits and unexpected responses do not revoke credentials.
-      } on TimeoutException {
-        // Keep the saved session while the server cannot be reached.
-      } on http.ClientException {
-        // Home can show cached data and retry its requests later.
-      } on FormatException {
-        // A malformed response does not prove that the token is invalid.
-      }
-      return '/home';
+    if (saved == null) {
+      token = null;
+      user = null;
+      return await sessionStore.onboardingCompleted ? '/login' : '/onboarding';
     }
-    token = null;
-    user = null;
-    return await sessionStore.onboardingCompleted ? '/login' : '/onboarding';
+    if (!DateTime.now().toUtc().isBefore(saved.expiresAt)) {
+      await _clearSession();
+      return '/login';
+    }
+    final lockEnabled =
+        DeviceAppLock.isMobile && await sessionStore.appLockEnabledFor(saved);
+    if (lockEnabled && !deviceUnlocked) return lockedStartupRoute;
+
+    _appLockEnabled = lockEnabled;
+    token = saved.token;
+    _expiresAt = saved.expiresAt;
+    user = saved.user;
+    return await validateSessionForUnlock() ? '/home' : '/login';
+  }
+
+  Future<void> setAppLockEnabled(bool enabled) async {
+    final saved = await sessionStore.read();
+    if (saved == null || saved.token != token) {
+      throw const AuthException('Sign in again to change App Lock.');
+    }
+    await sessionStore.setAppLockEnabled(saved, enabled);
+    if (token != saved.token) return;
+    _appLockEnabled = enabled;
+    notifyListeners();
+  }
+
+  Future<void> configureAppLock(String pin, bool biometrics) async {
+    final saved = await sessionStore.read();
+    if (saved == null || saved.token != token) {
+      throw const AuthException('Sign in again to change App Lock.');
+    }
+    await sessionStore.setAppLockPin(saved, pin, biometrics);
+    if (token != saved.token) return;
+    _appLockEnabled = true;
+    notifyListeners();
+  }
+
+  Future<String> verifyAppLockPin(String pin) async {
+    final saved = await sessionStore.read();
+    if (saved == null) return 'Sign in with your password.';
+    return sessionStore.verifyPin(saved, pin);
+  }
+
+  Future<bool> appLockBiometricsEnabled() async {
+    final saved = await sessionStore.read();
+    return saved != null && await sessionStore.biometricsEnabled(saved);
+  }
+
+  Future<bool> appLockPinEnabled() async {
+    final saved = await sessionStore.read();
+    return saved != null && await sessionStore.appLockPinEnabled(saved);
+  }
+
+  Future<void> setAppLockBiometrics(bool enabled) async {
+    final saved = await sessionStore.read();
+    if (saved == null || saved.token != token || !_appLockEnabled) {
+      throw const AuthException('Sign in again to change App Lock.');
+    }
+    await sessionStore.setAppLockBiometrics(saved, enabled);
+    notifyListeners();
+  }
+
+  Future<void> signInWithPassword() async {
+    final session = token ?? (await sessionStore.read())?.token;
+    await _clearSession();
+    if (session != null) {
+      _post('logout', {}, sessionToken: session).ignore();
+    }
+  }
+
+  /// Keep the existing offline session policy when the server cannot respond.
+  Future<bool> validateSessionForUnlock() async {
+    final session = token;
+    if (session == null) return false;
+    if (_sessionExpired) {
+      await _clearSession();
+      return false;
+    }
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/auth/me'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $session',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      if (token != session) return false;
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        await _clearSession();
+        return false;
+      }
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final data = jsonDecode(response.body);
+        if (data is Map<String, dynamic> &&
+            data['user'] is Map<String, dynamic>) {
+          await _cacheProfile(data['user'] as Map<String, dynamic>);
+        }
+      }
+    } on TimeoutException {
+      // A timeout does not invalidate the saved session.
+    } on http.ClientException {
+      // An offline resident can still open cached data after device unlock.
+    } on FormatException {
+      // A malformed response does not prove that the token is invalid.
+    }
+    if (token != session) return false;
+    if (_sessionExpired) {
+      await _clearSession();
+      return false;
+    }
+    return true;
+  }
+
+  bool get _sessionExpired {
+    final expiresAt = _expiresAt;
+    return expiresAt != null && !DateTime.now().toUtc().isBefore(expiresAt);
   }
 
   /// Refresh visible profile data without discarding the current offline session.
@@ -142,14 +230,14 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  Future<void> _clearSession() async {
+  Future<void> _clearSession({bool preservePending = true}) async {
     isRegistrationSession = false;
     final account = offlineAccount;
     // Invalidate in-flight downloads before any asynchronous cleanup begins.
     token = null;
     try {
       await sessionStore.clear();
-      await OfflineStore.clearJourneys(account);
+      await OfflineStore.clearJourneys(account, preservePending);
     } catch (_) {
       throw const AuthException(
         'Could not clear the saved session. Please try again.',
@@ -157,6 +245,7 @@ class AuthService extends ChangeNotifier {
     } finally {
       token = null;
       _expiresAt = null;
+      _appLockEnabled = false;
       user = null;
     }
   }
@@ -288,7 +377,7 @@ class AuthService extends ChangeNotifier {
     final session = token;
     // Clear locally before waiting for the network, so closing the app during
     // a slow logout cannot restore the session on the next launch.
-    await _clearSession();
+    await _clearSession(preservePending: true);
     if (session != null) {
       await _post('logout', {}, sessionToken: session);
     }
@@ -298,7 +387,7 @@ class AuthService extends ChangeNotifier {
   /// told in the background; if that fails, the resident stays signed out.
   Future<void> logoutWithoutWaiting() async {
     final session = token;
-    await _clearSession();
+    await _clearSession(preservePending: true);
     if (session != null) {
       _post('logout', {}, sessionToken: session).ignore();
     }
@@ -319,7 +408,7 @@ class AuthService extends ChangeNotifier {
         'Your session changed. Please reload before continuing.',
       );
     }
-    await _clearSession();
+    await _clearSession(preservePending: false);
   }
 
   Future<String> sendPasswordResetEmail(String email) async {
@@ -452,6 +541,7 @@ class AuthService extends ChangeNotifier {
         'Could not save your session securely. Please try again.',
       );
     }
+    _appLockEnabled = false;
     isRegistrationSession = path == 'register';
     _expiresAt = expiresAt;
     token = newToken;
@@ -623,6 +713,10 @@ class AuthService extends ChangeNotifier {
 
   Future<List<Map<String, dynamic>>> getJourneys() async {
     await syncPreparedItems();
+    return getServerJourneys();
+  }
+
+  Future<List<Map<String, dynamic>>> getServerJourneys() async {
     final response = await _journeyRequest('GET', 'journeys');
     final data = response['data'];
     if (data is! List) {
@@ -635,9 +729,33 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void>? _preparationSync;
+  String? _preparationSyncSession;
 
-  Future<void> syncPreparedItems() => _preparationSync ??= _syncPreparedItems()
-      .whenComplete(() => _preparationSync = null);
+  Future<void> syncPreparedItems() async {
+    final session = token;
+    final previous = _preparationSync;
+    final previousSession = _preparationSyncSession;
+    if (previous != null) {
+      try {
+        await previous;
+      } catch (_) {
+        if (session == previousSession) rethrow;
+      }
+      if (token == session && session != null) await syncPreparedItems();
+      return;
+    }
+    final current = _syncPreparedItems();
+    _preparationSync = current;
+    _preparationSyncSession = session;
+    try {
+      await current;
+    } finally {
+      if (identical(_preparationSync, current)) {
+        _preparationSync = null;
+        _preparationSyncSession = null;
+      }
+    }
+  }
 
   Future<void> _syncPreparedItems() async {
     final account = offlineAccount;
@@ -651,10 +769,13 @@ class AuthService extends ChangeNotifier {
       if (pending.isEmpty) return;
       final action = pending.first as Map;
       try {
+        final completion = action['completion'];
         final response = await _journeyRequest(
           'PUT',
-          'journeys/${action['journey_id']}/resolution',
-          {'resolution': action['resolution']},
+          'journeys/${action['journey_id']}/${completion is Map ? 'completion' : 'resolution'}',
+          completion is Map
+              ? Map<String, dynamic>.from(completion)
+              : {'resolution': action['resolution']},
         );
         final saved = response['data'];
         if (saved is! Map ||
@@ -664,15 +785,49 @@ class AuthService extends ChangeNotifier {
             'The server returned unexpected journey data.',
           );
         }
+        if (response['inventory_updated'] == true) {
+          inventoryRevision++;
+          notifyListeners();
+        }
+        if (completion is Map &&
+            completion['add_to_inventory'] == true &&
+            response['inventory_updated'] != true) {
+          if (token != session || offlineAccount != account) return;
+          final identity = completion['step_identity'] as String? ?? '';
+          final parts = identity.split(':');
+          if (parts.length == 2 &&
+              ['government_id', 'document'].contains(parts.first)) {
+            final inventory = await getInventory();
+            if (token != session || offlineAccount != account) return;
+            final key = parts.first == 'document'
+                ? 'documents'
+                : 'government_ids';
+            final rows = inventory[key];
+            final owned =
+                rows is List &&
+                rows.whereType<Map>().any(
+                  (item) =>
+                      '${item['id']}' == parts[1] && item['owned'] == true,
+                );
+            if (!owned) {
+              throw const AuthException(
+                'This offline completion needs inventory review. Your change is still on this phone.',
+                pendingSyncConflict: true,
+              );
+            }
+            inventoryRevision++;
+            notifyListeners();
+          }
+        }
       } on AuthException catch (error) {
-        if (![400, 404, 409, 422].contains(error.httpStatus) ||
-            token != session)
-          rethrow;
-        // Do not leave rejected CMS choices permanently blocking later syncs.
-        await OfflineStore.acknowledgePreparation(account);
-        throw const AuthException(
-          'A saved preparation change could not be applied. Reopen your journey to review the latest requirements.',
-        );
+        if ([400, 404, 409, 422].contains(error.httpStatus) &&
+            token == session) {
+          throw const AuthException(
+            'An offline change needs review. Your saved change is still on this phone.',
+            pendingSyncConflict: true,
+          );
+        }
+        rethrow;
       }
       if (offlineAccount != account || token != session) return;
       await OfflineStore.acknowledgePreparation(account);
@@ -693,6 +848,43 @@ class AuthService extends ChangeNotifier {
       resolution,
       isCurrent: () => offlineAccount == account && token == session,
     );
+  }
+
+  Future<Map<String, dynamic>> completeJourneyLocally(
+    int journeyId,
+    String identity, {
+    required bool completed,
+    bool acknowledgeOrder = false,
+    bool? addToInventory,
+  }) async {
+    final account = offlineAccount;
+    final session = token;
+    if (account == null) throw const AuthException('Please sign in again.');
+    try {
+      return await OfflineStore.queueCompletion(account, journeyId, {
+        'step_identity': identity,
+        'completed': completed,
+        if (acknowledgeOrder) 'acknowledge_order': true,
+        'add_to_inventory': ?addToInventory,
+      }, isCurrent: () => offlineAccount == account && token == session);
+    } on StateError catch (error) {
+      throw AuthException(error.message.toString());
+    } on FormatException catch (error) {
+      throw AuthException(error.message);
+    } on Object {
+      throw const AuthException(
+        'Could not save this change on the phone. Please try again.',
+      );
+    }
+  }
+
+  Future<bool> hasPendingJourneyChanges() async {
+    final account = offlineAccount;
+    if (account == null) return false;
+    final pending = (await OfflineStore.journeys(
+      account,
+    ))?['pending_preparations'];
+    return pending is List && pending.isNotEmpty;
   }
 
   Future<Map<String, dynamic>> saveJourney(
@@ -739,21 +931,44 @@ class AuthService extends ChangeNotifier {
     bool acknowledgeOrder = false,
     bool? addToInventory,
   }) async {
+    final session = token;
+    final account = offlineAccount;
     final response = await _journeyRequest(
       'PUT',
       'journeys/$journeyId/completion',
       {
         'step_identity': identity,
         if (acknowledgeOrder) 'acknowledge_order': true,
-        if (addToInventory != null) 'add_to_inventory': addToInventory,
+        'add_to_inventory': ?addToInventory,
       },
     );
+    if (token != session || offlineAccount != account) {
+      throw const AuthException('Your session changed. Please try again.');
+    }
     final data = _journeyData(response);
     if (response['inventory_updated'] == true) {
       inventoryRevision++;
       notifyListeners();
     }
+    await _cacheSavedJourney(data, account, session);
     return data;
+  }
+
+  Future<void> _cacheSavedJourney(
+    Map<String, dynamic> data,
+    String? account,
+    String? session,
+  ) async {
+    if (account == null || session == null) return;
+    try {
+      await OfflineStore.cacheServerJourney(
+        account,
+        data,
+        isCurrent: () => offlineAccount == account && token == session,
+      );
+    } on Object {
+      // The server save succeeded. A later refresh can rebuild the cache.
+    }
   }
 
   Future<Map<String, dynamic>> reviewJourneyInventory(
@@ -777,12 +992,21 @@ class AuthService extends ChangeNotifier {
   Future<Map<String, dynamic>> undoJourneyStep(
     int journeyId,
     String identity,
-  ) async => _journeyData(
-    await _journeyRequest('PUT', 'journeys/$journeyId/completion', {
-      'step_identity': identity,
-      'completed': false,
-    }),
-  );
+  ) async {
+    final session = token;
+    final account = offlineAccount;
+    final data = _journeyData(
+      await _journeyRequest('PUT', 'journeys/$journeyId/completion', {
+        'step_identity': identity,
+        'completed': false,
+      }),
+    );
+    if (token != session || offlineAccount != account) {
+      throw const AuthException('Your session changed. Please try again.');
+    }
+    await _cacheSavedJourney(data, account, session);
+    return data;
+  }
 
   Future<Map<String, dynamic>> refreshJourney(int journeyId) async =>
       _journeyData(await _journeyRequest('PUT', 'journeys/$journeyId/refresh'));

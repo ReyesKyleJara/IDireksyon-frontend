@@ -3,7 +3,6 @@ import '../../core/widgets/page_skeleton.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_motion.dart';
 import '../../core/widgets/catalog_image.dart';
 import '../ids/ids_screen.dart';
 import 'confirm_documents_screen.dart';
@@ -34,8 +33,7 @@ class BuildRoadmapScreen extends StatefulWidget {
 }
 
 class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
-  // A journey has one selected ID or document target.
-  final _selected = <(String, int)>{};
+  (String, int)? _selected;
   late Future<List<GovernmentIdDetails>> _catalog;
   final _searchController = TextEditingController();
   String _search = '';
@@ -84,20 +82,14 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
         .toList();
   }
 
-  void _continue(List<GovernmentIdDetails> records) {
+  void _continue(GovernmentIdDetails record) {
     widget.diroTour?.advance('goalContinue');
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ConfirmDocumentsScreen(
-          targetIds: [for (final record in records) record.name],
-          targetCatalogIds: [
-            for (final record in records)
-              if (record.recordType != 'document') record.id,
-          ],
-          targetDocumentIds: [
-            for (final record in records)
-              if (record.recordType == 'document') record.id,
-          ],
+          targetIds: [record.name],
+          targetCatalogIds: [if (record.recordType != 'document') record.id],
+          targetDocumentIds: [if (record.recordType == 'document') record.id],
           existingJourneys: widget.existingJourneys,
           tutorial: widget.tutorial,
           diroTour: widget.diroTour,
@@ -171,10 +163,11 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
                     );
                   }
                   final records = snapshot.data ?? [];
-                  final selected = [
-                    for (final key in _selected)
-                      ...records.where((r) => (r.recordType, r.id) == key),
-                  ];
+                  final selected = records
+                      .where(
+                        (record) => (record.recordType, record.id) == _selected,
+                      )
+                      .firstOrNull;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -194,8 +187,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
                       if (!widget.homeTutorialPreview)
                         _ContinueBar(
                           diroTour: widget.diroTour,
-                          selected: selected,
-                          onContinue: selected.isEmpty
+                          onContinue: selected == null
                               ? null
                               : () => _continue(selected),
                         ),
@@ -264,19 +256,8 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
         padding: const EdgeInsets.only(bottom: 8),
         child: _TargetRow(
           record: record,
-          selected: _selected.contains((record.recordType, record.id)),
-          onTap: widget.homeTutorialPreview
-              ? null
-              : () => setState(() {
-                  final key = (record.recordType, record.id);
-                  if (widget.diroTour?.active == true ||
-                      !_selected.remove(key)) {
-                    _selected
-                      ..clear()
-                      ..add(key);
-                  }
-                  widget.diroTour?.advance('passport');
-                }),
+          selected: _selected == (record.recordType, record.id),
+          enabled: !widget.homeTutorialPreview,
         ),
       ),
     );
@@ -287,34 +268,41 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
         MediaQuery.textScalerOf(context).scale(1) >= 1.4 ||
         MediaQuery.sizeOf(context).height < 700;
 
-    final list = CustomScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      slivers: [
-        if (compact) SliverToBoxAdapter(child: header),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-          sliver: SliverList.list(
-            children: [
-              if (visible.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    records.isEmpty
-                        ? 'No acquisition targets are currently available for ID journey planning.'
-                        : 'No matching IDs or documents.',
-                    textAlign: TextAlign.center,
+    final list = RadioGroup<(String, int)>(
+      groupValue: _selected,
+      onChanged: (value) {
+        setState(() => _selected = value);
+        widget.diroTour?.advance('passport');
+      },
+      child: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          if (compact) SliverToBoxAdapter(child: header),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            sliver: SliverList.list(
+              children: [
+                if (visible.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      records.isEmpty
+                          ? 'No acquisition targets are currently available for ID journey planning.'
+                          : 'No matching IDs or documents.',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                ),
-              if (grouped) const _GroupLabel('Government IDs'),
-              ...ids.map(row),
-              if (grouped) const _GroupLabel('Documents', top: 10),
-              ...documents.map(row),
-              const SizedBox(height: 8),
-              RoadmapDirectoryCard(onTap: _openDirectory),
-            ],
+                if (grouped) const _GroupLabel('Government IDs'),
+                ...ids.map(row),
+                if (grouped) const _GroupLabel('Documents', top: 10),
+                ...documents.map(row),
+                const SizedBox(height: 8),
+                RoadmapDirectoryCard(onTap: _openDirectory),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
 
     if (compact) return list;
@@ -466,21 +454,16 @@ class _GroupLabel extends StatelessWidget {
 }
 
 class _ContinueBar extends StatelessWidget {
-  const _ContinueBar({
-    required this.selected,
-    required this.onContinue,
-    this.diroTour,
-  });
+  const _ContinueBar({required this.onContinue, this.diroTour});
   final DiroTour? diroTour;
 
-  final List<GovernmentIdDetails> selected;
   final VoidCallback? onContinue;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return RoadmapBottomBar(
-      note: selected.isEmpty
+      note: onContinue == null
           ? Text(
               'Select an ID or document to continue',
               style: TextStyle(
@@ -507,11 +490,11 @@ class _TargetRow extends StatelessWidget {
   const _TargetRow({
     required this.record,
     required this.selected,
-    required this.onTap,
+    required this.enabled,
   });
   final GovernmentIdDetails record;
   final bool selected;
-  final VoidCallback? onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -519,79 +502,49 @@ class _TargetRow extends StatelessWidget {
     final dark = colors.brightness == Brightness.dark;
     final document = record.recordType == 'document';
     final issuer = record.issuedBy?.trim();
-    final shape = BorderRadius.circular(16);
-    return Semantics(
-      selected: selected,
-      checked: selected,
-      child: Material(
-        color: selected
-            ? colors.primary.withValues(alpha: dark ? .14 : .07)
-            : dark
-            ? colors.surfaceContainer
-            : Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: shape,
-          side: BorderSide(
-            width: selected ? 1.5 : 1,
-            color: selected
-                ? colors.primary
-                : dark
-                ? colors.outlineVariant.withValues(alpha: .35)
-                : const Color(0xFFE3ECF7),
-          ),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(
+        width: selected ? 1.5 : 1,
+        color: selected ? colors.primary : colors.outlineVariant,
+      ),
+    );
+    return Material(
+      color: selected
+          ? colors.primary.withValues(alpha: dark ? .16 : .08)
+          : colors.surfaceContainerLow,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: RadioListTile<(String, int)>(
+        value: (record.recordType, record.id),
+        enabled: enabled,
+        selected: selected,
+        controlAffinity: ListTileControlAffinity.trailing,
+        activeColor: colors.primary,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        radioScaleFactor: 1.1,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        horizontalTitleGap: 12,
+        minLeadingWidth: 42,
+        minVerticalPadding: 12,
+        titleAlignment: ListTileTitleAlignment.center,
+        secondary: CatalogImage(
+          url: record.imageUrl,
+          size: 42,
+          radius: 12,
+          fallback: RoadmapRecordIcon(document: document),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: MotionInkWell(
-          onTap: onTap,
-          borderRadius: shape,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                CatalogImage(
-                  url: record.imageUrl,
-                  size: 42,
-                  radius: 12,
-                  fallback: RoadmapRecordIcon(document: document),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        record.name,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        issuer == null || issuer.isEmpty
-                            ? (document ? 'Document' : 'Government ID')
-                            : issuer,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  selected
-                      ? Icons.check_box_rounded
-                      : Icons.check_box_outline_blank_rounded,
-                  color: selected ? colors.primary : colors.onSurfaceVariant,
-                  size: 22,
-                ),
-              ],
-            ),
-          ),
+        title: Text(
+          record.name,
+          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          issuer == null || issuer.isEmpty
+              ? (document ? 'Document' : 'Government ID')
+              : issuer,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
         ),
       ),
     );

@@ -48,8 +48,9 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
         _chooseAlternative ||
         widget.preparationItemId != null ||
         step.preparationFinished ||
-        step.acceptedWays.length != 1)
+        step.acceptedWays.length != 1) {
       return false;
+    }
     final way = step.acceptedWays.single;
     final items = (way['items'] as List? ?? const []).whereType<Map>().toList();
     return way['required_count'] == 1 &&

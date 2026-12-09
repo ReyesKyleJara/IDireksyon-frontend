@@ -121,8 +121,9 @@ void main() {
           expect(tester.takeException(), isNull);
         },
         () => MockClient((request) async {
-          if (request.url.path.endsWith('/documents'))
+          if (request.url.path.endsWith('/documents')) {
             return http.Response('{"data":[]}', 200);
+          }
           directoryRequests++;
           expect(
             request.url.path,
@@ -185,8 +186,9 @@ void main() {
           expect(tester.takeException(), isNull);
         },
         () => MockClient((request) async {
-          if (request.url.path.endsWith('/documents'))
+          if (request.url.path.endsWith('/documents')) {
             return http.Response('{"data":[]}', 200);
+          }
           requests++;
           expect(request.method, 'GET');
           expect(

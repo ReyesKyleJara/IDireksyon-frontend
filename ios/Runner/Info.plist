@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo to use as your profile picture.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Use Face ID to unlock IDireksyon when App Lock is enabled.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo to use as your profile picture.</string>
 	<key>DartDefines</key>

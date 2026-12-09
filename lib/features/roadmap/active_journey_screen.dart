@@ -59,12 +59,14 @@ class ActiveJourneyScreen extends StatefulWidget {
     this.initialJourney,
     this.onJourneyChanged,
     this.offlineUpdated,
+    this.onReviewSync,
     this.tutorial,
   });
   final List<IdJourney> journeys;
   final IdJourney? initialJourney;
   final VoidCallback? onJourneyChanged;
   final DateTime? offlineUpdated;
+  final VoidCallback? onReviewSync;
   final JourneyTutorial? tutorial;
 
   @override
@@ -162,33 +164,31 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
           step: step,
           guideId: guideId,
           completedIdentities: journey.completedStepIdentities,
-          onSave: widget.offlineUpdated != null
-              ? null
-              : (identity, completed) async {
-                  if (AuthService.instance.token != session) {
-                    throw StateError('Session changed');
-                  }
-                  final waiting = waitingOnSteps(
-                    step,
-                    journey.confirmedPlan?.steps ?? const [],
-                    journey.completedStepIdentities,
-                  );
-                  if (completed && waiting.isNotEmpty) {
-                    final accepted = await _ask(
-                      'Earlier steps are unfinished',
-                      'Suggested first: ${waiting.map((row) => row.name).join(', ')}. Record what you have already completed?',
-                      'Record completion',
-                    );
-                    if (!accepted) return journey.completedStepIdentities;
-                  }
-                  return _saveGuideProgress(
-                    journey,
-                    identity,
-                    completed,
-                    session,
-                    acknowledgeOrder: waiting.isNotEmpty,
-                  );
-                },
+          onSave: (identity, completed) async {
+            if (AuthService.instance.token != session) {
+              throw StateError('Session changed');
+            }
+            final waiting = waitingOnSteps(
+              step,
+              journey.confirmedPlan?.steps ?? const [],
+              journey.completedStepIdentities,
+            );
+            if (completed && waiting.isNotEmpty) {
+              final accepted = await _ask(
+                'Earlier steps are unfinished',
+                'Suggested first: ${waiting.map((row) => row.name).join(', ')}. Record what you have already completed?',
+                'Record completion',
+              );
+              if (!accepted) return journey.completedStepIdentities;
+            }
+            return _saveGuideProgress(
+              journey,
+              identity,
+              completed,
+              session,
+              acknowledgeOrder: waiting.isNotEmpty,
+            );
+          },
         ),
       ),
     );
@@ -208,13 +208,12 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
   }) async {
     final auth = AuthService.instance;
     if (auth.token != session) throw StateError('Session changed');
-    final result = done
-        ? await auth.completeJourneyStep(
-            journey.id!,
-            identity,
-            acknowledgeOrder: acknowledgeOrder,
-          )
-        : await auth.undoJourneyStep(journey.id!, identity);
+    final result = await _saveCompletion(
+      journey.id!,
+      identity,
+      completed: done,
+      acknowledgeOrder: acknowledgeOrder,
+    );
     if (!mounted || auth.token != session) throw StateError('Session changed');
     final saved = IdJourney.fromJson(result);
     _applySaved(journey, saved);
@@ -222,15 +221,44 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     return saved.completedStepIdentities;
   }
 
+  Future<Map<String, dynamic>> _saveCompletion(
+    int journeyId,
+    String identity, {
+    required bool completed,
+    bool acknowledgeOrder = false,
+    bool? addToInventory,
+  }) async {
+    final auth = AuthService.instance;
+    if (widget.offlineUpdated == null &&
+        !await auth.hasPendingJourneyChanges()) {
+      try {
+        return completed
+            ? await auth.completeJourneyStep(
+                journeyId,
+                identity,
+                acknowledgeOrder: acknowledgeOrder,
+                addToInventory: addToInventory,
+              )
+            : await auth.undoJourneyStep(journeyId, identity);
+      } on AuthException catch (error) {
+        if (!error.connectionFailure) rethrow;
+      }
+    }
+    return auth.completeJourneyLocally(
+      journeyId,
+      identity,
+      completed: completed,
+      acknowledgeOrder: acknowledgeOrder,
+      addToInventory: addToInventory,
+    );
+  }
+
   Future<void> _toggleGuide(
     IdJourney journey,
     RoadmapPlanStep step,
     int guideId,
   ) async {
-    if (_saving ||
-        _confirming ||
-        journey.id == null ||
-        widget.offlineUpdated != null) {
+    if (_saving || _confirming || journey.id == null) {
       return;
     }
     final auth = AuthService.instance;
@@ -347,7 +375,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
           child: RoadmapDialog(
             title: const Text('Add to My IDs & Docs?'),
             content: Text(
-              'Save ${step.name} in My IDs & Docs? Your Journey can be completed either way.',
+              'Save ${step.name} in My IDs & Docs? Your Journey can be completed either way. If offline, the item will be added after syncing.',
             ),
             actions: [
               TextButton(
@@ -370,9 +398,10 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       _savingStep = step.identity;
     });
     try {
-      final result = await AuthService.instance.completeJourneyStep(
+      final result = await _saveCompletion(
         journey.id!,
         step.identity,
+        completed: true,
         acknowledgeOrder: waiting.isNotEmpty,
         addToInventory: addToInventory,
       );
@@ -540,11 +569,12 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       _applySaved(journey, IdJourney.fromJson(saved));
       widget.onJourneyChanged?.call();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showAppError(
           context,
           'Could not save this preparation. Connect and review the requirement.',
         );
+      }
     } finally {
       _confirming = false;
       if (mounted) setState(() => _saving = false);
@@ -610,7 +640,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     }
     await _save(
       journey,
-      () => AuthService.instance.undoJourneyStep(journey.id!, step.identity),
+      () => _saveCompletion(journey.id!, step.identity, completed: false),
     );
   }
 
@@ -675,6 +705,14 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
         children: [
           const PageHeader('My Journey'),
           const SizedBox(height: AppTheme.sectionGap),
+          if (_journeys.any((journey) => journey.pendingSync) &&
+              widget.onReviewSync != null) ...[
+            TextButton(
+              onPressed: widget.onReviewSync,
+              child: const Text('Review sync issue'),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (widget.offlineUpdated == null) ...[
             _AddJourneyBanner(
               onPressed: () => Navigator.of(context).push(
@@ -757,10 +795,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
             false);
     final hasOptions = open?.id != null && widget.offlineUpdated == null;
     String tutorialMessage() {
-      if (completedOnly)
+      if (completedOnly) {
         return tutorial!.step == 0
             ? 'Your completed journeys are listed here. Open one to review what you finished.'
             : 'To plan another ID, switch to In Progress and use Add another journey.';
+      }
       switch (tutorial!.step) {
         case 0:
           return 'This card shows your goal and journey progress: completed steps out of the total. Tap Got it to continue.';
@@ -886,6 +925,19 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                       const SizedBox(height: 18),
                     ],
                     for (final journey in ordered) ...[
+                      if (journey.pendingSync && widget.onReviewSync != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: TextButton(
+                            onPressed: widget.onReviewSync,
+                            child: const Text('Review sync issue'),
+                          ),
+                        ),
+                      if (!journey.pendingSync && widget.offlineUpdated == null)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: Text('Synced'),
+                        ),
                       if (widget.offlineUpdated == null)
                         for (final identity in journey.inventoryReviewPending)
                           Padding(
@@ -998,21 +1050,15 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
                               ? null
                               : (step, itemId) =>
                                     _resolve(journey, step, itemId, true),
-                          onToggleGuide:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
+                          onToggleGuide: journey.id == null
                               ? null
                               : (step, id) => _toggleGuide(journey, step, id),
                           saving: _saving,
                           savingStep: _savingStep,
-                          onComplete:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
+                          onComplete: journey.id == null
                               ? null
                               : (step) => _complete(journey, step),
-                          onUndo:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
+                          onUndo: journey.id == null
                               ? null
                               : (step) => _undo(journey, step),
                           savedChoices:

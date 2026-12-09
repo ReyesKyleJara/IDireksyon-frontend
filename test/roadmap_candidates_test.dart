@@ -83,7 +83,7 @@ void main() {
     expect(find.byType(IdsScreen), findsOneWidget);
   });
 
-  testWidgets('several targets can be selected and deselected', (tester) async {
+  testWidgets('the current radio choice reaches confirmation', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: BuildRoadmapScreen(
@@ -107,20 +107,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('National ID'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_box_rounded), findsNWidgets(2));
-    await tester.tap(find.text('Passport'));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
-    await tester.tap(find.text('Passport'));
-    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     final confirmation = tester.widget<ConfirmDocumentsScreen>(
       find.byType(ConfirmDocumentsScreen),
     );
-    expect(confirmation.targetCatalogIds, [56, 55]);
-    expect(confirmation.targetIds, ['National ID', 'Passport']);
+    expect(confirmation.targetCatalogIds, [56]);
+    expect(confirmation.targetIds, ['National ID']);
   });
 
   testWidgets('search and typed document selection reach the real Journey', (
@@ -152,8 +146,6 @@ void main() {
     );
     expect(find.text('Hidden document'), findsNothing);
     await tester.tap(find.text('Philippine Passport'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Philippine Passport')); // Deselects it again.
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'birth');
     await tester.pumpAndSettle();

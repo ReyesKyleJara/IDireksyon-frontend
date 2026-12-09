@@ -413,6 +413,49 @@ class RoadmapJourneySections extends StatelessWidget {
     final firstPending = applications.indexWhere(
       (step) => !completed.contains(step.identity),
     );
+    bool hasReceipt(RoadmapPlanStep step) =>
+        timeline &&
+        !preview &&
+        onOpenApplication != null &&
+        step.isActionable &&
+        !step.isInformational;
+    var nextNumber = targetRequirements.isEmpty ? 1 : 2;
+    final applicationSections = <Widget>[];
+    for (final (index, step) in applications.indexed) {
+      final receipt = hasReceipt(step);
+      final current =
+          !preview &&
+          (targetRequirements.isEmpty || prepFinished) &&
+          index == firstPending;
+      final guideDone = step.applicationSteps.every(
+        (row) => completed.contains('${step.identity}:guide:${row['id']}'),
+      );
+      final ready = !step.explicitMilestone || guideDone;
+      applicationSections.add(
+        _applicationSection(
+          context,
+          step,
+          nextNumber++,
+          targetKeys.contains(step.identity) ? const [] : _requirements(step),
+          current:
+              current && (!receipt || !ready || step.applicationSteps.isEmpty),
+          last: index == applications.length - 1 && !receipt,
+          separateReceipt: receipt,
+        ),
+      );
+      if (receipt) {
+        applicationSections.add(
+          _receiptSection(
+            context,
+            step,
+            nextNumber++,
+            ready: ready,
+            current: current && ready,
+            last: index == applications.length - 1,
+          ),
+        );
+      }
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -436,18 +479,7 @@ class RoadmapJourneySections extends StatelessWidget {
               ],
             ],
           ),
-        for (final (index, step) in applications.indexed)
-          _applicationSection(
-            context,
-            step,
-            index + (targetRequirements.isEmpty ? 1 : 2),
-            targetKeys.contains(step.identity) ? const [] : _requirements(step),
-            current:
-                !preview &&
-                (targetRequirements.isEmpty || prepFinished) &&
-                index == firstPending,
-            last: index == applications.length - 1,
-          ),
+        ...applicationSections,
         if (timeline && applications.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -883,6 +915,7 @@ class RoadmapJourneySections extends StatelessWidget {
     List<RoadmapPlanStep> requirements, {
     required bool current,
     required bool last,
+    required bool separateReceipt,
   }) {
     final guide = step.applicationSteps;
     final guideDone = guide
@@ -906,7 +939,12 @@ class RoadmapJourneySections extends StatelessWidget {
           : onOpenApplication != null
           ? '$guideDone of ${guide.length} guide steps completed'
           : '${guide.length} application ${guide.length == 1 ? 'step' : 'steps'}',
-      finished: finished,
+      finished:
+          finished ||
+          (separateReceipt &&
+              step.explicitMilestone &&
+              guide.isNotEmpty &&
+              guideDone == guide.length),
       timeline: timeline,
       current: current,
       last: last,
@@ -930,7 +968,7 @@ class RoadmapJourneySections extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right, size: 20),
             onTap: saving ? null : () => _openDetails(context, step),
           ),
-        if (canOpenApplication && !step.isInformational)
+        if (canOpenApplication && !step.isInformational && !separateReceipt)
           _checklistSurface(
             context,
             ListTile(
@@ -975,6 +1013,124 @@ class RoadmapJourneySections extends StatelessWidget {
             child: Text(step.catalogNotice ?? step.issues.join('\n')),
           ),
       ],
+    );
+  }
+
+  Widget _receiptSection(
+    BuildContext context,
+    RoadmapPlanStep step,
+    int number, {
+    required bool ready,
+    required bool current,
+    required bool last,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final finished = completed.contains(step.identity);
+    final green = colors.brightness == Brightness.dark
+        ? const Color(0xFF81C995)
+        : const Color(0xFF237A3B);
+    final accent = finished ? green : colors.primary;
+    return _RoadmapTimelineEntry(
+      number: number,
+      current: current,
+      finished: finished,
+      last: last,
+      child: _RoadmapTimelineCard(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: .13),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      finished ? Icons.verified_rounded : Icons.badge_outlined,
+                      color: accent,
+                      size: 23,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Receive ${step.name}',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          finished
+                              ? 'Received'
+                              : ready
+                              ? 'Ready to confirm'
+                              : 'Final step',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: finished || ready
+                                    ? accent
+                                    : colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (finished) ...[
+                Text(
+                  '${step.name} received',
+                  style: TextStyle(color: green, fontWeight: FontWeight.w700),
+                ),
+                if (onUndo != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: saving ? null : () => onUndo!(step),
+                      child: const Text('Undo'),
+                    ),
+                  ),
+              ] else ...[
+                Text(
+                  ready
+                      ? 'Have you received ${step.name}?'
+                      : 'Complete the guide steps first.',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: saving || !ready || onComplete == null
+                      ? null
+                      : () => onComplete!(step),
+                  icon: const Icon(Icons.check_rounded),
+                  label: Text('Confirm you received ${step.name}'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
