@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/roadmap/id_journey.dart';
+import 'notification_preferences.dart';
 
 /// Local check-ins and read status belong to one signed-in account on this phone.
 class JourneyNotifications {
@@ -14,6 +15,8 @@ class JourneyNotifications {
     DateTime? now,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    final checkInsEnabled =
+        await NotificationPreferences.journeyCheckInsEnabled(account);
     final current = (now ?? DateTime.now()).toUtc();
     final raw = prefs.getString(key(account));
     final state = raw == null
@@ -47,7 +50,9 @@ class JourneyNotifications {
       }
       final entry = Map<String, dynamic>.from(old);
       final since = DateTime.tryParse(entry['since'] as String? ?? '');
-      if (since != null && current.difference(since) >= const Duration(days: 7)) {
+      if (checkInsEnabled &&
+          since != null &&
+          current.difference(since) >= const Duration(days: 7)) {
         entry['notified'] = true;
       }
       state[id] = entry;

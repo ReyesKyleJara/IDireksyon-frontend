@@ -19,7 +19,8 @@ class GuideSteps extends StatefulWidget {
     this.completedIds = const {},
     this.onOpenStep,
     this.showHeading = true,
-  }) : detailIndex = null,
+  }) : detailFooter = null,
+       detailIndex = null,
        recordName = '',
        onOpenRecord = null;
 
@@ -30,6 +31,7 @@ class GuideSteps extends StatefulWidget {
     required int this.detailIndex,
     required this.recordName,
     required this.onOpenRecord,
+    this.detailFooter,
   }) : tabIndex = null,
        completedIds = const {},
        onOpenStep = null,
@@ -42,6 +44,7 @@ class GuideSteps extends StatefulWidget {
   final int? detailIndex;
   final String recordName;
   final VoidCallback? onOpenRecord;
+  final Widget? detailFooter;
 
   /// The selected application type: its requirements, fees, offices, etc.
   final Map<String, dynamic> path;
@@ -196,6 +199,10 @@ class _GuideStepsState extends State<GuideSteps> {
                     onPressed: widget.onOpenRecord,
                     child: const Text('View catalog details'),
                   ),
+                ],
+                if (widget.detailFooter != null) ...[
+                  const SizedBox(height: AppTheme.sectionGap),
+                  widget.detailFooter!,
                 ],
               ],
             ),

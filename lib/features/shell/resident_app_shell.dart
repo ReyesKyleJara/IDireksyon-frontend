@@ -21,6 +21,7 @@ import '../ids/ids_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../services/offline_store.dart';
 import '../../services/api_service.dart';
+import '../../services/journey_reminder_service.dart';
 import '../tutorial/diro_tour.dart';
 import '../tutorial/tutorial_spotlight.dart';
 import '../tutorial/tutorial_card.dart';
@@ -89,7 +90,29 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         unawaited(_restore());
       }
     });
-    if (_session != null) _restore(refreshRequirements: _currentIndex == 1);
+    if (_session != null) {
+      unawaited(_syncPhoneReminders());
+      _restore(refreshRequirements: _currentIndex == 1);
+    }
+  }
+
+  Future<void> _syncPhoneReminders() async {
+    final session = _auth.token;
+    if (session == null ||
+        _auth.offlineAccount == null ||
+        !JourneyReminderService.instance.supported) {
+      return;
+    }
+    try {
+      final reminders = await _auth.journeyReminders();
+      if (!mounted || _auth.token != session) return;
+      await JourneyReminderService.instance.reconcile(
+        reminders,
+        isCurrent: () => mounted && _auth.token == session,
+      );
+    } on Object {
+      // Keep existing phone reminders when the account cannot be reached.
+    }
   }
 
   @override
@@ -126,7 +149,10 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       _offlineUpdated = null;
       _loading = false;
     });
-    if (_session != null) _restore(refreshRequirements: _currentIndex == 1);
+    if (_session != null) {
+      unawaited(_syncPhoneReminders());
+      _restore(refreshRequirements: _currentIndex == 1);
+    }
   }
 
   void _tutorialChanged() {

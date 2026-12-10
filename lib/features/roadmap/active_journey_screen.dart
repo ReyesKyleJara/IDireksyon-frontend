@@ -162,6 +162,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       MaterialPageRoute(
         builder: (_) => JourneyStepScreen(
           step: step,
+          journeyId: journey.id,
           guideId: guideId,
           completedIdentities: journey.completedStepIdentities,
           onSave: (identity, completed) async {

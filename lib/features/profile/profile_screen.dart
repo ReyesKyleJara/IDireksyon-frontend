@@ -15,6 +15,7 @@ import 'about_idireksyon_screen.dart';
 import 'help_faq_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_of_service_screen.dart';
+import 'notification_settings_screen.dart';
 import '../tutorial/diro_tour.dart';
 import '../home/home_art.dart';
 
@@ -469,6 +470,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Icons.lock_outline_rounded,
                   'Password & security',
                   _openPasswordSecurity,
+                ),
+                _entry(
+                  Icons.notifications_none_rounded,
+                  'Notification settings',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationSettingsScreen(),
+                    ),
+                  ),
                 ),
               ]),
 

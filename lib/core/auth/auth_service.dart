@@ -10,6 +10,7 @@ import 'session_store.dart';
 import '../../models/roadmap_plan.dart';
 import '../../services/application_preparation.dart';
 import '../../services/offline_store.dart';
+import '../../services/journey_reminder_service.dart';
 
 class AuthException implements Exception {
   const AuthException(
@@ -236,6 +237,11 @@ class AuthService extends ChangeNotifier {
     // Invalidate in-flight downloads before any asynchronous cleanup begins.
     token = null;
     try {
+      try {
+        await JourneyReminderService.instance.cancelSaved();
+      } on Object {
+        // Session cleanup must still proceed if the notification service fails.
+      }
       await sessionStore.clear();
       await OfflineStore.clearJourneys(account, preservePending);
     } catch (_) {
@@ -1014,6 +1020,30 @@ class AuthService extends ChangeNotifier {
   Future<void> removeJourney(int journeyId) async {
     await _journeyRequest('DELETE', 'journeys/$journeyId');
   }
+
+  Future<List<Map<String, dynamic>>> journeyReminders() async {
+    final response = await _journeyRequest('GET', 'journey-reminders');
+    final data = response['data'];
+    if (data is! List) throw const AuthException('Unable to load reminders.');
+    return data.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> saveJourneyReminder(
+    int journeyId,
+    Map<String, dynamic> payload, {
+    int? reminderId,
+  }) async => _journeyData(
+    await _journeyRequest(
+      reminderId == null ? 'POST' : 'PUT',
+      reminderId == null
+          ? 'journeys/$journeyId/reminders'
+          : 'journey-reminders/$reminderId',
+      payload,
+    ),
+  );
+
+  Future<void> deleteJourneyReminder(int reminderId) async =>
+      _journeyRequest('DELETE', 'journey-reminders/$reminderId');
 
   Map<String, dynamic> _journeyData(Map<String, dynamic> response) {
     if (response['data'] is! Map) {

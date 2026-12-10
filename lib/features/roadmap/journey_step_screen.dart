@@ -1,8 +1,10 @@
 import 'roadmap_dialog.dart';
+import 'reminder_preview_screen.dart';
 
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/auth/auth_service.dart';
 import '../../core/widgets/app_error_dialog.dart';
 import '../../models/roadmap_plan.dart';
 import '../ids/guide_steps.dart';
@@ -17,6 +19,7 @@ class JourneyStepScreen extends StatefulWidget {
     this.completedIdentities = const {},
     this.onSave,
     this.guideId,
+    this.journeyId,
     this.diroTour,
   });
 
@@ -24,6 +27,7 @@ class JourneyStepScreen extends StatefulWidget {
   final DiroTour? diroTour;
   final Set<String> completedIdentities;
   final int? guideId;
+  final int? journeyId;
   final Future<Set<String>> Function(String identity, bool completed)? onSave;
 
   @override
@@ -33,6 +37,15 @@ class JourneyStepScreen extends StatefulWidget {
 class _JourneyStepScreenState extends State<JourneyStepScreen> {
   late Set<String> _completed = {...widget.completedIdentities};
   bool _saving = false;
+  Future<List<Map<String, dynamic>>>? _reminderRows;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.journeyId != null && widget.guideId != null) {
+      _reminderRows = AuthService.instance.journeyReminders();
+    }
+  }
 
   Future<void> _save(String identity, bool completed) async {
     final onSave = widget.onSave;
@@ -119,6 +132,7 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
         builder: (_) => JourneyStepScreen(
           step: widget.step,
           guideId: id,
+          journeyId: widget.journeyId,
           completedIdentities: _completed,
           onSave: onSave == null
               ? null
@@ -216,6 +230,9 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
             detailIndex: index,
             recordName: step.name,
             onOpenRecord: _openCatalog,
+            detailFooter: canSave && widget.journeyId != null
+                ? _reminderPreview(context, identity)
+                : null,
           ),
         ),
         bottomNavigationBar: canSave
@@ -325,6 +342,104 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
                   ? null
                   : () => _save(step.identity, !finished),
             ),
+    );
+  }
+
+  Widget _reminderPreview(BuildContext context, String identity) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerLow,
+      shape: AppTheme.cardShape(colors),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.event_note_rounded, color: colors.primary, size: 21),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Have a date to remember?',
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Save a date for an appointment, pickup, or another step.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
+            ),
+            const SizedBox(height: 10),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _reminderRows,
+              builder: (context, snapshot) {
+                final rows = (snapshot.data ?? [])
+                    .where(
+                      (row) =>
+                          row['resident_journey_id'] == widget.journeyId &&
+                          row['step_identity'] == identity,
+                    )
+                    .toList();
+                if (rows.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final row in rows)
+                        Builder(
+                          builder: (context) {
+                            final raw = '${row['scheduled_at_utc']}'
+                                .replaceFirst(' ', 'T');
+                            final date = DateTime.tryParse(
+                              raw.endsWith('Z') ? raw : '${raw}Z',
+                            )?.toLocal();
+                            final formatted = date == null
+                                ? ''
+                                : ' · ${date.month}/${date.day}/${date.year} ${TimeOfDay.fromDateTime(date).format(context)}';
+                            return Text(
+                              '${row['title']}$formatted',
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ReminderPreviewScreen(
+                      journeyId: widget.journeyId!,
+                      stepIdentity: identity,
+                    ),
+                  ),
+                );
+                if (mounted) {
+                  setState(
+                    () =>
+                        _reminderRows = AuthService.instance.journeyReminders(),
+                  );
+                }
+              },
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add a date'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

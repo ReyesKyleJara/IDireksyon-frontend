@@ -19,6 +19,7 @@ import 'journey_banner.dart';
 import 'home_tutorial.dart';
 import 'notifications_screen.dart';
 import '../../services/journey_notifications.dart';
+import '../../services/notification_preferences.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -656,6 +657,20 @@ class _NotificationBellState extends State<_NotificationBell> {
   Map<String, dynamic> entries = {};
   String? account;
   String? snapshot;
+
+  @override
+  void initState() {
+    super.initState();
+    NotificationPreferences.changes.addListener(_preferencesChanged);
+  }
+
+  void _preferencesChanged() => _refresh(force: true);
+
+  @override
+  void dispose() {
+    NotificationPreferences.changes.removeListener(_preferencesChanged);
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
