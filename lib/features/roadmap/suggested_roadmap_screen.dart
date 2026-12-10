@@ -126,7 +126,6 @@ class _SuggestedRoadmapScreenState extends State<SuggestedRoadmapScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        toolbarHeight: 48,
         backgroundColor: const Color(0xFF12376D),
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -273,6 +272,7 @@ class PsaBirthCertificateGuideScreen extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
+          tooltip: 'Back',
           onPressed: () => Navigator.pop(context),
           icon: Icon(Icons.arrow_back_rounded, color: colors.primary),
         ),

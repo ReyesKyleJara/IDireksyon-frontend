@@ -122,7 +122,6 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
   Widget _buildPage(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 48,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -140,26 +139,35 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
               child: FutureBuilder<List<GovernmentIdDetails>>(
                 future: _catalog,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const PageSkeleton(
-                      label: 'Loading ID options',
-                      layout: SkeletonLayout.roadmapSelection,
-                    );
-                  }
+                  final loading =
+                      snapshot.connectionState != ConnectionState.done;
                   if (snapshot.hasError) {
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('Unable to load ID journey candidates.'),
-                          TextButton(
-                            onPressed: () => setState(() {
-                              _catalog = _loadCandidates();
-                            }),
-                            child: const Text('Retry'),
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                          child: _searchHeader(),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Unable to load ID journey candidates.',
+                                ),
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    _catalog = _loadCandidates();
+                                  }),
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     );
                   }
                   final records = snapshot.data ?? [];
@@ -171,7 +179,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (widget.tutorial?.active == true)
+                      if (!loading && widget.tutorial?.active == true)
                         JourneyTutorialBanner(
                           tutorial: widget.tutorial!,
                           message: records.isEmpty
@@ -183,7 +191,13 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
                               ? 'Let’s use the Philippine Passport as an example. Select it below, then tap Continue.'
                               : 'The passport is not available in this list right now. Choose an available ID or document, then tap Continue.',
                         ),
-                      Expanded(child: _body(context, records)),
+                      Expanded(
+                        child: _body(
+                          context,
+                          records,
+                          loading: loading && !snapshot.hasData,
+                        ),
+                      ),
                       if (!widget.homeTutorialPreview)
                         _ContinueBar(
                           diroTour: widget.diroTour,
@@ -202,7 +216,18 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
     );
   }
 
-  Widget _body(BuildContext context, List<GovernmentIdDetails> records) {
+  Widget _searchHeader() => _SearchHeader(
+    controller: _searchController,
+    hasText: _search.isNotEmpty,
+    onChanged: (value) => setState(() => _search = value.trim().toLowerCase()),
+    onClear: _clearSearch,
+  );
+
+  Widget _body(
+    BuildContext context,
+    List<GovernmentIdDetails> records, {
+    required bool loading,
+  }) {
     bool isDocument(GovernmentIdDetails r) => r.recordType == 'document';
     final mixed = records.any(isDocument) && records.any((r) => !isDocument(r));
     final visible = records
@@ -229,13 +254,7 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SearchHeader(
-            controller: _searchController,
-            hasText: _search.isNotEmpty,
-            onChanged: (value) =>
-                setState(() => _search = value.trim().toLowerCase()),
-            onClear: _clearSearch,
-          ),
+          _searchHeader(),
           if (mixed) ...[
             const SizedBox(height: 14),
             _FilterChips(
@@ -281,24 +300,34 @@ class _BuildRoadmapScreenState extends State<BuildRoadmapScreen> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             sliver: SliverList.list(
-              children: [
-                if (visible.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      records.isEmpty
-                          ? 'No acquisition targets are currently available for ID journey planning.'
-                          : 'No matching IDs or documents.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                if (grouped) const _GroupLabel('Government IDs'),
-                ...ids.map(row),
-                if (grouped) const _GroupLabel('Documents', top: 10),
-                ...documents.map(row),
-                const SizedBox(height: 8),
-                RoadmapDirectoryCard(onTap: _openDirectory),
-              ],
+              children: loading
+                  ? const [
+                      PageSkeleton(
+                        label: 'Loading ID options',
+                        layout: SkeletonLayout.results,
+                        showSectionHeadings: false,
+                        scrollable: false,
+                        padding: EdgeInsets.zero,
+                      ),
+                    ]
+                  : [
+                      if (visible.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            records.isEmpty
+                                ? 'No acquisition targets are currently available for ID journey planning.'
+                                : 'No matching IDs or documents.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      if (grouped) const _GroupLabel('Government IDs'),
+                      ...ids.map(row),
+                      if (grouped) const _GroupLabel('Documents', top: 10),
+                      ...documents.map(row),
+                      const SizedBox(height: 8),
+                      RoadmapDirectoryCard(onTap: _openDirectory),
+                    ],
             ),
           ),
         ],

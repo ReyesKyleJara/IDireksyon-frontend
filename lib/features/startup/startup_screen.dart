@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../auth/app_lock_screen.dart';
+import '../shell/resident_app_shell.dart';
 
 class StartupScreen extends StatefulWidget {
   const StartupScreen({super.key});
@@ -15,6 +16,7 @@ class StartupScreen extends StatefulWidget {
 class _StartupScreenState extends State<StartupScreen> {
   bool _failed = false;
   bool _locked = false;
+  bool _validatingSavedSession = false;
 
   @override
   void initState() {
@@ -23,10 +25,18 @@ class _StartupScreenState extends State<StartupScreen> {
   }
 
   Future<void> _start({bool deviceUnlocked = false}) async {
-    setState(() => _failed = false);
+    setState(() {
+      _failed = false;
+      _validatingSavedSession = false;
+    });
     try {
       final route = await AuthService.instance.startupRoute(
         deviceUnlocked: deviceUnlocked,
+        onValidatingSavedSession: () {
+          if (mounted && !_locked) {
+            setState(() => _validatingSavedSession = true);
+          }
+        },
       );
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (route == AuthService.lockedStartupRoute) {
@@ -54,6 +64,9 @@ class _StartupScreenState extends State<StartupScreen> {
           onPassword: _usePassword,
         )
       : Scaffold(
+          bottomNavigationBar: _validatingSavedSession && !_failed
+              ? const ResidentBottomBar(currentIndex: 0)
+              : null,
           body: _failed
               ? Center(
                   child: Column(

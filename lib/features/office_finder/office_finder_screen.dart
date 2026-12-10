@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/app_motion.dart';
 import '../ids/barangay_offices.dart';
 import 'map_services.dart';
@@ -276,17 +277,30 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
                   child: ColoredBox(
                     color: _pageColor,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                      padding: const EdgeInsetsDirectional.only(
+                        end: 16,
+                        bottom: 10,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _header(),
-                          const SizedBox(height: 10),
-                          _searchField(),
-                          const SizedBox(height: 10),
-                          _filters(),
-                          const SizedBox(height: 10),
-                          _viewPicker(),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              start: 16,
+                              top: 10,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _searchField(),
+                                const SizedBox(height: 10),
+                                _filters(),
+                                const SizedBox(height: 10),
+                                _viewPicker(),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -484,26 +498,24 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IconButton(
-              tooltip: 'Back',
-              onPressed: () => Navigator.maybePop(context),
-              icon: Icon(
-                Icons.arrow_back_rounded,
-                color: OfficeLook.ink(context),
-              ),
-            ),
+            PageBackButton(color: OfficeLook.ink(context)),
             const SizedBox(width: 2),
             Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  'Office Finder',
-                  style: TextStyle(
-                    fontSize: 24,
-                    height: 1.2,
-                    fontWeight: FontWeight.w800,
-                    color: OfficeLook.ink(context),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: kToolbarHeight),
+                alignment: AlignmentDirectional.centerStart,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Office Finder',
+                    style: TextStyle(
+                      fontSize: 24,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: OfficeLook.ink(context),
+                    ),
                   ),
                 ),
               ),
@@ -511,7 +523,7 @@ class _OfficeFinderScreenState extends State<OfficeFinderScreen> {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(left: 4, top: 2),
+          padding: const EdgeInsetsDirectional.only(start: 20, top: 2),
           child: Text(
             'Find government offices, view details, and get directions.',
             style: TextStyle(

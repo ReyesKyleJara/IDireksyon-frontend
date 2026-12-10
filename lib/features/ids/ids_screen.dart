@@ -41,8 +41,10 @@ class IdsScreen extends StatefulWidget {
     this.loadRecordDetail,
     this.loadInventory,
     this.diroTour,
+    this.refreshVersion = 0,
   });
   final DiroTour? diroTour;
+  final int refreshVersion;
 
   @override
   State<IdsScreen> createState() => _IdsScreenState();
@@ -50,6 +52,7 @@ class IdsScreen extends StatefulWidget {
 
 class _IdsScreenState extends State<IdsScreen> {
   late Future<List<GovernmentIdDetails>> _catalog;
+  List<GovernmentIdDetails>? _lastCatalog;
   late final AuthService _auth;
   RequirementReadiness? _inventory;
   bool _inventoryLoading = false;
@@ -84,6 +87,14 @@ class _IdsScreenState extends State<IdsScreen> {
       unawaited(ApiService.refreshOfflineDirectory());
     }
     return catalogs.expand((rows) => rows).toList();
+  }
+
+  @override
+  void didUpdateWidget(covariant IdsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) {
+      _retry();
+    }
   }
 
   void _refreshInventory() {
@@ -275,6 +286,7 @@ class _IdsScreenState extends State<IdsScreen> {
 
   Widget _card({required Widget child, required VoidCallback onTap}) =>
       RoadmapCard(
+        elevation: 1,
         child: MotionInkWell(onTap: onTap, child: child),
       );
 
@@ -532,7 +544,6 @@ class _IdsScreenState extends State<IdsScreen> {
 
   void _retry() {
     _detailRequests.clear();
-    _candidateDetails.clear();
     final request = _load();
     setState(() {
       _catalog = request;
@@ -584,7 +595,8 @@ class _IdsScreenState extends State<IdsScreen> {
   ) => FutureBuilder<List<GovernmentIdDetails>>(
     future: _catalog,
     builder: (context, snapshot) {
-      final records = snapshot.data ?? [];
+      if (snapshot.hasData) _lastCatalog = snapshot.data;
+      final records = _lastCatalog ?? [];
       final query = _search.text.trim().toLowerCase();
       final categoryTitle = _categoryTitle;
       final categories =
@@ -646,6 +658,13 @@ class _IdsScreenState extends State<IdsScreen> {
       }
       final colors = Theme.of(context).colorScheme;
       final title = categoryTitle ?? 'Directory';
+      final resultsTitle = query.isNotEmpty
+          ? 'Search results'
+          : categoryTitle != null
+          ? null
+          : _filter == 'All'
+          ? 'All IDs and documents'
+          : _resultsTitle();
       final resultCount =
           '${visible.length} ${visible.length == 1 ? 'result' : 'results'}';
       return ColoredBox(
@@ -699,17 +718,19 @@ class _IdsScreenState extends State<IdsScreen> {
                       ),
                       sliver: SliverList.list(
                         children: [
-                          if (snapshot.connectionState !=
-                              ConnectionState.done) ...[
-                            PageSkeleton(
+                          if (_lastCatalog == null &&
+                              snapshot.connectionState !=
+                                  ConnectionState.done) ...[
+                            if (resultsTitle != null) _heading(resultsTitle),
+                            const PageSkeleton(
                               label: 'Loading directory',
-                              layout: browsing
-                                  ? SkeletonLayout.results
-                                  : SkeletonLayout.directory,
+                              layout: SkeletonLayout.results,
+                              showSectionHeadings: false,
                               scrollable: false,
                               padding: EdgeInsets.only(top: 14),
                             ),
-                          ] else if (snapshot.hasError) ...[
+                          ] else if (snapshot.hasError &&
+                              _lastCatalog == null) ...[
                             _message(
                               icon: Icons.cloud_off_rounded,
                               title: 'Could not load the ID directory.',
@@ -731,16 +752,7 @@ class _IdsScreenState extends State<IdsScreen> {
                             if (visible.isEmpty)
                               _noResults(query.isNotEmpty)
                             else ...[
-                              _heading(
-                                query.isNotEmpty
-                                    ? 'Search results'
-                                    : categoryTitle != null
-                                    ? null
-                                    : _filter == 'All'
-                                    ? 'All IDs and documents'
-                                    : _resultsTitle(),
-                                resultCount,
-                              ),
+                              _heading(resultsTitle, resultCount),
                               for (final record in visible)
                                 DiroTarget(
                                   tour:

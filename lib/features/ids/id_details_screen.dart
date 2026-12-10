@@ -101,7 +101,6 @@ class _DetailLoadingSkeleton extends StatelessWidget {
         systemOverlayStyle: AppTheme.darkStatusBar,
         elevation: 0,
         scrolledUnderElevation: 0,
-        toolbarHeight: 48,
       ),
       body: Semantics(
         label: 'Loading details for $title',
@@ -578,8 +577,7 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
                   : guideSection.clamp(0, sections.length - 1))
             : 0,
         child: Scaffold(
-          // Only the back arrow lives here; the name is in the hero below.
-          // The hero's gradient and texture continue behind the back arrow.
+          // The hero's gradient and texture continue behind the toolbar.
           extendBodyBehindAppBar: true,
           appBar: AppBar(
             systemOverlayStyle: AppTheme.darkStatusBar,
@@ -587,15 +585,18 @@ class _IdDetailsScreenState extends State<IdDetailsScreen>
             foregroundColor: Colors.white,
             elevation: 0,
             scrolledUnderElevation: 0,
-            toolbarHeight: 48,
             actions: [
-              IconButton(
-                key: const ValueKey('share-record'),
-                tooltip: 'Share',
-                icon: const Icon(Icons.share_outlined),
-                onPressed: () => _share(record),
+              SizedBox(
+                width: kToolbarHeight,
+                child: Center(
+                  child: IconButton(
+                    key: const ValueKey('share-record'),
+                    tooltip: 'Share',
+                    icon: const Icon(Icons.share_outlined),
+                    onPressed: () => _share(record),
+                  ),
+                ),
               ),
-              const SizedBox(width: 4),
             ],
           ),
           body: Column(
@@ -1771,7 +1772,7 @@ mixin CatalogDetailContent {
             : Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: colors.brightness == Brightness.dark ? 0 : 1,
-        shadowColor: Colors.black.withValues(alpha: .08),
+        shadowColor: AppTheme.cardShadow,
         margin: const EdgeInsets.only(bottom: 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),

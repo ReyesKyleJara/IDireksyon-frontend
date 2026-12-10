@@ -104,7 +104,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tutorial.step, 3);
     expect(find.textContaining('Step 4 of 4'), findsOneWidget);
-    await tester.tap(find.text('View all'));
+    await tester.tap(find.text('Open Directory'));
     await tester.pumpAndSettle();
     expect(tutorial.step, 3);
     expect(

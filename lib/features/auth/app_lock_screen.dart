@@ -27,6 +27,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
   bool _pinEnabled = false;
   bool _showPin = false;
   bool _busy = false;
+  bool _offerRecovery = false;
   String? _message;
 
   @override
@@ -52,12 +53,17 @@ class _AppLockScreenState extends State<AppLockScreen> {
         _biometrics = enabled;
         _pinEnabled = pinEnabled;
         _showPin = !enabled && pinEnabled;
+        if (!enabled && !pinEnabled) {
+          _offerRecovery = true;
+          _message = 'No App Lock method is available.';
+        }
       });
       if (enabled) await _unlock();
     } catch (_) {
       if (mounted) {
         setState(() {
-          _message = 'Could not load App Lock. Sign in with your password.';
+          _offerRecovery = true;
+          _message = 'Could not load App Lock.';
         });
       }
     }
@@ -81,9 +87,11 @@ class _AppLockScreenState extends State<AppLockScreen> {
       } else {
         _pin.clear();
         _message = error;
+        _offerRecovery = true;
       }
     } catch (_) {
-      _message = 'Could not verify your PIN. Sign in with your password.';
+      _message = 'Could not verify your PIN. Try again.';
+      _offerRecovery = true;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -103,16 +111,39 @@ class _AppLockScreenState extends State<AppLockScreen> {
       } else {
         _message = _pinEnabled
             ? 'Biometrics did not unlock the app. Try again or use your PIN.'
-            : 'Biometrics did not unlock the app. Try again or sign in with your password.';
+            : 'Biometrics did not unlock the app. Try again.';
+        if (!_pinEnabled) _offerRecovery = true;
       }
     } catch (_) {
-      _message = 'Could not unlock IDireksyon. Try again or use your password.';
+      _message = _pinEnabled
+          ? 'Could not unlock IDireksyon. Try again or use your PIN.'
+          : 'Could not unlock IDireksyon. Try again.';
+      if (!_pinEnabled) _offerRecovery = true;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _usePassword() async {
+  Future<void> _recoverAccess() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out to recover access?'),
+        content: const Text('You’ll need to sign in again to use IDireksyon.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _busy) return;
     setState(() {
       _busy = true;
       _message = null;
@@ -229,10 +260,11 @@ class _AppLockScreenState extends State<AppLockScreen> {
                                 _showPin ? 'Use biometrics' : 'Use App PIN',
                               ),
                             ),
-                          TextButton(
-                            onPressed: _busy ? null : _usePassword,
-                            child: const Text('Sign in with password'),
-                          ),
+                          if (_offerRecovery)
+                            TextButton(
+                              onPressed: _busy ? null : _recoverAccess,
+                              child: const Text('Recover access'),
+                            ),
                         ],
                       ),
                     ),

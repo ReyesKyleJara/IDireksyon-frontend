@@ -49,18 +49,25 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        home: IdDetailsScreen(
-          idName: record.name,
-          governmentId: record.id,
-          loadDetail: (_) async => record,
-          shareRecord: (text, subject) async => shared.add((text, subject)),
-        ),
+        home: const Scaffold(),
+        initialRoute: '/details',
+        routes: {
+          '/details': (_) => IdDetailsScreen(
+            idName: record.name,
+            governmentId: record.id,
+            loadDetail: (_) async => record,
+            shareRecord: (text, subject) async => shared.add((text, subject)),
+          ),
+        },
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Share'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('share-record')));
+    final share = find.byTooltip('Share');
+    final back = tester.getCenter(find.byTooltip('Back'));
+    final toolbar = tester.getRect(find.byType(AppBar));
+    expect(toolbar.right - tester.getCenter(share).dx, back.dx - toolbar.left);
+    await tester.tap(share);
     await tester.pump();
 
     expect(shared, hasLength(1));

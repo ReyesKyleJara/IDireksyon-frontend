@@ -15,6 +15,7 @@ class ApiService {
   static final ValueNotifier<int> offlineCatalogRevision = ValueNotifier(0);
   static Future<void>? _directoryRefresh;
   static DateTime? _lastAttempt;
+  static final _pendingReads = <String, Future<dynamic>>{};
 
   /// Keep a complete snapshot in the background without repeating expensive
   /// downloads on every screen build. Failures leave the last copy untouched.
@@ -52,31 +53,41 @@ class ApiService {
     http.Client? client,
     bool allowOffline = true,
   }) async {
-    final activeClient = client ?? http.Client();
     try {
-      final response = await activeClient
-          .get(
-            Uri.parse('$baseUrl/$path'),
-            headers: {'Accept': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) {
-        throw Exception('Unable to load Government ID information.');
-      }
-      final body = jsonDecode(utf8.decode(response.bodyBytes));
-      if (body is! Map<String, dynamic> || !body.containsKey('data')) {
-        throw const FormatException('Invalid Government ID response');
-      }
-      return body['data'];
+      if (client != null) return await _read(path, client);
+      return await _pendingReads.putIfAbsent(path, () async {
+        final activeClient = http.Client();
+        try {
+          return await _read(path, activeClient);
+        } finally {
+          activeClient.close();
+          _pendingReads.remove(path);
+        }
+      });
     } on http.ClientException {
       if (!allowOffline) rethrow;
       return _offline(path);
     } on TimeoutException {
       if (!allowOffline) rethrow;
       return _offline(path);
-    } finally {
-      if (client == null) activeClient.close();
     }
+  }
+
+  static Future<dynamic> _read(String path, http.Client activeClient) async {
+    final response = await activeClient
+        .get(
+          Uri.parse('$baseUrl/$path'),
+          headers: {'Accept': 'application/json'},
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw Exception('Unable to load Government ID information.');
+    }
+    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    if (body is! Map<String, dynamic> || !body.containsKey('data')) {
+      throw const FormatException('Invalid Government ID response');
+    }
+    return body['data'];
   }
 
   static Future<dynamic> _offline(String path) async {

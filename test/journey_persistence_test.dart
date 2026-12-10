@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:idireksyon_frontend/core/auth/auth_service.dart';
 import 'package:idireksyon_frontend/features/shell/resident_app_shell.dart';
 import 'package:idireksyon_frontend/features/roadmap/suggested_roadmap_screen.dart';
+import 'package:idireksyon_frontend/services/offline_store.dart';
 
 import 'fixtures/roadmap_auth.dart';
 
@@ -45,6 +47,7 @@ void main() {
   late bool failLoad;
   Completer<void>? completionGate;
   Completer<void>? reloadGate;
+  Completer<void>? requirementsGate;
   setUp(() {
     previous = AuthService.instance;
     completed = {};
@@ -54,6 +57,7 @@ void main() {
     failLoad = false;
     completionGate = null;
     reloadGate = null;
+    requirementsGate = null;
   });
   tearDown(() {
     AuthService.instance.dispose();
@@ -99,6 +103,7 @@ void main() {
             : http.Response(jsonEncode({'data': savedJourney(completed)}), 201);
       }
       if (request.url.path.endsWith('/refresh')) {
+        if (requirementsGate != null) await requirementsGate!.future;
         return http.Response(
           jsonEncode({'data': savedJourney(completed)}),
           200,
@@ -158,10 +163,28 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('shows cached progress while the server list is loading', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    AuthService.instance = account()..user = {'id': 7};
+    await OfflineStore.saveJourneys(AuthService.instance.offlineAccount!, [
+      savedJourney({'document:1'}),
+    ]);
+    reloadGate = Completer<void>();
+    await open(tester);
+    expect(find.text('33%'), findsOneWidget);
+
+    reloadGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('0%'), findsOneWidget);
+  });
+
   testWidgets(
     'opening Journey refreshes active requirements without changing progress',
     (tester) async {
       completed.add('document:1');
+      requirementsGate = Completer<void>();
       AuthService.instance = account();
       await open(tester);
       expect(
@@ -169,6 +192,8 @@ void main() {
         hasLength(1),
       );
       expect(find.text('33%'), findsOneWidget);
+      requirementsGate!.complete();
+      await tester.pumpAndSettle();
       expect(completed, {'document:1'});
     },
   );

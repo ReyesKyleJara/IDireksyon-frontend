@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,13 +37,14 @@ class OfflineStore {
     final value = (await SharedPreferences.getInstance()).getString(
       _catalogKey,
     );
-    return _decode(value);
+    return value == null ? null : compute(_decode, value);
   }
 
   static Future<void> saveCatalog(Map<String, dynamic> snapshot) async {
+    final encoded = await compute(jsonEncode, snapshot);
     if (!await (await SharedPreferences.getInstance()).setString(
       _catalogKey,
-      jsonEncode(snapshot),
+      encoded,
     )) {
       throw StateError('Could not save offline directory.');
     }

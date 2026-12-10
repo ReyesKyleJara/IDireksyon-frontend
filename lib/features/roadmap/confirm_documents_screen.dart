@@ -41,6 +41,8 @@ class ConfirmDocumentsScreen extends StatefulWidget {
 class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
   List<({String type, int id, String name, String? imageUrl})> _owned = [];
   bool _loading = true;
+  bool _hasLoaded = false;
+  String? _loadedSession;
   String? _error;
   int _generation = 0;
 
@@ -62,7 +64,10 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      _owned = [];
+      if (_loadedSession != session) {
+        _owned = [];
+        _hasLoaded = false;
+      }
     });
     try {
       final data = await AuthService.instance.getInventory();
@@ -104,6 +109,8 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
           session == AuthService.instance.token) {
         setState(() {
           _owned = owned;
+          _loadedSession = session;
+          _hasLoaded = true;
           _loading = false;
         });
         if (missingImageFields.isNotEmpty) {
@@ -200,58 +207,68 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        RoadmapCard(
-          child: items.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(
-                    'No saved items.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colors.onSurfaceVariant,
+        if (_loading && !_hasLoaded)
+          const PageSkeleton(
+            label: 'Loading saved records',
+            layout: SkeletonLayout.results,
+            showSectionHeadings: false,
+            scrollable: false,
+            padding: EdgeInsets.zero,
+          )
+        else
+          RoadmapCard(
+            elevation: 1,
+            child: items.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      'No saved items.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                )
-              : Column(
-                  children: [
-                    for (final (index, item) in items.indexed) ...[
-                      if (index > 0)
-                        Divider(
-                          height: 1,
-                          color: colors.outlineVariant.withValues(alpha: .35),
-                        ),
-                      Padding(
-                        key: ValueKey((item.type, item.id)),
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            CatalogImage(
-                              url: item.imageUrl,
-                              size: 36,
-                              radius: 10,
-                              fallback: RoadmapRecordIcon(
-                                document: type == 'document',
+                  )
+                : Column(
+                    children: [
+                      for (final (index, item) in items.indexed) ...[
+                        if (index > 0)
+                          Divider(
+                            height: 1,
+                            color: colors.outlineVariant.withValues(alpha: .35),
+                          ),
+                        Padding(
+                          key: ValueKey((item.type, item.id)),
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              CatalogImage(
+                                url: item.imageUrl,
                                 size: 36,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                item.name,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w600,
+                                radius: 10,
+                                fallback: RoadmapRecordIcon(
+                                  document: type == 'document',
+                                  size: 36,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  item.name,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    height: 1.3,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
-                ),
-        ),
+                  ),
+          ),
       ],
     );
   }
@@ -268,7 +285,6 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 48,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -315,13 +331,6 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    if (_loading)
-                      const PageSkeleton(
-                        label: 'Loading saved IDs & Docs',
-                        layout: SkeletonLayout.confirmation,
-                        scrollable: false,
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                      ),
                     if (_error != null) ...[
                       Text(_error!, textAlign: TextAlign.center),
                       TextButton(
@@ -329,7 +338,7 @@ class _ConfirmDocumentsScreenState extends State<ConfirmDocumentsScreen> {
                         child: const Text('Retry My IDs & Docs'),
                       ),
                     ],
-                    if (!_loading && _error == null) ...[
+                    if (_loading || _hasLoaded || _error == null) ...[
                       _section('Owned IDs', 'government_id'),
                       const SizedBox(height: 16),
                       _section('Owned Documents', 'document'),

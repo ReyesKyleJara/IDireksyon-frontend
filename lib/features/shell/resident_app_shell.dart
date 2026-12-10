@@ -1,5 +1,6 @@
 import '../../core/widgets/app_error_dialog.dart';
 import '../../core/widgets/page_skeleton.dart';
+import '../../core/widgets/page_header.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_motion.dart';
+import '../../core/widgets/journey_flag_icon.dart';
 import '../../core/auth/auth_service.dart';
 
 import '../home/home_screen.dart';
@@ -22,6 +24,7 @@ import '../profile/profile_screen.dart';
 import '../../services/offline_store.dart';
 import '../../services/api_service.dart';
 import '../../services/journey_reminder_service.dart';
+import '../../services/journey_notifications.dart';
 import '../tutorial/diro_tour.dart';
 import '../tutorial/tutorial_spotlight.dart';
 import '../tutorial/tutorial_card.dart';
@@ -58,12 +61,14 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   String? _session;
   late int _preparationRevision;
   late IdJourney? _selectedJourney = widget.initialJourney;
+  late bool _journeyDetailOpen = widget.initialJourney != null;
   bool _loading = false;
   String? _loadError;
   DateTime? _offlineUpdated;
   bool _syncConflict = false;
   int _generation = 0;
   final List<int> _tabRefreshVersions = List.filled(4, 0);
+  final _tabScrollControllers = List.generate(4, (_) => ScrollController());
   Timer? _offlineRetry;
   bool _foreground = true;
   HomeTutorial? _tutorial;
@@ -72,6 +77,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   final _offeredTutorials = <int>{};
   bool _offeringTutorial = false;
   bool _promptScheduled = false;
+  bool _openingReminder = false;
 
   @override
   void initState() {
@@ -82,6 +88,9 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     _diroTour.addListener(_diroChanged);
     _initTutorial();
     WidgetsBinding.instance.addObserver(this);
+    JourneyReminderService.instance.openedReminder.addListener(
+      _notificationTapped,
+    );
     _syncDirectory();
     _offlineRetry = Timer.periodic(const Duration(minutes: 5), (_) {
       if (!_foreground) return;
@@ -91,6 +100,7 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       }
     });
     if (_session != null) {
+      _notificationTapped();
       unawaited(_syncPhoneReminders());
       _restore(refreshRequirements: _currentIndex == 1);
     }
@@ -103,6 +113,9 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         !JourneyReminderService.instance.supported) {
       return;
     }
+    unawaited(
+      JourneyReminderService.instance.initialize().catchError((Object _) {}),
+    );
     try {
       final reminders = await _auth.journeyReminders();
       if (!mounted || _auth.token != session) return;
@@ -115,8 +128,143 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     }
   }
 
+  void _notificationTapped() {
+    final alert = JourneyReminderService.instance.openedReminder;
+    if (alert.value == null || _openingReminder) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final reminderId = alert.value;
+      if (!mounted ||
+          reminderId == null ||
+          _openingReminder ||
+          _auth.offlineAccount == null) {
+        return;
+      }
+      alert.value = null;
+      unawaited(_openReminder(reminderId: reminderId));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  // Notification payloads identify an alert. Its destination must come from
+  // the currently signed-in account's saved data.
+  Future<void> _openReminder({String? entryKey, int? reminderId}) async {
+    final account = _auth.offlineAccount;
+    final session = _auth.token;
+    if (account == null || _openingReminder) return;
+    _openingReminder = true;
+    bool isCurrent() =>
+        mounted && _auth.token == session && _auth.offlineAccount == account;
+
+    Future<MapEntry<String, dynamic>?> lookup() async {
+      final entries = await JourneyNotifications.reminders(account);
+      if (entryKey != null) {
+        final value = entries[entryKey];
+        return value == null ? null : MapEntry(entryKey, value);
+      }
+      final matches =
+          entries.entries
+              .where(
+                (entry) =>
+                    entry.value['id'] == reminderId &&
+                    entry.value['notified'] == true,
+              )
+              .toList()
+            ..sort(
+              (a, b) => (b.value['remind_at'] as String).compareTo(
+                a.value['remind_at'] as String,
+              ),
+            );
+      return matches.firstOrNull;
+    }
+
+    try {
+      var entry = await lookup();
+      if (!isCurrent()) return;
+      if (entry?.value['journey_id'] == null ||
+          entry?.value['step_identity'] == null) {
+        await _auth.journeyReminders();
+        if (!isCurrent()) return;
+        entry = await lookup();
+      }
+      if (!mounted || !isCurrent()) return;
+      final journeyId = entry?.value['journey_id'];
+      final identity = entry?.value['step_identity'];
+      if (journeyId is! int || identity is! String) {
+        showAppError(
+          context,
+          'The Journey step for this reminder is no longer available.',
+        );
+        return;
+      }
+      var journey = _journeys.where((row) => row.id == journeyId).firstOrNull;
+      if (journey == null) {
+        await _restore();
+        if (!mounted || !isCurrent()) return;
+        journey = _journeys.where((row) => row.id == journeyId).firstOrNull;
+      }
+      if (journey != null) {
+        for (final step in journey.confirmedPlan?.steps ?? const []) {
+          final prefix = '${step.identity}:guide:';
+          if (!identity.startsWith(prefix)) continue;
+          final guideId = int.tryParse(identity.substring(prefix.length));
+          final savedGuide = (step.journeyPath['guide'] as List? ?? const [])
+              .whereType<Map>()
+              .toList();
+          final guide = savedGuide.isEmpty ? step.applicationSteps : savedGuide;
+          if (guideId == null || !guide.any((row) => row['id'] == guideId)) {
+            continue;
+          }
+          if (reminderId != null && entry != null) {
+            unawaited(
+              JourneyNotifications.markRemindersRead(
+                account,
+                entryKey: entry.key,
+              ).catchError((Object _) {}),
+            );
+          }
+          final target = journey;
+          await openSavedJourneyStep(
+            context,
+            journey: target,
+            step: step,
+            guideId: guideId,
+            isOffline: () => _offlineUpdated != null,
+            onSaved: (saved) {
+              if (!isCurrent()) return;
+              setState(() => target.applyCompletion(saved));
+              unawaited(_restore());
+            },
+          );
+          return;
+        }
+      }
+      if (mounted) {
+        showAppError(
+          context,
+          'The Journey step for this reminder is no longer available.',
+        );
+      }
+    } on Object {
+      if (mounted && isCurrent()) {
+        showAppError(
+          context,
+          'Could not open this Journey step. Please try again.',
+        );
+      }
+    } finally {
+      _openingReminder = false;
+      if (mounted) _notificationTapped();
+    }
+  }
+
   @override
   void dispose() {
+    for (final controller in _tabScrollControllers) {
+      controller.dispose();
+    }
+    JourneyReminderService.instance.openedReminder.removeListener(
+      _notificationTapped,
+    );
     _diroTour.removeListener(_diroChanged);
     _diroTour.dispose();
     _auth.removeListener(_sessionChanged);
@@ -145,11 +293,13 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     setState(() {
       _journeys.clear();
       _selectedJourney = null;
+      _journeyDetailOpen = false;
       _loadError = null;
       _offlineUpdated = null;
       _loading = false;
     });
     if (_session != null) {
+      _notificationTapped();
       unawaited(_syncPhoneReminders());
       _restore(refreshRequirements: _currentIndex == 1);
     }
@@ -306,46 +456,49 @@ class _ResidentAppShellState extends State<ResidentAppShell>
   Future<void> _restore({bool refreshRequirements = false}) async {
     if (_auth.token == null) return;
     final generation = ++_generation;
+    final session = _auth.token;
+    final account = _auth.offlineAccount;
+    bool isCurrent() =>
+        mounted &&
+        generation == _generation &&
+        _auth.token == session &&
+        _auth.offlineAccount == account;
+
     setState(() {
       _loading = true;
       _loadError = null;
     });
     try {
+      if (_journeys.isEmpty && account != null) {
+        try {
+          final cached = await OfflineStore.journeys(account);
+          if (!isCurrent()) return;
+          final rows = cached?['rows'];
+          final updated = DateTime.tryParse('${cached?['updated']}')?.toLocal();
+          if (updated != null && rows is List && rows.isNotEmpty) {
+            _applyJourneyRows(
+              rows.whereType<Map>().map(Map<String, dynamic>.from).toList(),
+              offlineUpdated: updated,
+              reportUnreadable: false,
+            );
+          }
+        } on Object {
+          // A cache read failure should not cancel the online load.
+        }
+      }
+      if (!isCurrent()) return;
       List<Map<String, dynamic>> rows;
       DateTime? offlineUpdated;
       var syncConflict = false;
       try {
         rows = await _auth.getJourneys();
-        if (refreshRequirements) {
-          final session = _auth.token;
-          final updated = <Map<String, dynamic>>[];
-          for (final row in rows) {
-            if (!mounted ||
-                generation != _generation ||
-                _auth.token != session) {
-              return;
-            }
-            IdJourney journey;
-            try {
-              journey = IdJourney.fromJson(row);
-            } on FormatException {
-              updated.add(row);
-              continue;
-            }
-            updated.add(
-              journey.id != null && !journey.isCompleted
-                  ? await _auth.refreshJourney(journey.id!)
-                  : row,
-            );
-          }
-          rows = updated;
-        }
       } on AuthException catch (error) {
+        if (!isCurrent()) return;
         if ((!error.connectionFailure && !error.pendingSyncConflict) ||
-            _auth.offlineAccount == null) {
+            account == null) {
           rethrow;
         }
-        final cached = await OfflineStore.journeys(_auth.offlineAccount!);
+        final cached = await OfflineStore.journeys(account);
         final list = cached?['rows'];
         if (list is! List || list.any((row) => row is! Map)) rethrow;
         rows = list
@@ -355,64 +508,55 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         if (offlineUpdated == null) rethrow;
         syncConflict = error.pendingSyncConflict;
       }
-      final saved = <IdJourney>[];
-      var unreadable = 0;
-      // One unreadable Roadmap must not hide the resident's other Roadmaps.
-      for (final row in rows) {
-        try {
-          saved.add(IdJourney.fromJson(row));
-        } on FormatException {
-          unreadable++;
-        }
-      }
-      if (!mounted || generation != _generation) return;
-      final account = _auth.offlineAccount;
-      final session = _auth.token;
-      if (offlineUpdated == null &&
-          unreadable == 0 &&
-          account != null &&
-          session != null) {
+      if (!isCurrent()) return;
+      final completeSnapshot = _applyJourneyRows(
+        rows,
+        offlineUpdated: offlineUpdated,
+        syncConflict: syncConflict,
+      );
+      if (offlineUpdated != null || !isCurrent()) return;
+      void cacheRows() {
+        if (account == null || !completeSnapshot) return;
         unawaited(
           OfflineStore.saveJourneys(
             account,
             rows,
-            isCurrent: () =>
-                mounted &&
-                generation == _generation &&
-                _auth.token == session &&
-                _auth.offlineAccount == account,
+            isCurrent: isCurrent,
           ).catchError((Object _) {}),
         );
       }
-      if (unreadable > 0) {
-        showAppError(
-          context,
-          'A saved ID Journey could not be loaded. Please try again.',
-        );
+
+      cacheRows();
+
+      var refreshed = false;
+      if (refreshRequirements) {
+        // Show saved progress first. A failed requirements refresh leaves
+        // that Journey's last saved plan available.
+        rows = List.of(rows);
+        for (var i = 0; i < rows.length; i++) {
+          if (!isCurrent()) return;
+          try {
+            final journey = IdJourney.fromJson(rows[i]);
+            if (journey.id == null || journey.isCompleted) continue;
+            final row = await _auth.refreshJourney(journey.id!);
+            if (!isCurrent()) return;
+            IdJourney.fromJson(row);
+            rows[i] = row;
+            refreshed = true;
+          } on FormatException {
+            continue;
+          } on AuthException catch (error) {
+            if (error.connectionFailure || error.httpStatus == 401) break;
+          }
+        }
       }
-      final existing = {
-        for (final item in _journeys)
-          if (item.id != null) item.id!: item,
-      };
-      setState(() {
-        final legacy = _journeys.where((item) => item.id == null).toList();
-        _journeys
-          ..clear()
-          ..addAll(legacy)
-          ..addAll(
-            saved.map((item) {
-              final previous = existing[item.id];
-              if (previous == null) return item;
-              previous.applyCompletion(item);
-              return previous;
-            }),
-          );
-        _loading = false;
-        _offlineUpdated = offlineUpdated;
-        _syncConflict = syncConflict;
-      });
+      if (!isCurrent()) return;
+      if (refreshed) {
+        _applyJourneyRows(rows, reportUnreadable: false);
+        cacheRows();
+      }
     } on Object catch (error) {
-      if (!mounted || generation != _generation) return;
+      if (!mounted || !isCurrent()) return;
       setState(() {
         _loading = false;
         _loadError = error is AuthException
@@ -423,6 +567,52 @@ class _ResidentAppShellState extends State<ResidentAppShell>
         showAppError(context, _loadError!);
       }
     }
+  }
+
+  bool _applyJourneyRows(
+    List<Map<String, dynamic>> rows, {
+    DateTime? offlineUpdated,
+    bool syncConflict = false,
+    bool reportUnreadable = true,
+  }) {
+    final saved = <IdJourney>[];
+    var unreadable = 0;
+    // One unreadable Roadmap must not hide the resident's other Roadmaps.
+    for (final row in rows) {
+      try {
+        saved.add(IdJourney.fromJson(row));
+      } on FormatException {
+        unreadable++;
+      }
+    }
+    if (reportUnreadable && unreadable > 0) {
+      showAppError(
+        context,
+        'A saved ID Journey could not be loaded. Please try again.',
+      );
+    }
+    final existing = {
+      for (final item in _journeys)
+        if (item.id != null) item.id!: item,
+    };
+    setState(() {
+      final legacy = _journeys.where((item) => item.id == null).toList();
+      _journeys
+        ..clear()
+        ..addAll(legacy)
+        ..addAll(
+          saved.map((item) {
+            final previous = existing[item.id];
+            if (previous == null) return item;
+            previous.applyCompletion(item);
+            return previous;
+          }),
+        );
+      _loading = false;
+      _offlineUpdated = offlineUpdated;
+      _syncConflict = syncConflict;
+    });
+    return unreadable == 0;
   }
 
   Future<void> _reviewSyncIssue() async {
@@ -554,50 +744,25 @@ class _ResidentAppShellState extends State<ResidentAppShell>
 
   List<Widget> get _pages => [
     HomeScreen(
+      refreshVersion: _tabRefreshVersions[0],
       tutorial: _tutorial,
       journeys: _journeys,
+      onOpenReminder: (key) => _openReminder(entryKey: key),
       onOpenJourney: (journey) {
         setState(() {
           journey.minimized = false;
           _selectedJourney = journey;
+          _journeyDetailOpen = true;
+          _tabRefreshVersions[1]++;
         });
         _changeTab(1);
       },
-      onOpenDirectory: () => _changeTab(2),
       onOpenJourneys: _journeys.any((j) => !j.isCompleted)
           ? () => _changeTab(1)
           : null,
     ),
-    _diroTour.active &&
-            [
-              'journey',
-              'build',
-              'documents',
-              'suggested',
-              'active',
-              'remove',
-            ].contains(_diroTour.current?.area)
-        ? RoadmapScreen(diroTour: _diroTour)
-        : _journeys.isNotEmpty
-        ? ActiveJourneyScreen(
-            key: ObjectKey(_selectedJourney ?? _session),
-            journeys: _journeys,
-            initialJourney: _selectedJourney,
-            offlineUpdated: _offlineUpdated,
-            onReviewSync: _syncConflict ? _reviewSyncIssue : null,
-            tutorial: _journeyTutorial,
-            onJourneyChanged: () {
-              _generation++; // An older list response must not overwrite a saved completion.
-              setState(() => _loading = false);
-              if (_session != null) unawaited(_restore());
-            },
-          )
-        : RoadmapScreen(
-            onOpenDirectory: () => _changeTab(2),
-            offlineUpdated: _offlineUpdated,
-            tutorial: _journeyTutorial,
-          ),
-    IdsScreen(diroTour: _diroTour),
+    _journeyTab(),
+    IdsScreen(diroTour: _diroTour, refreshVersion: _tabRefreshVersions[2]),
     ProfileScreen(
       onRestartTutorial: _tutorial == null ? null : _restartTutorial,
       diroTour: _diroTour,
@@ -616,18 +781,128 @@ class _ResidentAppShellState extends State<ResidentAppShell>
     ),
   ];
 
+  Widget _journeyTab() {
+    if (_diroTour.active &&
+        [
+          'journey',
+          'build',
+          'documents',
+          'suggested',
+          'active',
+          'remove',
+        ].contains(_diroTour.current?.area)) {
+      return RoadmapScreen(diroTour: _diroTour);
+    }
+    // Keep loading and error states inside the tab so switching to Journey
+    // does not remount the tab animations or discard the other tabs' state.
+    if (!_diroTour.active && _journeys.isEmpty) {
+      if (_loading) {
+        return const SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.pageGutter,
+                  AppTheme.pageTop,
+                  AppTheme.pageGutter,
+                  0,
+                ),
+                child: PageHeader('My Journey'),
+              ),
+              Expanded(
+                child: PageSkeleton(
+                  label: 'Loading ID journey',
+                  layout: SkeletonLayout.roadmapLanding,
+                  showSectionHeadings: false,
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 24),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      if (_loadError case final error?) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(error),
+                TextButton(onPressed: _restore, child: const Text('Try again')),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+    if (_journeys.isNotEmpty) {
+      return ActiveJourneyScreen(
+        key: ObjectKey(_selectedJourney ?? _session),
+        journeys: _journeys,
+        initialJourney: _selectedJourney,
+        offlineUpdated: _offlineUpdated,
+        onReviewSync: _syncConflict ? _reviewSyncIssue : null,
+        tutorial: _journeyTutorial,
+        handleDetailBack: _currentIndex == 1,
+        onDetailVisibilityChanged: (open) {
+          if (_journeyDetailOpen == open) return;
+          setState(() => _journeyDetailOpen = open);
+        },
+        onJourneyChanged: () {
+          _generation++; // An older list response must not overwrite a saved completion.
+          setState(() => _loading = false);
+          if (_session != null) unawaited(_restore());
+        },
+      );
+    }
+    return RoadmapScreen(
+      onOpenDirectory: () => _changeTab(2),
+      offlineUpdated: _offlineUpdated,
+      tutorial: _journeyTutorial,
+    );
+  }
+
+  void _scrollTabToTop(int index) {
+    final reducedMotion = AppMotion.reduced(context);
+    for (final position in _tabScrollControllers[index].positions) {
+      if (!position.hasContentDimensions ||
+          position.pixels == position.minScrollExtent) {
+        continue;
+      }
+      if (reducedMotion) {
+        position.jumpTo(position.minScrollExtent);
+      } else {
+        unawaited(
+          position.animateTo(
+            position.minScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+    }
+  }
+
+  void _refreshTab(int index) {
+    if (index == 0 || index == 2) {
+      setState(() => _tabRefreshVersions[index]++);
+    }
+    if (_session == null) return;
+    if (index == 0 || index == 1) {
+      unawaited(_restore(refreshRequirements: index == 1));
+    }
+    if (index == 0 || index == 3) unawaited(_auth.refreshProfile());
+  }
+
   void _changeTab(int index) {
     if (_tutorial?.active == true) return;
     if (_diroTour.active) return;
     if (_currentIndex == index) {
       FocusManager.instance.primaryFocus?.unfocus();
-      setState(() => _tabRefreshVersions[index]++);
-      if ((index == 0 || index == 1) && _session != null) {
-        unawaited(_restore(refreshRequirements: index == 1));
-      }
-      if ((index == 0 || index == 3) && _session != null) {
-        unawaited(_auth.refreshProfile());
-      }
+      _scrollTabToTop(index);
+      _refreshTab(index);
       return;
     }
 
@@ -654,82 +929,61 @@ class _ResidentAppShellState extends State<ResidentAppShell>
       });
     }
     return Scaffold(
-      body:
-          !_diroTour.active &&
-              _currentIndex == 1 &&
-              _loading &&
-              _journeys.isEmpty
-          ? const SafeArea(
-              child: PageSkeleton(
-                label: 'Loading ID journey',
-                layout: SkeletonLayout.roadmapLanding,
-                padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
-              ),
-            )
-          : !_diroTour.active &&
-                _currentIndex == 1 &&
-                _loadError != null &&
-                _journeys.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_loadError!),
-                    TextButton(
-                      onPressed: _restore,
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : IndexedStack(
-              key: ValueKey(_session),
-              index: _currentIndex,
-              children: [
-                for (final (i, page) in _pages.indexed)
-                  MotionTab(
-                    key: ValueKey((i, _tabRefreshVersions[i])),
-                    active: i == _currentIndex,
-                    child: page,
-                  ),
-              ],
-            ),
-      bottomNavigationBar: Stack(
+      body: IndexedStack(
+        key: ValueKey(_session),
+        index: _currentIndex,
         children: [
-          _ResidentBottomBar(
-            currentIndex: _currentIndex,
-            onTap: _changeTab,
-            diroTour: _diroTour,
-          ),
-          if (_tutorial?.active == true ||
-              (_diroTour.active && _diroTour.current?.area != 'shell'))
-            const Positioned.fill(
-              child: ColoredBox(color: TutorialSpotlight.dimColor),
+          for (final (i, page) in _pages.indexed)
+            MotionTab(
+              key: ValueKey(i),
+              active: i == _currentIndex,
+              child: PrimaryScrollController(
+                key: ValueKey(i == 1 ? _tabRefreshVersions[i] : 0),
+                controller: _tabScrollControllers[i],
+                automaticallyInheritForPlatforms: const {
+                  ...TargetPlatform.values,
+                },
+                child: page,
+              ),
             ),
         ],
       ),
+      bottomNavigationBar:
+          _currentIndex == 1 && _journeyDetailOpen && _journeys.isNotEmpty
+          ? null
+          : Stack(
+              children: [
+                ResidentBottomBar(
+                  currentIndex: _currentIndex,
+                  onTap: _changeTab,
+                  diroTour: _diroTour,
+                ),
+                if (_tutorial?.active == true ||
+                    (_diroTour.active && _diroTour.current?.area != 'shell'))
+                  const Positioned.fill(
+                    child: ColoredBox(color: TutorialSpotlight.dimColor),
+                  ),
+              ],
+            ),
     );
   }
 }
 
-class _ResidentBottomBar extends StatelessWidget {
-  const _ResidentBottomBar({
+class ResidentBottomBar extends StatelessWidget {
+  const ResidentBottomBar({
+    super.key,
     required this.currentIndex,
-    required this.onTap,
+    this.onTap,
     this.diroTour,
   });
   final DiroTour? diroTour;
 
   final int currentIndex;
-  final ValueChanged<int> onTap;
+  final ValueChanged<int>? onTap;
 
   static const Color primaryBlue = Color(0xFF1E3A8A);
-  static const Color accentGold = Color(0xFF1E3A8A);
 
-  static const List<_NavItemData> items = [
+  static const List<_NavItemData> _items = [
     _NavItemData(label: 'Home', icon: _NavIcon.home),
     _NavItemData(label: 'Journey', icon: _NavIcon.roadmap),
     _NavItemData(label: 'Directory', icon: _NavIcon.directory),
@@ -738,6 +992,7 @@ class _ResidentBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selectTab = onTap;
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = colorScheme.brightness == Brightness.dark;
 
@@ -768,13 +1023,7 @@ class _ResidentBottomBar extends StatelessWidget {
           height: 76,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              const indicatorWidth = 32.0;
-              const indicatorHeight = 4.0;
-
-              final tabWidth = constraints.maxWidth / items.length;
-
-              final indicatorLeft =
-                  tabWidth * currentIndex + (tabWidth - indicatorWidth) / 2;
+              final tabWidth = constraints.maxWidth / _items.length;
 
               return Stack(
                 clipBehavior: Clip.none,
@@ -784,7 +1033,7 @@ class _ResidentBottomBar extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (var index = 0; index < items.length; index++)
+                        for (var index = 0; index < _items.length; index++)
                           Expanded(
                             child: DiroTarget(
                               tour: diroTour,
@@ -795,11 +1044,13 @@ class _ResidentBottomBar extends StatelessWidget {
                                 _ => 'homeNav',
                               },
                               child: _BottomBarItem(
-                                item: items[index],
+                                item: _items[index],
                                 selected: currentIndex == index,
                                 activeColor: activeColor,
                                 inactiveColor: inactiveColor,
-                                onTap: () => onTap(index),
+                                onTap: selectTab == null
+                                    ? null
+                                    : () => selectTab(index),
                               ),
                             ),
                           ),
@@ -807,35 +1058,140 @@ class _ResidentBottomBar extends StatelessWidget {
                     ),
                   ),
 
-                  // One shared indicator gliding between tabs.
-                  AnimatedPositioned(
-                    duration: const Duration(milliseconds: 350),
-                    curve: Curves.easeInOutCubic,
-                    left: indicatorLeft,
-                    top: 0,
-                    width: indicatorWidth,
-                    height: indicatorHeight,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: accentGold,
-                          borderRadius: const BorderRadius.vertical(
-                            bottom: Radius.circular(6),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accentGold.withValues(alpha: 0.18),
-                              blurRadius: 5,
-                              offset: const Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  _ActiveTabIndicator(
+                    index: currentIndex,
+                    tabWidth: tabWidth,
+                    color: activeColor,
                   ),
                 ],
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveTabIndicator extends StatefulWidget {
+  const _ActiveTabIndicator({
+    required this.index,
+    required this.tabWidth,
+    required this.color,
+  });
+
+  final int index;
+  final double tabWidth;
+  final Color color;
+
+  @override
+  State<_ActiveTabIndicator> createState() => _ActiveTabIndicatorState();
+}
+
+class _ActiveTabIndicatorState extends State<_ActiveTabIndicator>
+    with SingleTickerProviderStateMixin {
+  static const _slideDuration = Duration(milliseconds: 800);
+  static const _bounceDistance = 10.0;
+  static const _indicatorWidth = 32.0;
+
+  late final _slide = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: _slideDuration,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  late Animatable<double> _position = Tween(
+    begin: widget.index.toDouble(),
+    end: widget.index.toDouble(),
+  );
+
+  double get _displayedIndex => _position.transform(_slide.value);
+
+  Animatable<double> _slidePath(double from, double to) {
+    final tabWidth = widget.tabWidth;
+    final edgeRoom = (tabWidth - _indicatorWidth) / 2;
+    final distance = to - from;
+    if (_bounceDistance <= 0 || edgeRoom <= 0 || distance == 0) {
+      return Tween(
+        begin: from,
+        end: to,
+      ).chain(CurveTween(curve: Curves.easeInOutCubic));
+    }
+
+    // Keep the bounce inside the bar and small when retargeting mid-slide.
+    final bounce = (_bounceDistance.clamp(0.0, edgeRoom) / tabWidth).clamp(
+      0.0,
+      distance.abs() * .2,
+    );
+    final overshoot = to + distance.sign * bounce;
+    return TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: from,
+          end: overshoot,
+        ).chain(CurveTween(curve: Curves.easeInOutCubic)),
+        weight: 72,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: overshoot,
+          end: to,
+        ).chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 28,
+      ),
+    ]);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ActiveTabIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    // A quick second tap continues from the line's visible position.
+    _position = _slidePath(_displayedIndex, widget.index.toDouble());
+    if (AppMotion.reduced(context)) {
+      _slide.value = 1;
+    } else {
+      _slide.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reducedMotion = AppMotion.reduced(context);
+    return AnimatedBuilder(
+      animation: _slide,
+      builder: (context, child) {
+        final index = reducedMotion ? widget.index.toDouble() : _displayedIndex;
+        return Positioned(
+          left:
+              widget.tabWidth * index + (widget.tabWidth - _indicatorWidth) / 2,
+          top: 0,
+          width: _indicatorWidth,
+          height: 4,
+          child: child!,
+        );
+      },
+      child: IgnorePointer(
+        key: const ValueKey('resident-active-tab-indicator'),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: widget.color,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(6),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: widget.color.withValues(alpha: .18),
+                blurRadius: 5,
+                offset: const Offset(0, 1),
+              ),
+            ],
           ),
         ),
       ),
@@ -856,16 +1212,17 @@ class _BottomBarItem extends StatelessWidget {
   final bool selected;
   final Color activeColor;
   final Color inactiveColor;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
       label: item.label,
       child: MouseRegion(
-        cursor: SystemMouseCursors.click,
+        cursor: onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
@@ -1003,27 +1360,7 @@ class _NavIconPainter extends CustomPainter {
           ..close();
         canvas.drawPath(house, selected ? fill : stroke);
       case _NavIcon.roadmap:
-        final flag = Path()
-          ..moveTo(7, 5)
-          ..cubicTo(12, 2, 15, 8, 20, 5)
-          ..quadraticBezierTo(21, 4.5, 21, 6)
-          ..lineTo(21, 13)
-          ..cubicTo(16, 16, 12, 10, 7, 13)
-          ..close();
-        canvas.drawPath(flag, selected ? fill : stroke);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTRB(
-              6 - (selected ? 1.5 : stroke.strokeWidth / 2),
-              2,
-              6 + (selected ? 1.5 : stroke.strokeWidth / 2),
-              20,
-            ),
-            Radius.circular(selected ? 1.5 : stroke.strokeWidth / 2),
-          ),
-          fill,
-        );
-        canvas.drawCircle(const Offset(6, 20), 2.5, fill);
+        drawJourneyFlag(canvas, fill, outline: selected ? null : stroke);
       case _NavIcon.directory:
         final card = RRect.fromRectAndRadius(
           const Rect.fromLTRB(2, 4, 22, 20),

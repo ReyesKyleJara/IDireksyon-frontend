@@ -219,7 +219,7 @@ class _HomeTutorialOverlayState extends State<HomeTutorialOverlay> {
     'Hi, I’m Diro! This is your Journey shortcut. Tap it to see your current journey or explore IDs you can work toward, then return here.',
     'My IDs & Docs keeps track of the IDs and documents you already have. Tap it to take a look, then come back.',
     'Need to find an office? Tap Office Finder to explore locations, then return here.',
-    'Here are IDs you may want to explore. Tap View all to browse the directory, then return here.',
+    'Here are IDs you may want to explore. Tap Open Directory to browse the directory, then return here.',
   ];
 
   @override

@@ -138,6 +138,35 @@ void main() {
       ),
       findsOneWidget,
     ); // Readiness is not journey completion.
+    expect(find.byType(ResidentBottomBar), findsNothing);
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(ResidentBottomBar), findsOneWidget);
+
+    final journeyCard = find.descendant(
+      of: find.byType(ActiveJourneyScreen),
+      matching: find.byKey(ObjectKey(second)),
+    );
+    await tester.scrollUntilVisible(
+      journeyCard,
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(ActiveJourneyScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: journeyCard, matching: find.text('PhilSys ID')).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ResidentBottomBar), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ResidentBottomBar), findsOneWidget);
+
     await tester.tap(find.text('Home').last);
     await tester.pumpAndSettle();
     expect(find.text('Journey 2 of 2 · Swipe to browse'), findsOneWidget);

@@ -185,9 +185,10 @@ class RoadmapGradientCard extends StatelessWidget {
 
 /// Same surface as Home's cards and quick-action tiles.
 class RoadmapCard extends StatelessWidget {
-  const RoadmapCard({super.key, required this.child});
+  const RoadmapCard({super.key, required this.child, this.elevation = 0});
 
   final Widget child;
+  final double elevation;
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +196,8 @@ class RoadmapCard extends StatelessWidget {
     final dark = colors.brightness == Brightness.dark;
     return Material(
       color: dark ? colors.surfaceContainer : Colors.white,
+      elevation: elevation,
+      shadowColor: AppTheme.cardShadow,
       shape: AppTheme.cardShape(colors),
       clipBehavior: Clip.antiAlias,
       child: child,

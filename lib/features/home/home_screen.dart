@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../core/widgets/app_motion.dart';
 import '../../core/widgets/frosted.dart';
 
@@ -26,27 +28,19 @@ class HomeScreen extends StatelessWidget {
     super.key,
     this.journeys = const [],
     this.onOpenJourney,
-    this.onOpenDirectory,
+    this.onOpenReminder,
     this.onOpenJourneys,
     this.tutorial,
+    this.refreshVersion = 0,
   });
 
   final List<IdJourney> journeys;
   final ValueChanged<IdJourney>? onOpenJourney;
+  final Future<void> Function(String entryKey)? onOpenReminder;
 
-  /// Switches to the IDirectory tab. Without it (Home shown on its own), the
-  /// directory opens as its own page.
-  final VoidCallback? onOpenDirectory;
   final VoidCallback? onOpenJourneys;
   final HomeTutorial? tutorial;
-
-  void _openDirectory(BuildContext context) {
-    if (onOpenDirectory != null) {
-      onOpenDirectory!();
-      return;
-    }
-    _open(context, Scaffold(body: const IdsScreen(showBack: true)));
-  }
+  final int refreshVersion;
 
   static const primaryBlue = Color(0xFF174B85);
 
@@ -166,10 +160,10 @@ class HomeScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    TextButton(
-                      key: tutorial?.step == 3 ? tutorial?.targets[3] : null,
-                      onPressed: () async {
-                        if (tutorial?.step == 3) {
+                    if (tutorial?.step == 3)
+                      TextButton(
+                        key: tutorial?.targets[3],
+                        onPressed: () async {
                           await _open(
                             context,
                             const HomeTutorialPage(
@@ -179,12 +173,9 @@ class HomeScreen extends StatelessWidget {
                             ),
                           );
                           if (tutorial?.step == 3) await tutorial?.advance();
-                        } else {
-                          _openDirectory(context);
-                        }
-                      },
-                      child: const Text('View all'),
-                    ),
+                        },
+                        child: const Text('Open Directory'),
+                      ),
                   ],
                 ),
 
@@ -192,7 +183,7 @@ class HomeScreen extends StatelessWidget {
 
                 IgnorePointer(
                   ignoring: tutorial?.active ?? false,
-                  child: const HomeRecommendations(),
+                  child: HomeRecommendations(refreshVersion: refreshVersion),
                 ),
               ],
             ),
@@ -265,7 +256,7 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        _NotificationBell(journeys: journeys),
+        _NotificationBell(journeys: journeys, onOpenReminder: onOpenReminder),
       ],
     );
   }
@@ -647,89 +638,197 @@ class _QuickAction extends StatelessWidget {
 
 // Unread status is saved per account, not just hidden when the bell is tapped.
 class _NotificationBell extends StatefulWidget {
-  const _NotificationBell({required this.journeys});
+  const _NotificationBell({required this.journeys, this.onOpenReminder});
   final List<IdJourney> journeys;
+  final Future<void> Function(String entryKey)? onOpenReminder;
   @override
   State<_NotificationBell> createState() => _NotificationBellState();
 }
 
-class _NotificationBellState extends State<_NotificationBell> {
+class _NotificationBellState extends State<_NotificationBell>
+    with WidgetsBindingObserver {
   Map<String, dynamic> entries = {};
   String? account;
   String? snapshot;
+  final _reminders = ValueNotifier<Map<String, dynamic>>({});
+  Timer? _nextReminder;
+  int _reminderLoad = 0;
 
   @override
   void initState() {
     super.initState();
     NotificationPreferences.changes.addListener(_preferencesChanged);
+    JourneyNotifications.reminderChanges.addListener(_refreshReminders);
+    WidgetsBinding.instance.addObserver(this);
   }
 
-  void _preferencesChanged() => _refresh(force: true);
+  void _preferencesChanged() => unawaited(_refresh(force: true));
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     NotificationPreferences.changes.removeListener(_preferencesChanged);
+    JourneyNotifications.reminderChanges.removeListener(_refreshReminders);
+    _nextReminder?.cancel();
+    _reminders.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refresh(force: true));
+      unawaited(_refreshReminders());
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _refresh();
+    unawaited(_refresh());
   }
 
   @override
   void didUpdateWidget(covariant _NotificationBell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _refresh();
+    unawaited(_refresh());
   }
 
-  void _refresh({bool force = false}) {
+  Future<void> _refresh({bool force = false}) async {
     final current = AuthService.instance.offlineAccount;
     final next =
         '$current|${widget.journeys.map((j) => '${j.id}:${j.completedSteps}:${j.completionProgress}:${j.completedStepIdentities.toList()..sort()}').join('|')}';
     if (!force && snapshot == next) return;
     snapshot = next;
+    if (account != current) {
+      scheduleMicrotask(() {
+        if (!mounted || current != account) return;
+        _reminders.value = {};
+        unawaited(_refreshReminders());
+      });
+    }
     account = current;
     if (current == null || widget.journeys.isEmpty) {
       entries = {};
       return;
     }
-    JourneyNotifications.update(current, widget.journeys).then((value) {
+    try {
+      final value = await JourneyNotifications.update(current, widget.journeys);
       if (mounted && account == current && snapshot == next) {
         setState(() => entries = value);
       }
-    });
+    } on Object {
+      // Keep existing check-ins if local storage is temporarily unavailable.
+    }
+  }
+
+  Future<void> _refreshReminders() async {
+    final current = AuthService.instance.offlineAccount;
+    final generation = ++_reminderLoad;
+    _nextReminder?.cancel();
+    if (current == null) return;
+    try {
+      final value = await JourneyNotifications.reminders(current);
+      if (!mounted || generation != _reminderLoad || current != account) return;
+      DateTime? next;
+      for (final entry in value.entries) {
+        if (entry.value['notified'] == true) continue;
+        final time = DateTime.tryParse(entry.value['remind_at'] as String);
+        if (time != null && (next == null || time.isBefore(next))) next = time;
+      }
+      if (next != null) {
+        _nextReminder = Timer(
+          next.difference(DateTime.now()),
+          _refreshReminders,
+        );
+      }
+      setState(() => _reminders.value = value);
+    } on Object {
+      // Keep the displayed history if the phone cache is temporarily unavailable.
+    }
+  }
+
+  Future<void> _fetchReminders() async {
+    try {
+      await AuthService.instance.journeyReminders();
+    } on Object {
+      // The cached history remains available offline.
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final unread = entries.values.any(
-      (value) =>
-          value is Map && value['notified'] == true && value['read'] != true,
-    );
+    final unread =
+        _reminders.value.values.any(
+          (entry) =>
+              entry['notified'] == true &&
+              entry['dismissed'] != true &&
+              entry['read'] != true,
+        ) ||
+        entries.values.any(
+          (value) =>
+              value is Map &&
+              value['notified'] == true &&
+              value['dismissed'] != true &&
+              value['read'] != true,
+        );
     return IconButton(
       tooltip: 'Notifications',
       onPressed: () async {
+        await _refresh(force: true);
+        if (!context.mounted) return;
         final current = account;
+        if (current != null) {
+          unawaited(_refreshReminders());
+          unawaited(_fetchReminders());
+        }
         await Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => NotificationsScreen(
               entries: entries,
+              reminders: _reminders,
+              onOpenReminder: widget.onOpenReminder,
+              onReminderAction: current == null
+                  ? null
+                  : (key, action) => JourneyNotifications.changeReminder(
+                      current,
+                      key,
+                      action,
+                    ),
+              onCheckInAction: current == null
+                  ? null
+                  : (key, action) async {
+                      await JourneyNotifications.changeCheckIn(
+                        current,
+                        key,
+                        action,
+                      );
+                      if (mounted && current == account) {
+                        await _refresh(force: true);
+                      }
+                    },
+              onMarkReminderRead: current == null
+                  ? null
+                  : (key) => JourneyNotifications.markRemindersRead(
+                      current,
+                      entryKey: key,
+                    ),
               onMarkRead: current == null
                   ? null
-                  : () => JourneyNotifications.markRead(current),
+                  : () async {
+                      await JourneyNotifications.markRead(current);
+                      await JourneyNotifications.markRemindersRead(current);
+                    },
             ),
           ),
         );
-        if (mounted) _refresh(force: true);
+        if (mounted) unawaited(_refresh(force: true));
       },
       style: IconButton.styleFrom(
-        backgroundColor: colors.surface,
         foregroundColor: colors.primary,
-        side: BorderSide(color: AppTheme.cardBorder(colors)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        overlayColor: colors.primary,
+        shape: const CircleBorder(),
         fixedSize: const Size(48, 48),
       ),
       icon: SizedBox(
@@ -755,7 +854,10 @@ class _NotificationBellState extends State<_NotificationBell> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFE93D48),
                     shape: BoxShape.circle,
-                    border: Border.all(color: colors.surface, width: 1.5),
+                    border: Border.all(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),

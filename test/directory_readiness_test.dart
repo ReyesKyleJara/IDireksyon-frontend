@@ -114,6 +114,36 @@ Future<void> showDirectory(
 class _LocalApiOverrides extends HttpOverrides {}
 
 void main() {
+  testWidgets('Directory keeps its headings and records during reload', (
+    tester,
+  ) async {
+    var request = Completer<List<GovernmentIdDetails>>();
+    Future<List<GovernmentIdDetails>> load() => request.future;
+    Future<void> show(int version) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: IdsScreen(loadIds: load, refreshVersion: version),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await show(0);
+    expect(find.text('All IDs and documents'), findsOneWidget);
+    request.complete([catalog(1, 'Original record')]);
+    await tester.pumpAndSettle();
+    expect(find.text('Original record'), findsOneWidget);
+
+    request = Completer<List<GovernmentIdDetails>>();
+    await show(1);
+    expect(find.text('Original record'), findsOneWidget);
+    expect(find.text('All IDs and documents'), findsOneWidget);
+    request.complete([catalog(1, 'Updated record')]);
+    await tester.pumpAndSettle();
+    expect(find.text('Updated record'), findsOneWidget);
+  });
   late AuthService previousAuth;
   late Map<String, dynamic> inventory;
   late int inventoryCalls;

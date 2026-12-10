@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/app_motion.dart';
 import '../onboarding/onboarding_hero.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -18,6 +19,7 @@ class AuthShell extends StatelessWidget {
     required this.subtitle,
     this.mascotAsset,
     this.orbitIcons = const [],
+    this.showBackButton = true,
     required this.child,
   });
 
@@ -25,6 +27,7 @@ class AuthShell extends StatelessWidget {
   final String subtitle;
   final String? mascotAsset;
   final List<IconData> orbitIcons;
+  final bool showBackButton;
   final Widget child;
 
   static InputDecoration inputDecoration(String hint, {Widget? suffixIcon}) {
@@ -73,7 +76,8 @@ class AuthShell extends StatelessWidget {
     // produce a back button while the new root route is animating in.
     final rootAuth =
         ModalRoute.of(context)?.settings.arguments == 'onboarding-auth-root';
-    final canPop = !rootAuth && Navigator.of(context).canPop();
+    final canPop =
+        showBackButton && !rootAuth && Navigator.of(context).canPop();
     return Theme(
       data: AppTheme.lightTheme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -113,22 +117,11 @@ class AuthShell extends StatelessWidget {
                           children: [
                             SizedBox(height: media.padding.top),
                             SizedBox(
-                              height: 52,
+                              height: kToolbarHeight,
                               child: Align(
-                                alignment: Alignment.centerLeft,
+                                alignment: AlignmentDirectional.centerStart,
                                 child: canPop
-                                    ? Padding(
-                                        padding: const EdgeInsets.only(left: 6),
-                                        child: IconButton(
-                                          tooltip: 'Back',
-                                          color: Colors.white,
-                                          onPressed: () =>
-                                              Navigator.of(context).maybePop(),
-                                          icon: const Icon(
-                                            Icons.arrow_back_rounded,
-                                          ),
-                                        ),
-                                      )
+                                    ? const PageBackButton(color: Colors.white)
                                     : null,
                               ),
                             ),

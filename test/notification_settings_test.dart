@@ -65,6 +65,8 @@ void main() {
     testWidgets('settings saves check-in preference dark=$dark', (
       tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final previous = AuthService.instance;
       final auth = AuthService()
         ..token = 'session'
@@ -77,6 +79,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
           home: const NotificationSettingsScreen(),
         ),
       );
@@ -92,7 +99,10 @@ void main() {
         ),
         false,
       );
-      expect(find.text('Phone reminder alerts'), findsOneWidget);
+      final phoneAlerts = find.text('Phone reminder alerts');
+      await tester.scrollUntilVisible(phoneAlerts, 180);
+      expect(phoneAlerts, findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 }

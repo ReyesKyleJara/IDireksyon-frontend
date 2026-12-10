@@ -11,6 +11,7 @@ import '../../models/roadmap_plan.dart';
 import '../../services/application_preparation.dart';
 import '../../services/offline_store.dart';
 import '../../services/journey_reminder_service.dart';
+import '../../services/journey_notifications.dart';
 
 class AuthException implements Exception {
   const AuthException(
@@ -78,7 +79,10 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String> startupRoute({bool deviceUnlocked = false}) async {
+  Future<String> startupRoute({
+    bool deviceUnlocked = false,
+    VoidCallback? onValidatingSavedSession,
+  }) async {
     isRegistrationSession = false;
     final saved = await sessionStore.read();
     if (saved == null) {
@@ -98,6 +102,7 @@ class AuthService extends ChangeNotifier {
     token = saved.token;
     _expiresAt = saved.expiresAt;
     user = saved.user;
+    onValidatingSavedSession?.call();
     return await validateSessionForUnlock() ? '/home' : '/login';
   }
 
@@ -718,7 +723,12 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<List<Map<String, dynamic>>> getJourneys() async {
+    final session = token;
+    final account = offlineAccount;
     await syncPreparedItems();
+    if (token != session || offlineAccount != account) {
+      throw const AuthException('Your session changed. Please try again.');
+    }
     return getServerJourneys();
   }
 
@@ -1021,29 +1031,69 @@ class AuthService extends ChangeNotifier {
     await _journeyRequest('DELETE', 'journeys/$journeyId');
   }
 
+  int _reminderRevision = 0;
+
   Future<List<Map<String, dynamic>>> journeyReminders() async {
+    final account = offlineAccount;
+    final revision = _reminderRevision;
     final response = await _journeyRequest('GET', 'journey-reminders');
     final data = response['data'];
     if (data is! List) throw const AuthException('Unable to load reminders.');
-    return data.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+    final rows = data
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+    if (account != null &&
+        account == offlineAccount &&
+        revision == _reminderRevision) {
+      await _cacheReminderInbox(
+        JourneyNotifications.syncReminders(account, rows),
+      );
+    }
+    return rows;
   }
 
   Future<Map<String, dynamic>> saveJourneyReminder(
     int journeyId,
     Map<String, dynamic> payload, {
     int? reminderId,
-  }) async => _journeyData(
-    await _journeyRequest(
-      reminderId == null ? 'POST' : 'PUT',
-      reminderId == null
-          ? 'journeys/$journeyId/reminders'
-          : 'journey-reminders/$reminderId',
-      payload,
-    ),
-  );
+  }) async {
+    final account = offlineAccount;
+    final entry = _journeyData(
+      await _journeyRequest(
+        reminderId == null ? 'POST' : 'PUT',
+        reminderId == null
+            ? 'journeys/$journeyId/reminders'
+            : 'journey-reminders/$reminderId',
+        payload,
+      ),
+    );
+    _reminderRevision++;
+    if (account != null && account == offlineAccount) {
+      await _cacheReminderInbox(
+        JourneyNotifications.rememberDate(account, entry),
+      );
+    }
+    return entry;
+  }
 
-  Future<void> deleteJourneyReminder(int reminderId) async =>
-      _journeyRequest('DELETE', 'journey-reminders/$reminderId');
+  Future<void> deleteJourneyReminder(int reminderId) async {
+    final account = offlineAccount;
+    await _journeyRequest('DELETE', 'journey-reminders/$reminderId');
+    _reminderRevision++;
+    if (account != null && account == offlineAccount) {
+      await _cacheReminderInbox(
+        JourneyNotifications.forgetDate(account, reminderId),
+      );
+    }
+  }
+
+  Future<void> _cacheReminderInbox(Future<void> update) async {
+    try {
+      await update;
+    } on Object {
+      // The account copy is authoritative if the phone cache cannot be updated.
+    }
+  }
 
   Map<String, dynamic> _journeyData(Map<String, dynamic> response) {
     if (response['data'] is! Map) {
@@ -1080,8 +1130,9 @@ class AuthService extends ChangeNotifier {
         );
       }
       if (response.statusCode >= 500) {
-        throw const AuthException(
+        throw AuthException(
           'Unable to save or load your journey. Please try again.',
+          httpStatus: response.statusCode,
         );
       }
       final decoded = jsonDecode(response.body);

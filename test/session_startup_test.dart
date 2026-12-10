@@ -10,8 +10,10 @@ import 'package:http/testing.dart';
 import 'package:idireksyon_frontend/core/auth/auth_service.dart';
 import 'package:idireksyon_frontend/core/auth/session_store.dart';
 import 'package:idireksyon_frontend/core/routes/app_router.dart';
+import 'package:idireksyon_frontend/features/auth/app_lock_screen.dart';
 import 'package:idireksyon_frontend/features/auth/login_screen.dart';
 import 'package:idireksyon_frontend/features/onboarding/onboarding_screen.dart';
+import 'package:idireksyon_frontend/features/shell/resident_app_shell.dart';
 import 'package:idireksyon_frontend/features/startup/startup_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -188,7 +190,14 @@ void main() {
         return http.Response('{"user":{"id":7,"name":"Fresh resident"}}', 200);
       });
 
-      expect(await auth.startupRoute(), AuthService.lockedStartupRoute);
+      var validating = false;
+      expect(
+        await auth.startupRoute(
+          onValidatingSavedSession: () => validating = true,
+        ),
+        AuthService.lockedStartupRoute,
+      );
+      expect(validating, isFalse);
       expect(auth.token, isNull);
       expect(auth.user, isNull);
       expect(requests, 0);
@@ -215,6 +224,49 @@ void main() {
       await auth.signInWithPassword();
       expect(await auth.startupRoute(), '/login');
       expect(await store.appLockEnabledFor(saved), isFalse);
+    },
+  );
+
+  testWidgets(
+    'App Lock requires explicit confirmation before recovery signs out',
+    (tester) async {
+      await seed();
+      await store.setAppLockEnabled((await store.read())!, true);
+      final original = AuthService.instance;
+      final auth = service((_) => http.Response('{}', 200));
+      AuthService.instance = auth;
+      addTearDown(() => AuthService.instance = original);
+      final biometricAttempt = Completer<bool>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AppLockScreen(
+            onUnlocked: () async {},
+            onPassword: auth.signInWithPassword,
+            authenticate: () => biometricAttempt.future,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in with password'), findsNothing);
+      expect(find.text('Recover access'), findsNothing);
+
+      biometricAttempt.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock with biometrics'), findsOneWidget);
+      expect((await store.read())?.token, 'saved-token');
+
+      await tester.tap(find.text('Recover access'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect((await store.read())?.token, 'saved-token');
+
+      await tester.tap(find.text('Recover access'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      expect(await store.read(), isNull);
     },
   );
 
@@ -397,6 +449,16 @@ void main() {
       findsNWidgets(2),
     );
     expect(find.text('Restored Home'), findsNothing);
+    final nav = find.byType(ResidentBottomBar);
+    expect(nav, findsOneWidget);
+    expect(tester.widget<ResidentBottomBar>(nav).onTap, isNull);
+    expect(tester.widget<ResidentBottomBar>(nav).currentIndex, 0);
+    for (final label in ['Home', 'Journey', 'Directory', 'Profile']) {
+      expect(
+        find.descendant(of: nav, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
     response.complete(http.Response('{"user":{"id":7}}', 200));
     await tester.pumpAndSettle();
     expect(find.text('Restored Home'), findsOneWidget);
@@ -420,6 +482,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
       expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.byType(ResidentBottomBar), findsNothing);
       await tester.tap(find.text('I already have an account'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));

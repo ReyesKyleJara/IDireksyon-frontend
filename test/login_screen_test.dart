@@ -17,6 +17,25 @@ Widget _noMotion(BuildContext context, Widget? child) => MediaQuery(
 );
 
 void main() {
+  testWidgets('direct login omits Back even with an underlying route', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: _noMotion,
+        home: const Scaffold(body: Text('Startup')),
+        initialRoute: '/login',
+        onGenerateRoute: AppRouter.generateRoute,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final login = find.byType(LoginScreen);
+    expect(login, findsOneWidget);
+    expect(Navigator.of(tester.element(login)).canPop(), isTrue);
+    expect(find.byTooltip('Back'), findsNothing);
+  });
+
   testWidgets('Welcome opens login, validates fields, and toggles password', (
     tester,
   ) async {

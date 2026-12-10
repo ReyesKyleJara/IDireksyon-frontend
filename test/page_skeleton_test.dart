@@ -4,6 +4,31 @@ import 'package:idireksyon_frontend/core/theme/app_theme.dart';
 import 'package:idireksyon_frontend/core/widgets/page_skeleton.dart';
 
 void main() {
+  testWidgets('Skeleton stops shimmering when animations are disabled', (
+    tester,
+  ) async {
+    Future<void> showSkeleton({required bool disableAnimations}) =>
+        tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: disableAnimations),
+              child: const Scaffold(
+                body: PageSkeleton(layout: SkeletonLayout.results),
+              ),
+            ),
+          ),
+        );
+
+    await showSkeleton(disableAnimations: false);
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+    await showSkeleton(disableAnimations: true);
+    await tester.pumpAndSettle();
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(find.byType(PageSkeleton), findsOneWidget);
+  });
+
   testWidgets('Journey loading matches the landing page sections', (
     tester,
   ) async {

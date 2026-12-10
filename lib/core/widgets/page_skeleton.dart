@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_motion.dart';
+
 enum SkeletonLayout {
   directory,
   results,
@@ -14,13 +16,14 @@ enum SkeletonLayout {
 }
 
 /// Placeholders mirror the content that will replace them after loading.
-class PageSkeleton extends StatelessWidget {
+class PageSkeleton extends StatefulWidget {
   const PageSkeleton({
     super.key,
     this.label = 'Loading page',
     this.layout = SkeletonLayout.startup,
     this.scrollable = true,
     this.lightBackground = false,
+    this.showSectionHeadings = true,
     this.padding = const EdgeInsets.all(20),
   });
 
@@ -28,22 +31,58 @@ class PageSkeleton extends StatelessWidget {
   final SkeletonLayout layout;
   final bool scrollable;
   final bool lightBackground;
+  final bool showSectionHeadings;
   final EdgeInsetsGeometry padding;
 
   @override
+  State<PageSkeleton> createState() => _PageSkeletonState();
+}
+
+class _PageSkeletonState extends State<PageSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shimmer = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context)) {
+      _shimmer.reset();
+    } else if (!_shimmer.isAnimating) {
+      _shimmer.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shimmer.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final PageSkeleton(
+      :layout,
+      :lightBackground,
+      :padding,
+      :showSectionHeadings,
+      :label,
+      :scrollable,
+    ) = widget;
     final dark =
         !lightBackground && Theme.of(context).brightness == Brightness.dark;
     final block = dark ? const Color(0xFF34465A) : const Color(0xFFDCE6F0);
+    final highlight = dark ? const Color(0xFF465D73) : const Color(0xFFF0F5FA);
     final card = dark
         ? Theme.of(context).colorScheme.surfaceContainer
         : Colors.white;
-    Widget shape(double width, double height, {double radius = 6}) => Container(
+    Widget shape(double width, double height, {double radius = 6}) => SizedBox(
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        color: block,
-        borderRadius: BorderRadius.circular(radius),
+      child: CustomPaint(
+        painter: _ShimmerBlock(_shimmer, block, highlight, radius),
       ),
     );
     Widget lines({bool badge = false}) => Column(
@@ -265,7 +304,7 @@ class PageSkeleton extends StatelessWidget {
             sectionHeading(),
             recordRow(),
           ] else if (layout == SkeletonLayout.results) ...[
-            sectionHeading(),
+            if (showSectionHeadings) sectionHeading(),
             for (var i = 0; i < 4; i++) recordRow(),
           ] else if (layout == SkeletonLayout.offices) ...[
             for (var i = 0; i < 3; i++) officeCard(),
@@ -326,10 +365,12 @@ class PageSkeleton extends StatelessWidget {
             sectionHeading(),
             listGroup(),
           ] else if (layout == SkeletonLayout.roadmapLanding) ...[
-            shape(175, 28),
-            const SizedBox(height: 8),
-            shape(260, 13),
-            const SizedBox(height: 20),
+            if (showSectionHeadings) ...[
+              shape(175, 28),
+              const SizedBox(height: 8),
+              shape(260, 13),
+              const SizedBox(height: 20),
+            ],
             Container(
               key: const ValueKey('roadmap-skeleton-tabs'),
               height: 40,
@@ -429,8 +470,44 @@ class PageSkeleton extends StatelessWidget {
       label: label,
       liveRegion: true,
       child: ExcludeSemantics(
-        child: scrollable ? SingleChildScrollView(child: content) : content,
+        child: RepaintBoundary(
+          child: scrollable ? SingleChildScrollView(child: content) : content,
+        ),
       ),
     );
   }
+}
+
+class _ShimmerBlock extends CustomPainter {
+  _ShimmerBlock(this.progress, this.base, this.highlight, this.radius)
+    : super(repaint: progress);
+
+  final Animation<double> progress;
+  final Color base;
+  final Color highlight;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final bounds = Offset.zero & size;
+    final paint = Paint()..color = base;
+    if (progress.value > 0) {
+      final bandWidth = size.width * .85;
+      final left = (size.width + bandWidth) * progress.value - bandWidth;
+      paint.shader = LinearGradient(colors: [base, highlight, base])
+          .createShader(Rect.fromLTWH(left, 0, bandWidth, size.height));
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bounds, Radius.circular(radius)),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ShimmerBlock oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.base != base ||
+      oldDelegate.highlight != highlight ||
+      oldDelegate.radius != radius;
 }

@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/widgets/app_motion.dart';
+import '../../core/widgets/page_header.dart';
 import '../ids/barangay_offices.dart';
 import 'map_services.dart';
 import 'models/office_model.dart';
@@ -429,7 +430,7 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
               children: [
                 // The title and Back stay put while the page scrolls.
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  padding: const EdgeInsetsDirectional.only(end: 16, bottom: 4),
                   child: _pageTitle(),
                 ),
                 Expanded(
@@ -455,23 +456,24 @@ class _OfficeDetailsScreenState extends State<OfficeDetailsScreen> {
   }
 
   Widget _pageTitle() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      IconButton(
-        tooltip: 'Back',
-        onPressed: () => Navigator.maybePop(context),
-        icon: const Icon(Icons.arrow_back_rounded),
-      ),
+      PageBackButton(color: OfficeLook.ink(context)),
       const SizedBox(width: 2),
       Expanded(
-        child: Semantics(
-          header: true,
-          child: Text(
-            'Office Details',
-            style: TextStyle(
-              fontSize: 24,
-              height: 1.2,
-              fontWeight: FontWeight.w800,
-              color: OfficeLook.ink(context),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: kToolbarHeight),
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Office Details',
+              style: TextStyle(
+                fontSize: 24,
+                height: 1.2,
+                fontWeight: FontWeight.w800,
+                color: OfficeLook.ink(context),
+              ),
             ),
           ),
         ),

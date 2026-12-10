@@ -23,12 +23,14 @@ class HomeRecommendations extends StatefulWidget {
     this.loadCatalog,
     this.loadDetail,
     this.loadInventory,
+    this.refreshVersion = 0,
   });
 
   // Injected loaders supply the data in widget tests.
   final Future<List<GovernmentIdDetails>> Function()? loadCatalog;
   final Future<GovernmentIdDetails> Function(GovernmentIdDetails)? loadDetail;
   final Future<Map<String, dynamic>> Function()? loadInventory;
+  final int refreshVersion;
 
   static const maxCards = 3;
 
@@ -57,6 +59,12 @@ class _HomeRecommendationsState extends State<HomeRecommendations>
     _token = _auth.token;
     _auth.addListener(_onAuthChanged);
     unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeRecommendations oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) _retry();
   }
 
   @override
@@ -106,8 +114,8 @@ class _HomeRecommendationsState extends State<HomeRecommendations>
   Future<void> _load() async {
     final request = ++_request;
     try {
-      final records = await _catalog();
-      final inventory = await _inventory();
+      final (records, inventory) = await (_catalog(), _inventory()).wait;
+      if (!mounted || request != _request) return;
       final candidates = suggestionCandidates(records, inventory);
       final details = <GovernmentIdDetails, GovernmentIdDetails?>{};
       if (inventory != null) {
@@ -159,7 +167,7 @@ class _HomeRecommendationsState extends State<HomeRecommendations>
     if (picks == null) return _placeholders();
     if (picks.isEmpty) {
       return _note(
-        'No recommendations right now. Tap View all to browse the ID Directory.',
+        'No recommendations right now. Browse IDs and documents in Directory.',
       );
     }
     return Column(
@@ -259,6 +267,7 @@ class _HomeRecommendationsState extends State<HomeRecommendations>
     final about = record.description ?? record.issuedBy;
     final accent = colors.primary;
     return RoadmapCard(
+      elevation: 1,
       child: MotionInkWell(
         onTap: () => _open(record),
         child: Padding(

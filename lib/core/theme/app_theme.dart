@@ -32,6 +32,7 @@ class AppTheme {
   static const navy = Color(0xFF103765);
   static const primaryBlue = Color(0xFF174B85);
   static const royalBlue = Color(0xFF0B4295);
+  static const logoRed = Color(0xFFC42F2F);
   static const accentGold = Color(0xFFFFD576);
   // Existing Directory quick-action gold, stronger against a white surface.
   static const progressGold = Color(0xFFAA7309);
@@ -44,6 +45,7 @@ class AppTheme {
   static const cardRadius = 20.0;
   static const controlRadius = 14.0;
   static const cardEdge = Color(0xFFDFE8F3);
+  static final cardShadow = const Color(0xFF7895BE).withValues(alpha: .25);
 
   static Color cardBorder(ColorScheme colors) =>
       colors.brightness == Brightness.dark

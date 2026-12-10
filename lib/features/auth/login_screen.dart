@@ -106,6 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return AuthShell(
       title: 'Welcome back!',
       subtitle: 'Continue your ID journey.',
+      showBackButton: false,
       mascotAsset: 'assets/onboarding pictures/mascot-wave-cutout.png',
       orbitIcons: const [
         Icons.badge_rounded,

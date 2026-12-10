@@ -5,6 +5,7 @@ import '../../core/widgets/page_header.dart';
 import '../../core/theme/app_theme.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../loading/loading_screen.dart';
 import 'active_journey_view.dart';
@@ -61,6 +62,8 @@ class ActiveJourneyScreen extends StatefulWidget {
     this.offlineUpdated,
     this.onReviewSync,
     this.tutorial,
+    this.onDetailVisibilityChanged,
+    this.handleDetailBack = false,
   });
   final List<IdJourney> journeys;
   final IdJourney? initialJourney;
@@ -68,6 +71,8 @@ class ActiveJourneyScreen extends StatefulWidget {
   final DateTime? offlineUpdated;
   final VoidCallback? onReviewSync;
   final JourneyTutorial? tutorial;
+  final ValueChanged<bool>? onDetailVisibilityChanged;
+  final bool handleDetailBack;
 
   @override
   State<ActiveJourneyScreen> createState() => _ActiveJourneyScreenState();
@@ -94,6 +99,16 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
   bool _saving = false;
   String? _savingStep;
   bool _confirming = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onDetailVisibilityChanged != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onDetailVisibilityChanged?.call(!_showList);
+      });
+    }
+  }
 
   List<IdJourney> get _inProgress =>
       _journeys.where((journey) => !journey.isCompleted).toList();
@@ -157,41 +172,17 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     int? guideId,
   }) async {
     if (_saving || journey.id == null) return;
-    final session = AuthService.instance.token;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => JourneyStepScreen(
-          step: step,
-          journeyId: journey.id,
-          guideId: guideId,
-          completedIdentities: journey.completedStepIdentities,
-          onSave: (identity, completed) async {
-            if (AuthService.instance.token != session) {
-              throw StateError('Session changed');
-            }
-            final waiting = waitingOnSteps(
-              step,
-              journey.confirmedPlan?.steps ?? const [],
-              journey.completedStepIdentities,
-            );
-            if (completed && waiting.isNotEmpty) {
-              final accepted = await _ask(
-                'Earlier steps are unfinished',
-                'Suggested first: ${waiting.map((row) => row.name).join(', ')}. Record what you have already completed?',
-                'Record completion',
-              );
-              if (!accepted) return journey.completedStepIdentities;
-            }
-            return _saveGuideProgress(
-              journey,
-              identity,
-              completed,
-              session,
-              acknowledgeOrder: waiting.isNotEmpty,
-            );
-          },
-        ),
-      ),
+    await openSavedJourneyStep(
+      context,
+      journey: journey,
+      step: step,
+      guideId: guideId,
+      isOffline: () => widget.offlineUpdated != null,
+      onSaved: (saved) {
+        if (!mounted) return;
+        _applySaved(journey, saved);
+        widget.onJourneyChanged?.call();
+      },
     );
     if (mounted &&
         widget.tutorial?.active == true &&
@@ -229,26 +220,11 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     bool acknowledgeOrder = false,
     bool? addToInventory,
   }) async {
-    final auth = AuthService.instance;
-    if (widget.offlineUpdated == null &&
-        !await auth.hasPendingJourneyChanges()) {
-      try {
-        return completed
-            ? await auth.completeJourneyStep(
-                journeyId,
-                identity,
-                acknowledgeOrder: acknowledgeOrder,
-                addToInventory: addToInventory,
-              )
-            : await auth.undoJourneyStep(journeyId, identity);
-      } on AuthException catch (error) {
-        if (!error.connectionFailure) rethrow;
-      }
-    }
-    return auth.completeJourneyLocally(
+    return _saveJourneyCompletion(
       journeyId,
       identity,
       completed: completed,
+      isOffline: widget.offlineUpdated != null,
       acknowledgeOrder: acknowledgeOrder,
       addToInventory: addToInventory,
     );
@@ -410,10 +386,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       if (!mounted) return;
       _applySaved(journey, saved);
       if (journey.isCompleted) {
-        setState(() {
-          _showList = true;
-          _showCompleted = true;
-        });
+        _returnToJourneyList(showCompleted: true);
       }
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
@@ -610,25 +583,8 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     }
   }
 
-  Future<bool> _ask(String title, String message, String action) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => RoadmapDialog(
-          title: Text(title),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(action),
-            ),
-          ],
-        ),
-      ) ==
-      true;
+  Future<bool> _ask(String title, String message, String action) =>
+      _askJourney(context, title, message, action);
 
   Future<void> _undo(IdJourney journey, RoadmapPlanStep step) async {
     if (!await _ask(
@@ -674,7 +630,7 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       await AuthService.instance.removeJourney(journey.id!);
       if (!mounted) return;
       setState(() => _journeys.remove(journey));
-      if (mounted) setState(() => _showList = true);
+      _returnToJourneyList();
       widget.onJourneyChanged?.call();
     } on AuthException catch (error) {
       if (mounted) {
@@ -685,13 +641,24 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
     }
   }
 
-  void _open(IdJourney journey) => setState(() {
-    _openJourney = journey;
-    _showList = false;
-    for (final item in _journeys) {
-      item.minimized = item != journey;
-    }
-  });
+  void _open(IdJourney journey) {
+    setState(() {
+      _openJourney = journey;
+      _showList = false;
+      for (final item in _journeys) {
+        item.minimized = item != journey;
+      }
+    });
+    widget.onDetailVisibilityChanged?.call(true);
+  }
+
+  void _returnToJourneyList({bool? showCompleted}) {
+    setState(() {
+      _showList = true;
+      if (showCompleted != null) _showCompleted = showCompleted;
+    });
+    widget.onDetailVisibilityChanged?.call(false);
+  }
 
   Widget _journeyList(List<IdJourney> inProgress, List<IdJourney> completed) {
     final shown = _showCompleted ? completed : inProgress;
@@ -819,287 +786,315 @@ class _ActiveJourneyScreenState extends State<ActiveJourneyScreen> {
       }
     }
 
-    return SafeArea(
-      child: ListView(
-        padding: EdgeInsets.zero,
+    final detail = AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.statusBarFor(Theme.of(context).brightness).copyWith(
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Stack(
         children: [
-          Container(
-            color: const Color(0xFF1D4F86),
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.pageGutter,
-              0,
-              AppTheme.pageGutter,
-              16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.paddingOf(context).top,
+            child: const ColoredBox(color: Color(0xFF1D4F86)),
+          ),
+          SafeArea(
+            child: ListView(
+              padding: EdgeInsets.zero,
               children: [
-                Semantics(
-                  button: true,
-                  label: 'All journeys',
-                  child: InkWell(
-                    onTap: () => setState(() => _showList = true),
-                    borderRadius: BorderRadius.circular(20),
-                    child: const SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Align(
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.arrow_back_rounded,
-                          color: Colors.white,
+                Container(
+                  color: const Color(0xFF1D4F86),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PageBackButton(
+                        tooltip: 'All journeys',
+                        onPressed: _returnToJourneyList,
+                        color: Colors.white,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppTheme.pageGutter,
+                          8,
+                          AppTheme.pageGutter,
+                          16,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'My Journey',
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Track your progress toward your ID.',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Stack(
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 60,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF1D4F86),
+                          borderRadius: BorderRadius.vertical(
+                            bottom: Radius.circular(18),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'My Journey',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Track your progress toward your ID.',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: Colors.white70),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTheme.pageGutter,
+                        0,
+                        AppTheme.pageGutter,
+                        24,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (tutorial?.active == true) ...[
+                            JourneyTutorialBanner(
+                              tutorial: tutorial!,
+                              message: tutorialMessage(),
+                              onGotIt: completedOnly
+                                  ? (tutorial.step == 0
+                                        ? tutorial.next
+                                        : tutorial.finish)
+                                  : tutorial.step == 1 && hasGuide
+                                  ? null
+                                  : tutorial.step == 3 && hasOptions
+                                  ? null
+                                  : tutorial.step >= 4
+                                  ? tutorial.finish
+                                  : tutorial.next,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (shown.isEmpty) ...[
+                            JourneyLogEmpty(
+                              title: _showCompleted
+                                  ? 'No completed journeys yet'
+                                  : 'No journeys in progress',
+                              message: _showCompleted
+                                  ? 'Journeys you finish will be saved here.'
+                                  : 'Start a new journey whenever you need another ID or document.',
+                            ),
+                            const SizedBox(height: 18),
+                          ],
+                          for (final journey in ordered) ...[
+                            if (journey.pendingSync &&
+                                widget.onReviewSync != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: TextButton(
+                                  onPressed: widget.onReviewSync,
+                                  child: const Text('Review sync issue'),
+                                ),
+                              ),
+                            if (widget.offlineUpdated == null)
+                              for (final identity
+                                  in journey.inventoryReviewPending)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Have you received ${journey.confirmedPlan?.steps.where((step) => step.identity == identity).firstOrNull?.name ?? 'this ID or document'}?',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleSmall,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          const Text(
+                                            'Confirm to add it to My IDs & Docs. If not yet, you can continue this journey later.',
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Wrap(
+                                            spacing: 8,
+                                            children: [
+                                              FilledButton(
+                                                onPressed: _saving
+                                                    ? null
+                                                    : () =>
+                                                          _reviewInventoryItem(
+                                                            journey,
+                                                            identity,
+                                                            true,
+                                                          ),
+                                                child: const Text(
+                                                  'Yes, add to My IDs & Docs',
+                                                ),
+                                              ),
+                                              TextButton(
+                                                onPressed: _saving
+                                                    ? null
+                                                    : () =>
+                                                          _reviewInventoryItem(
+                                                            journey,
+                                                            identity,
+                                                            false,
+                                                          ),
+                                                child: const Text('Not yet'),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            if (_showCompleted &&
+                                journey.completedDateLabel != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Text(
+                                  'Completed ${journey.completedDateLabel}',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            if (journey.confirmedPlan != null ||
+                                (journey.targetCatalogIds.isEmpty &&
+                                    journey.targetDocumentIds.isEmpty))
+                              ActiveJourneyView(
+                                key: ObjectKey(journey),
+                                heroLayout: true,
+                                onOptionsOpened:
+                                    journey == open &&
+                                        tutorial?.active == true &&
+                                        tutorial?.step == 3
+                                    ? tutorial!.next
+                                    : null,
+                                structured:
+                                    (journey.confirmedPlan?.journeyVersion ??
+                                        0) >=
+                                    2,
+                                completedSteps: journey.completedSteps,
+                                totalSteps: journey.totalSteps,
+                                title: journey.title,
+                                steps: journey.confirmedPlan?.steps ?? const [],
+                                fallbackTitles: journey.targetIds,
+                                completedStepIdentities:
+                                    journey.completedStepIdentities,
+                                expanded: journey == open,
+                                onOpen: () => _open(journey),
+                                onOpenStep: journey.id == null
+                                    ? null
+                                    : (step) => _openStep(journey, step),
+                                onOpenGuide: journey.id == null
+                                    ? null
+                                    : (step, id) =>
+                                          _openStep(journey, step, guideId: id),
+                                onResolve:
+                                    journey.id == null ||
+                                        widget.offlineUpdated != null
+                                    ? null
+                                    : (step) => _resolve(journey, step),
+                                onResolveItem:
+                                    journey.id == null ||
+                                        widget.offlineUpdated != null
+                                    ? null
+                                    : (step, itemId) =>
+                                          _resolve(journey, step, itemId),
+                                onCheckItem: journey.id == null
+                                    ? null
+                                    : (step, itemId) =>
+                                          _resolve(journey, step, itemId, true),
+                                onToggleGuide: journey.id == null
+                                    ? null
+                                    : (step, id) =>
+                                          _toggleGuide(journey, step, id),
+                                saving: _saving,
+                                savingStep: _savingStep,
+                                onComplete: journey.id == null
+                                    ? null
+                                    : (step) => _complete(journey, step),
+                                onUndo: journey.id == null
+                                    ? null
+                                    : (step) => _undo(journey, step),
+                                savedChoices:
+                                    journey.confirmedPlan?.savedChoices ??
+                                    const [],
+                                onChangeChoice:
+                                    journey.id == null ||
+                                        widget.offlineUpdated != null
+                                    ? null
+                                    : (choice) =>
+                                          _changeChoice(journey, choice),
+                                onRemove:
+                                    journey.id == null ||
+                                        widget.offlineUpdated != null
+                                    ? null
+                                    : () => _remove(journey),
+                              )
+                            else if (journey == open)
+                              RoadmapPlanPanel(
+                                key: ObjectKey(journey),
+                                targetIds: journey.targetCatalogIds,
+                                targetDocumentIds: journey.targetDocumentIds,
+                                activeJourneyTitle: journey.title,
+                                completedStepIdentities:
+                                    journey.completedStepIdentities,
+                              )
+                            else
+                              TextButton.icon(
+                                onPressed: () => _open(journey),
+                                icon: const Icon(
+                                  Icons.alt_route_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(journey.title),
+                              ),
+                            const SizedBox(height: 18),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          Stack(
-            children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 60,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF1D4F86),
-                    borderRadius: BorderRadius.vertical(
-                      bottom: Radius.circular(18),
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.pageGutter,
-                  0,
-                  AppTheme.pageGutter,
-                  24,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (tutorial?.active == true) ...[
-                      JourneyTutorialBanner(
-                        tutorial: tutorial!,
-                        message: tutorialMessage(),
-                        onGotIt: completedOnly
-                            ? (tutorial.step == 0
-                                  ? tutorial.next
-                                  : tutorial.finish)
-                            : tutorial.step == 1 && hasGuide
-                            ? null
-                            : tutorial.step == 3 && hasOptions
-                            ? null
-                            : tutorial.step >= 4
-                            ? tutorial.finish
-                            : tutorial.next,
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    if (shown.isEmpty) ...[
-                      JourneyLogEmpty(
-                        title: _showCompleted
-                            ? 'No completed journeys yet'
-                            : 'No journeys in progress',
-                        message: _showCompleted
-                            ? 'Journeys you finish will be saved here.'
-                            : 'Start a new journey whenever you need another ID or document.',
-                      ),
-                      const SizedBox(height: 18),
-                    ],
-                    for (final journey in ordered) ...[
-                      if (journey.pendingSync && widget.onReviewSync != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: TextButton(
-                            onPressed: widget.onReviewSync,
-                            child: const Text('Review sync issue'),
-                          ),
-                        ),
-                      if (!journey.pendingSync && widget.offlineUpdated == null)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: Text('Synced'),
-                        ),
-                      if (widget.offlineUpdated == null)
-                        for (final identity in journey.inventoryReviewPending)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Have you received ${journey.confirmedPlan?.steps.where((step) => step.identity == identity).firstOrNull?.name ?? 'this ID or document'}?',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    const Text(
-                                      'Confirm to add it to My IDs & Docs. If not yet, you can continue this journey later.',
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      children: [
-                                        FilledButton(
-                                          onPressed: _saving
-                                              ? null
-                                              : () => _reviewInventoryItem(
-                                                  journey,
-                                                  identity,
-                                                  true,
-                                                ),
-                                          child: const Text(
-                                            'Yes, add to My IDs & Docs',
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: _saving
-                                              ? null
-                                              : () => _reviewInventoryItem(
-                                                  journey,
-                                                  identity,
-                                                  false,
-                                                ),
-                                          child: const Text('Not yet'),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      if (_showCompleted && journey.completedDateLabel != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            'Completed ${journey.completedDateLabel}',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      if (journey.confirmedPlan != null ||
-                          (journey.targetCatalogIds.isEmpty &&
-                              journey.targetDocumentIds.isEmpty))
-                        ActiveJourneyView(
-                          key: ObjectKey(journey),
-                          heroLayout: true,
-                          onOptionsOpened:
-                              journey == open &&
-                                  tutorial?.active == true &&
-                                  tutorial?.step == 3
-                              ? tutorial!.next
-                              : null,
-                          structured:
-                              (journey.confirmedPlan?.journeyVersion ?? 0) >= 2,
-                          completedSteps: journey.completedSteps,
-                          totalSteps: journey.totalSteps,
-                          title: journey.title,
-                          steps: journey.confirmedPlan?.steps ?? const [],
-                          fallbackTitles: journey.targetIds,
-                          completedStepIdentities:
-                              journey.completedStepIdentities,
-                          expanded: journey == open,
-                          onOpen: () => _open(journey),
-                          onOpenStep: journey.id == null
-                              ? null
-                              : (step) => _openStep(journey, step),
-                          onOpenGuide: journey.id == null
-                              ? null
-                              : (step, id) =>
-                                    _openStep(journey, step, guideId: id),
-                          onResolve:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
-                              ? null
-                              : (step) => _resolve(journey, step),
-                          onResolveItem:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
-                              ? null
-                              : (step, itemId) =>
-                                    _resolve(journey, step, itemId),
-                          onCheckItem: journey.id == null
-                              ? null
-                              : (step, itemId) =>
-                                    _resolve(journey, step, itemId, true),
-                          onToggleGuide: journey.id == null
-                              ? null
-                              : (step, id) => _toggleGuide(journey, step, id),
-                          saving: _saving,
-                          savingStep: _savingStep,
-                          onComplete: journey.id == null
-                              ? null
-                              : (step) => _complete(journey, step),
-                          onUndo: journey.id == null
-                              ? null
-                              : (step) => _undo(journey, step),
-                          savedChoices:
-                              journey.confirmedPlan?.savedChoices ?? const [],
-                          onChangeChoice:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
-                              ? null
-                              : (choice) => _changeChoice(journey, choice),
-                          onRemove:
-                              journey.id == null ||
-                                  widget.offlineUpdated != null
-                              ? null
-                              : () => _remove(journey),
-                        )
-                      else if (journey == open)
-                        RoadmapPlanPanel(
-                          key: ObjectKey(journey),
-                          targetIds: journey.targetCatalogIds,
-                          targetDocumentIds: journey.targetDocumentIds,
-                          activeJourneyTitle: journey.title,
-                          completedStepIdentities:
-                              journey.completedStepIdentities,
-                        )
-                      else
-                        TextButton.icon(
-                          onPressed: () => _open(journey),
-                          icon: const Icon(Icons.alt_route_rounded, size: 18),
-                          label: Text(journey.title),
-                        ),
-                      const SizedBox(height: 18),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
+    return widget.handleDetailBack
+        ? PopScope<void>(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _returnToJourneyList();
+            },
+            child: detail,
+          )
+        : detail;
   }
 }
 
@@ -1184,3 +1179,118 @@ class _AddJourneyBanner extends StatelessWidget {
     ),
   );
 }
+
+/// Opens the same saved step from the Journey timeline or a reminder.
+Future<void> openSavedJourneyStep(
+  BuildContext context, {
+  required IdJourney journey,
+  required RoadmapPlanStep step,
+  required int? guideId,
+  required bool Function() isOffline,
+  required ValueChanged<IdJourney> onSaved,
+}) async {
+  final auth = AuthService.instance;
+  final session = auth.token;
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => JourneyStepScreen(
+        step: step,
+        journeyId: journey.id,
+        guideId: guideId,
+        completedIdentities: journey.completedStepIdentities,
+        onSave: (identity, completed) async {
+          if (!context.mounted || auth.token != session) {
+            throw StateError('Session changed');
+          }
+          final waiting = waitingOnSteps(
+            step,
+            journey.confirmedPlan?.steps ?? const [],
+            journey.completedStepIdentities,
+          );
+          if (completed && waiting.isNotEmpty) {
+            final accepted = await _askJourney(
+              context,
+              'Earlier steps are unfinished',
+              'Suggested first: ${waiting.map((row) => row.name).join(', ')}. Record what you have already completed?',
+              'Record completion',
+            );
+            if (!accepted) return journey.completedStepIdentities;
+          }
+          if (!context.mounted || auth.token != session) {
+            throw StateError('Session changed');
+          }
+          final result = await _saveJourneyCompletion(
+            journey.id!,
+            identity,
+            completed: completed,
+            isOffline: isOffline(),
+            acknowledgeOrder: waiting.isNotEmpty,
+          );
+          if (!context.mounted || auth.token != session) {
+            throw StateError('Session changed');
+          }
+          final saved = IdJourney.fromJson(result);
+          onSaved(saved);
+          return saved.completedStepIdentities;
+        },
+      ),
+    ),
+  );
+}
+
+Future<Map<String, dynamic>> _saveJourneyCompletion(
+  int journeyId,
+  String identity, {
+  required bool completed,
+  required bool isOffline,
+  bool acknowledgeOrder = false,
+  bool? addToInventory,
+}) async {
+  final auth = AuthService.instance;
+  if (!isOffline && !await auth.hasPendingJourneyChanges()) {
+    try {
+      return completed
+          ? await auth.completeJourneyStep(
+              journeyId,
+              identity,
+              acknowledgeOrder: acknowledgeOrder,
+              addToInventory: addToInventory,
+            )
+          : await auth.undoJourneyStep(journeyId, identity);
+    } on AuthException catch (error) {
+      if (!error.connectionFailure) rethrow;
+    }
+  }
+  return auth.completeJourneyLocally(
+    journeyId,
+    identity,
+    completed: completed,
+    acknowledgeOrder: acknowledgeOrder,
+    addToInventory: addToInventory,
+  );
+}
+
+Future<bool> _askJourney(
+  BuildContext context,
+  String title,
+  String message,
+  String action,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => RoadmapDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ==
+    true;

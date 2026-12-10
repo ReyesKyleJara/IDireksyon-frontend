@@ -278,7 +278,6 @@ class _SuggestedOptionsScreenState extends State<SuggestedOptionsScreen> {
           : null,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        toolbarHeight: 48,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,

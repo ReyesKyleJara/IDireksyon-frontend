@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key});
@@ -488,7 +489,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      padding: const EdgeInsetsDirectional.only(end: 20),
       child: Column(
         children: [
           // Grows with large text instead of clipping the title.
@@ -497,18 +498,17 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 60,
+                  width: 80,
                   child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                    alignment: AlignmentDirectional.centerStart,
+                    child: PageBackButton(
                       tooltip: _step == 0 ? 'Back' : 'Previous step',
-                      onPressed: _saving ? null : _handleBack,
+                      enabled: !_saving,
+                      onPressed: _handleBack,
+                      color: _blue,
                       icon: const Icon(
                         Icons.arrow_back_ios_new_rounded,
                         size: 20,
-                        color: _blue,
                       ),
                     ),
                   ),

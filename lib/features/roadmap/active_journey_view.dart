@@ -440,6 +440,7 @@ class _JourneySummary extends StatelessWidget {
       ),
     );
     return RoadmapCard(
+      elevation: 1,
       child: expanded ? content : MotionInkWell(onTap: onOpen, child: content),
     );
   }

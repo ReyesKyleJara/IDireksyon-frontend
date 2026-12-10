@@ -3,6 +3,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_dialog.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/profile/profile_avatar.dart';
@@ -216,8 +217,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return Scaffold(
+    final content = Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: AbsorbPointer(
@@ -259,15 +261,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               top: 0,
                               child: ClipPath(
                                 clipper: _ProfileHeaderClipper(),
-                                child: Container(
+                                child: SizedBox(
                                   width: double.infinity,
-                                  height: 120,
-                                  decoration: const BoxDecoration(
-                                    gradient: homeBannerGradient,
-                                  ),
-                                  child: const CustomPaint(
-                                    painter: _ProfileHeaderPainter(),
-                                    child: Padding(
+                                  height: _ProfileHeaderPainter.headerHeight,
+                                  child: CustomPaint(
+                                    painter: _ProfileHeaderPainter(topInset),
+                                    child: const Padding(
                                       padding: EdgeInsets.fromLTRB(
                                         AppTheme.pageGutter,
                                         AppTheme.pageTop,
@@ -545,6 +544,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
     );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.statusBarFor(theme.brightness).copyWith(
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Stack(
+        children: [
+          content,
+          if (topInset > 0)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: topInset,
+              child: ClipRect(
+                key: const ValueKey('profile-status-background'),
+                child: CustomPaint(
+                  painter: _ProfileHeaderPainter(topInset, statusBarOnly: true),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   // SECTION HEADING
@@ -580,7 +604,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ? colors.surfaceContainerHigh
           : Colors.white,
       elevation: 1,
-      shadowColor: const Color(0xFF7895BE).withValues(alpha: .25),
+      shadowColor: AppTheme.cardShadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
@@ -686,40 +710,60 @@ class _ProfileHeaderClipper extends CustomClipper<Path> {
 }
 
 class _ProfileHeaderPainter extends CustomPainter {
-  const _ProfileHeaderPainter();
+  const _ProfileHeaderPainter(this.topInset, {this.statusBarOnly = false});
+
+  static const headerHeight = 120.0;
+  final double topInset;
+  final bool statusBarOnly;
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Both sections paint against the same gradient and artwork coordinates.
+    canvas.save();
+    if (statusBarOnly) canvas.translate(0, topInset);
+    final bounds = Rect.fromLTWH(
+      0,
+      -topInset,
+      size.width,
+      headerHeight + topInset,
+    );
+    canvas.drawRect(
+      bounds,
+      Paint()..shader = homeBannerGradient.createShader(bounds),
+    );
     final paint = Paint()..color = Colors.white.withValues(alpha: .08);
     canvas.drawOval(
       Rect.fromLTWH(
         size.width * .42,
-        -size.height * 1.1,
+        -headerHeight * 1.1,
         size.width * .55,
-        size.height * 1.7,
+        headerHeight * 1.7,
       ),
       paint,
     );
     canvas.drawOval(
       Rect.fromLTWH(
         size.width * .62,
-        -size.height * .1,
+        -headerHeight * .1,
         size.width * .6,
-        size.height * 2,
+        headerHeight * 2,
       ),
       paint,
     );
     canvas.drawOval(
       Rect.fromLTWH(
         -size.width * .12,
-        -size.height * .45,
+        -headerHeight * .45,
         size.width * .55,
-        size.height * 1.8,
+        headerHeight * 1.8,
       ),
       Paint()..color = const Color(0xFF0043A5).withValues(alpha: .13),
     );
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ProfileHeaderPainter oldDelegate) =>
+      oldDelegate.topInset != topInset ||
+      oldDelegate.statusBarOnly != statusBarOnly;
 }

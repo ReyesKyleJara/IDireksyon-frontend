@@ -2,11 +2,13 @@ import 'roadmap_dialog.dart';
 import 'reminder_preview_screen.dart';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/widgets/app_error_dialog.dart';
 import '../../models/roadmap_plan.dart';
+import '../../services/journey_reminder_service.dart';
 import '../ids/guide_steps.dart';
 import '../ids/id_details_screen.dart';
 import '../tutorial/diro_tour.dart';
@@ -37,15 +39,6 @@ class JourneyStepScreen extends StatefulWidget {
 class _JourneyStepScreenState extends State<JourneyStepScreen> {
   late Set<String> _completed = {...widget.completedIdentities};
   bool _saving = false;
-  Future<List<Map<String, dynamic>>>? _reminderRows;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.journeyId != null && widget.guideId != null) {
-      _reminderRows = AuthService.instance.journeyReminders();
-    }
-  }
 
   Future<void> _save(String identity, bool completed) async {
     final onSave = widget.onSave;
@@ -231,7 +224,11 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
             recordName: step.name,
             onOpenRecord: _openCatalog,
             detailFooter: canSave && widget.journeyId != null
-                ? _reminderPreview(context, identity)
+                ? _StepReminders(
+                    key: ValueKey((widget.journeyId, identity)),
+                    journeyId: widget.journeyId!,
+                    identity: identity,
+                  )
                 : null,
           ),
         ),
@@ -344,9 +341,269 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
             ),
     );
   }
+}
 
-  Widget _reminderPreview(BuildContext context, String identity) {
-    final colors = Theme.of(context).colorScheme;
+enum _ReminderAction { edit, delete }
+
+class _StepReminders extends StatefulWidget {
+  const _StepReminders({
+    super.key,
+    required this.journeyId,
+    required this.identity,
+  });
+
+  final int journeyId;
+  final String identity;
+
+  @override
+  State<_StepReminders> createState() => _StepRemindersState();
+}
+
+class _StepRemindersState extends State<_StepReminders> {
+  final _auth = AuthService.instance;
+  final _scheduler = JourneyReminderService.instance;
+  List<Map<String, dynamic>> _rows = [];
+  Set<int> _scheduled = {};
+  bool _loading = true;
+  String? _loadError;
+  bool _canRetry = true;
+  int? _deleting;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final session = _auth.token;
+    try {
+      final rows = (await _auth.journeyReminders())
+          .where(
+            (row) =>
+                row['resident_journey_id'] == widget.journeyId &&
+                row['step_identity'] == widget.identity &&
+                row['id'] is int,
+          )
+          .toList();
+      final scheduled = rows.isEmpty
+          ? <int>{}
+          : await _scheduler.scheduledIds().timeout(
+              const Duration(seconds: 3),
+              onTimeout: () => <int>{},
+            );
+      if (!mounted || _auth.token != session) return;
+      setState(() {
+        _rows = rows;
+        _scheduled = scheduled;
+        _loadError = null;
+      });
+    } on AuthException catch (e) {
+      if (mounted && _auth.token == session) {
+        setState(() {
+          _canRetry = e.httpStatus != 401;
+          _loadError = e.connectionFailure
+              ? 'Connect to the internet to see saved dates.'
+              : _canRetry
+              ? 'Saved dates are temporarily unavailable.'
+              : 'Your session has expired. Please sign in again.';
+        });
+      }
+    } on Object {
+      if (mounted && _auth.token == session) {
+        setState(() {
+          _canRetry = true;
+          _loadError = 'Saved dates are temporarily unavailable.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openEditor([Map<String, dynamic>? entry]) async {
+    final session = _auth.token;
+    final result = await Navigator.of(context).push<SavedJourneyDate>(
+      MaterialPageRoute(
+        builder: (_) => ReminderPreviewScreen(
+          journeyId: widget.journeyId,
+          stepIdentity: widget.identity,
+          initialEntry: entry,
+        ),
+      ),
+    );
+    if (!mounted || result == null || _auth.token != session) return;
+
+    final id = result.entry['id'] as int;
+    setState(() {
+      final index = _rows.indexWhere((row) => row['id'] == id);
+      if (index == -1) {
+        _rows.add(result.entry);
+      } else {
+        _rows[index] = result.entry;
+      }
+      if (result.scheduled) {
+        _scheduled.add(id);
+      } else {
+        _scheduled.remove(id);
+      }
+    });
+  }
+
+  Future<void> _delete(int id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => RoadmapDialog(
+        title: const Text('Delete this reminder?'),
+        content: const Text(
+          'The saved date and its phone alert will be removed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _deleting != null) return;
+    final session = _auth.token;
+    setState(() => _deleting = id);
+    try {
+      await _auth.deleteJourneyReminder(id);
+      if (_auth.token != session) return;
+      if (mounted) {
+        setState(() {
+          _rows.removeWhere((row) => row['id'] == id);
+          _scheduled.remove(id);
+        });
+      }
+      try {
+        await _scheduler.cancel(id);
+      } on Object {
+        if (mounted && _auth.token == session) {
+          showAppError(
+            context,
+            'Date deleted, but the phone alert could not be cancelled.',
+          );
+        }
+      }
+    } on Object {
+      if (mounted && _auth.token == session) {
+        showAppError(context, 'Could not delete this date. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _deleting = null);
+    }
+  }
+
+  Future<void> _openPhoneSettings() async {
+    try {
+      if (await Geolocator.openAppSettings()) return;
+    } on Object {
+      // Some devices cannot open settings directly from the app.
+    }
+    if (mounted) {
+      showAppError(context, 'Open IDireksyon’s app settings on your phone.');
+    }
+  }
+
+  Widget _card(BuildContext context, Map<String, dynamic> entry) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final id = entry['id'] as int;
+    final date = JourneyReminderService.parseTime(entry['scheduled_at_utc']);
+    final reminder = JourneyReminderService.parseTime(entry['remind_at_utc']);
+    final past = reminder != null && !reminder.isAfter(DateTime.now());
+    final scheduled = reminder != null && !past && _scheduled.contains(id);
+    final message = scheduled
+        ? 'We’ll remind you on ${formatJourneyDate(context, reminder)}.'
+        : past
+        ? 'Reminder time has passed.'
+        : 'Date saved. No phone alert scheduled.';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      color: colors.surface,
+      shape: AppTheme.cardShape(colors),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 4, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Icon(
+                Icons.event_note_outlined,
+                size: 20,
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry['title'] as String,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (date != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      formatJourneyDate(context, date),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    message,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheduled
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (!scheduled && !past && _scheduler.supported)
+                    TextButton(
+                      onPressed: _openPhoneSettings,
+                      child: const Text('Phone settings'),
+                    ),
+                ],
+              ),
+            ),
+            PopupMenuButton<_ReminderAction>(
+              tooltip: 'Reminder options',
+              enabled: _deleting == null,
+              onSelected: (action) => switch (action) {
+                _ReminderAction.edit => _openEditor(entry),
+                _ReminderAction.delete => _delete(id),
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: _ReminderAction.edit, child: Text('Edit')),
+                PopupMenuItem(
+                  value: _ReminderAction.delete,
+                  child: Text('Delete'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Material(
       color: colors.surfaceContainerLow,
       shape: AppTheme.cardShape(colors),
@@ -355,85 +612,40 @@ class _JourneyStepScreenState extends State<JourneyStepScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.event_note_rounded, color: colors.primary, size: 21),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Have a date to remember?',
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
             Text(
-              'Save a date for an appointment, pickup, or another step.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
+              _rows.isEmpty ? 'Have a date to remember?' : 'Saved dates',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
+            if (_rows.isEmpty && !_loading && _loadError == null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Add an appointment, pickup, or delivery date and choose when to be reminded.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _reminderRows,
-              builder: (context, snapshot) {
-                final rows = (snapshot.data ?? [])
-                    .where(
-                      (row) =>
-                          row['resident_journey_id'] == widget.journeyId &&
-                          row['step_identity'] == identity,
-                    )
-                    .toList();
-                if (rows.isEmpty) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final row in rows)
-                        Builder(
-                          builder: (context) {
-                            final raw = '${row['scheduled_at_utc']}'
-                                .replaceFirst(' ', 'T');
-                            final date = DateTime.tryParse(
-                              raw.endsWith('Z') ? raw : '${raw}Z',
-                            )?.toLocal();
-                            final formatted = date == null
-                                ? ''
-                                : ' · ${date.month}/${date.day}/${date.year} ${TimeOfDay.fromDateTime(date).format(context)}';
-                            return Text(
-                              '${row['title']}$formatted',
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(
-                                    color: colors.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
+            if (_loading) const LinearProgressIndicator(),
+            if (_loadError case final message?)
+              Text(message, style: theme.textTheme.bodySmall),
+            if (_loadError != null && _canRetry)
+              TextButton(
+                onPressed: _loading || _deleting != null
+                    ? null
+                    : () {
+                        setState(() => _loading = true);
+                        _load();
+                      },
+                child: const Text('Retry loading saved dates'),
+              ),
+            for (final entry in _rows) _card(context, entry),
             OutlinedButton.icon(
-              onPressed: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ReminderPreviewScreen(
-                      journeyId: widget.journeyId!,
-                      stepIdentity: identity,
-                    ),
-                  ),
-                );
-                if (mounted) {
-                  setState(
-                    () =>
-                        _reminderRows = AuthService.instance.journeyReminders(),
-                  );
-                }
-              },
+              onPressed: _loading || _deleting != null
+                  ? null
+                  : () => _openEditor(),
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Add a date'),
             ),

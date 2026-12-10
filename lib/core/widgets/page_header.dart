@@ -20,9 +20,40 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-/// Header for pages opened from another page: the back arrow shares the
-/// title's line, its left edge on the 20px page margin, with the subtitle
-/// starting under the title.
+/// Matches the leading slot of the standard AppBar in custom page headers.
+class PageBackButton extends StatelessWidget {
+  const PageBackButton({
+    super.key,
+    this.color,
+    this.tooltip,
+    this.onPressed,
+    this.enabled = true,
+    this.icon = const Icon(Icons.arrow_back_rounded),
+  });
+
+  final Color? color;
+  final String? tooltip;
+  final VoidCallback? onPressed;
+  final bool enabled;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: kToolbarHeight,
+    child: Center(
+      child: IconButton(
+        tooltip: tooltip ?? MaterialLocalizations.of(context).backButtonTooltip,
+        color: color ?? Theme.of(context).appBarTheme.foregroundColor,
+        onPressed: enabled
+            ? onPressed ?? () => Navigator.maybePop(context)
+            : null,
+        icon: icon,
+      ),
+    ),
+  );
+}
+
+/// Header with the back arrow beside the title and the subtitle below it.
 class BackPageHeader extends StatelessWidget {
   const BackPageHeader(this.title, {super.key, this.subtitle});
 
@@ -33,25 +64,27 @@ class BackPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 20, 20, 0),
+      padding: const EdgeInsetsDirectional.only(end: 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              IconButton(
-                tooltip: 'Back',
-                onPressed: () => Navigator.maybePop(context),
-                color: colors.primary,
-                icon: const Icon(Icons.arrow_back_rounded),
+              const PageBackButton(),
+              Expanded(
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: kToolbarHeight),
+                  alignment: AlignmentDirectional.centerStart,
+                  child: PageHeader(title),
+                ),
               ),
-              Expanded(child: PageHeader(title)),
             ],
           ),
           if (subtitle != null)
             Padding(
-              padding: const EdgeInsets.only(left: 48),
+              padding: const EdgeInsetsDirectional.only(start: kToolbarHeight),
               child: Text(
                 subtitle!,
                 style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),

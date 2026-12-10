@@ -10,6 +10,8 @@ class JourneyReminderService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  Future<void>? _initializing;
+  final openedReminder = ValueNotifier<int?>(null);
   static const _idsKey = 'journey_reminder_scheduled_ids';
 
   bool get supported =>
@@ -19,6 +21,15 @@ class JourneyReminderService {
 
   Future<void> initialize() async {
     if (_initialized || !supported) return;
+    final request = _initializing ??= _initializePlugin();
+    try {
+      await request;
+    } finally {
+      if (identical(_initializing, request)) _initializing = null;
+    }
+  }
+
+  Future<void> _initializePlugin() async {
     tzdata.initializeTimeZones();
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -29,8 +40,25 @@ class JourneyReminderService {
           requestSoundPermission: false,
         ),
       ),
+      onDidReceiveNotificationResponse: _onNotificationTap,
     );
+    try {
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      final response = launch?.notificationResponse;
+      if (launch?.didNotificationLaunchApp == true && response != null) {
+        _onNotificationTap(response);
+      }
+    } on Object {
+      // An unavailable launch intent should not prevent reminder scheduling.
+    }
     _initialized = true;
+  }
+
+  void _onNotificationTap(NotificationResponse response) {
+    final match = RegExp(r'^journey-reminder:(\d+)$')
+        .firstMatch(response.payload ?? '');
+    final id = int.tryParse(match?.group(1) ?? '');
+    if (id != null) openedReminder.value = id;
   }
 
   Future<bool> requestPermission() async {
@@ -61,23 +89,51 @@ class JourneyReminderService {
         true;
   }
 
-  DateTime _utc(dynamic raw) {
-    final value = raw.toString();
-    return DateTime.parse(
-      value.endsWith('Z') || value.contains('+')
-          ? value
-          : '${value.replaceFirst(' ', 'T')}Z',
-    ).toUtc();
+  static DateTime? parseTime(Object? raw) {
+    if (raw is! String) return null;
+    final value = raw.replaceFirst(' ', 'T');
+    final zoned = RegExp(r'(?:Z|[+-]\d{2}:?\d{2})$', caseSensitive: false);
+    return DateTime.tryParse(zoned.hasMatch(value) ? value : '${value}Z');
   }
 
-  Future<void> schedule(Map<String, dynamic> reminder) async {
+  Future<Set<int>> scheduledIds() async {
+    if (!supported) return {};
+    try {
+      await initialize();
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android != null &&
+          (await android.areNotificationsEnabled() == false ||
+              await android.canScheduleExactNotifications() == false)) {
+        return {};
+      }
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      if (ios != null && (await ios.checkPermissions())?.isEnabled != true) {
+        return {};
+      }
+      final pending = await _plugin.pendingNotificationRequests();
+      return {
+        for (final request in pending)
+          if (request.payload == 'journey-reminder:${request.id}') request.id,
+      };
+    } on Object {
+      return {};
+    }
+  }
+
+  Future<bool> schedule(Map<String, dynamic> reminder) async {
     if (!supported) {
       throw StateError('Phone reminders are not supported on this device.');
     }
     await initialize();
     final id = reminder['id'] as int;
-    final at = _utc(reminder['remind_at_utc']);
-    if (!at.isAfter(DateTime.now().toUtc())) return;
+    final at = parseTime(reminder['remind_at_utc']);
+    if (at == null || !at.isAfter(DateTime.now())) return false;
     await _plugin.zonedSchedule(
       id: id,
       title: reminder['title'] as String,
@@ -102,6 +158,7 @@ class JourneyReminderService {
     final ids = prefs.getStringList(_idsKey)?.toSet() ?? <String>{};
     ids.add('$id');
     await prefs.setStringList(_idsKey, ids.toList());
+    return true;
   }
 
   Future<void> cancel(int id) async {
