@@ -334,6 +334,7 @@ class _ReminderPreviewScreenState extends State<ReminderPreviewScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         DropdownButtonFormField<String>(
+                          key: ValueKey('kind:$editing:$kind'),
                           initialValue: kind,
                           decoration: const InputDecoration(
                             labelText: 'What is this date for?',
@@ -387,6 +388,7 @@ class _ReminderPreviewScreenState extends State<ReminderPreviewScreen> {
                         ),
                         const SizedBox(height: 16),
                         DropdownButtonFormField<int>(
+                          key: ValueKey('remind:$editing:$beforeMinutes'),
                           initialValue: beforeMinutes,
                           decoration: const InputDecoration(
                             labelText: 'Remind me',

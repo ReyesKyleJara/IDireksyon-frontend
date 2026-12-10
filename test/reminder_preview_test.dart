@@ -60,7 +60,7 @@ void main() {
         'id': 4,
         'resident_journey_id': 1,
         'step_identity': 'government_id:1:guide:7',
-        'kind': 'appointment',
+        'kind': 'pickup',
         'title': 'Passport appointment',
         'scheduled_at_utc': '2030-01-03 09:00:00',
         'remind_at_utc': '2030-01-02 09:00:00',
@@ -107,6 +107,10 @@ void main() {
     await tester.tap(find.text('Add a date'));
     await tester.pumpAndSettle();
     expect(find.text('Passport appointment'), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit date'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pickup or release'), findsOneWidget);
+    expect(find.text('1 day before'), findsOneWidget);
     await tester.tap(find.byTooltip('Remove date'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove').last);
