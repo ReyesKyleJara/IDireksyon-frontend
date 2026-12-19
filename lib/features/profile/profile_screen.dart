@@ -305,84 +305,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Row(
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  style: TextStyle(
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.w800,
-                                    color: colors.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  contact,
-                                  style: TextStyle(fontSize: 13, color: muted),
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: colors.primary.withValues(
-                                          alpha: .1,
-                                        ),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Icon(
-                                        Icons.location_on_rounded,
-                                        size: 14,
-                                        color: colors.primary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        barangay,
-                                        key: const ValueKey('profile-barangay'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: muted,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                          Text(
+                            name,
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: colors.onSurface,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Align(
-                              alignment: Alignment.topRight,
-                              heightFactor: 1,
-                              child: FilledButton(
-                                onPressed: _openAccountDetails,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor:
-                                      colors.brightness == Brightness.dark
-                                      ? colors.surfaceContainerHighest
-                                      : Colors.white,
-                                  foregroundColor: colors.onSurface,
-                                  elevation: 1,
-                                  shape: const StadiumBorder(),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
+                          const SizedBox(height: 4),
+                          Text(
+                            contact,
+                            style: TextStyle(fontSize: 13, color: muted),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: colors.primary.withValues(
+                                    alpha: .1,
                                   ),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Text(
-                                  'Edit Profile',
-                                  textAlign: TextAlign.center,
+                                child: Icon(
+                                  Icons.location_on_rounded,
+                                  size: 14,
+                                  color: colors.primary,
                                 ),
                               ),
-                            ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  barangay,
+                                  key: const ValueKey('profile-barangay'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: muted,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
